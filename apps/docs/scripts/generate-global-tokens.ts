@@ -12,6 +12,8 @@ import { fileURLToPath } from 'node:url';
  * scoped <style> 块（:root 规则不受 class scoped hash 影响，天然全局生效）。
  * tsrx 的 scoped style 解析器对 `@layer` at-rule 的支持未经验证，保守起见剥离最外层
  * `@layer lotus-tokens { ... }` 包裹，只保留内层的 :root 规则集。
+ * 注意：tsrx 会把它判定为"未使用"的选择器直接删掉——裸 `:root` 会保留，但
+ * `:root[data-theme="dark"]` 这类带属性的会被删，必须包成 `:global(...)`（否则暗色主题整套变量丢失）。
  * 详见 specs/cross-cutting/docs-site.spec.md「调研依据」。
  *
  * 本脚本需要在 `pnpm --filter @lotus/tokens build` 之后运行（依赖 dist/tokens.css 是最新的）。
@@ -29,7 +31,7 @@ function stripOutermostLayer(css: string): string {
 }
 
 const rawCss = readFileSync(TOKENS_CSS_PATH, 'utf-8');
-const cssBody = stripOutermostLayer(rawCss);
+const cssBody = stripOutermostLayer(rawCss).replace(/^(:root[^\s{,]+)(\s*\{)/gm, ':global($1)$2');
 
 const output = `/**
  * 由 scripts/generate-global-tokens.ts 从 packages/tokens/dist/tokens.css 自动生成，不要手改。
@@ -37,14 +39,16 @@ const output = `/**
  * 详见该脚本文件头注释，说明为什么全局 Token 要以 scoped <style> 组件形式注入而非普通 CSS import。
  */
 export function GlobalTokens() @{
-    <>
+    // <style> 放在 display:contents 元素内：Ripple 0.4.7 下"只含 <style> 的片段"作为组件输出时，
+    // SSR 水合游标会错位（Hydration failed, falling back to mount）
+    <div style="display: contents">
         <style>
 ${cssBody
   .split('\n')
   .map((line) => `            ${line}`)
   .join('\n')}
         </style>
-    </>
+    </div>
 }
 `;
 

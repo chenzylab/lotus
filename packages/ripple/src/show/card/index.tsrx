@@ -1,6 +1,8 @@
+import { track } from 'ripple';
 import { Skeleton, SkeletonTitle, SkeletonParagraph } from '../../feedback/skeleton/index.tsrx';
 import { TypographyTitle } from '../../basic/typography/title.tsrx';
 import { Space } from '../../basic/space/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type CardShadows = 'hover' | 'always';
 
@@ -19,13 +21,15 @@ export interface CardProps {
     actions?: any[];
     bordered?: boolean;
     shadows?: CardShadows;
-    loading?: boolean;
+    loading?: MaybeTracked<boolean>;
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
+    /** 其余属性（onClick、id、data-* 等）透传到根节点。 */
+    [key: string]: any;
 }
 
-export function Card(&{
+export function Card({
     children,
     title,
     header,
@@ -40,11 +44,13 @@ export function Card(&{
     actions,
     bordered = true,
     shadows,
-    loading = false,
+    loading: loadingProp = false,
     style,
     class: className,
     'aria-label': ariaLabel,
+    ...rest
 }: CardProps) @{
+    const loading = track(() => !!resolveProp(loadingProp));
     const classes = [
         'lotus-card',
         bordered ? 'lotus-card-bordered' : '',
@@ -57,7 +63,7 @@ export function Card(&{
     const hasActions = Array.isArray(actions) && actions.length > 0;
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel} aria-busy={loading}>
+        <div {...rest} class={classes} style={style} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel} aria-busy={loading.value}>
             @if (hasHeader && header !== undefined) {
                 <div class={['lotus-card-header', headerLine ? 'lotus-card-header-line' : ''].filter(Boolean).join(' ')} style={headerStyle}>
                     {header}
@@ -188,13 +194,15 @@ export interface CardMetaProps {
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
+    /** 其余属性（onClick、id、data-* 等）透传到根节点。 */
+    [key: string]: any;
 }
 
-export function CardMeta(&{ avatar, title, description, style, class: className, 'aria-label': ariaLabel }: CardMetaProps) @{
+export function CardMeta({ avatar, title, description, style, class: className, 'aria-label': ariaLabel, ...rest }: CardMetaProps) @{
     const classes = ['lotus-card-meta', className ?? ''].filter(Boolean).join(' ');
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div {...rest} class={classes} style={style} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
             @if (avatar !== undefined) {
                 <div class="lotus-card-meta-avatar">{avatar}</div>
             }
@@ -246,9 +254,11 @@ export interface CardGroupProps {
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
+    /** 其余属性（onClick、id、data-* 等）透传到根节点。 */
+    [key: string]: any;
 }
 
-export function CardGroup(&{ children, spacing = 16, type, style, class: className, 'aria-label': ariaLabel }: CardGroupProps) @{
+export function CardGroup({ children, spacing = 16, type, style, class: className, 'aria-label': ariaLabel, ...rest }: CardGroupProps) @{
     const isGrid = type === 'grid';
     const [horizontalSpacing, verticalSpacing] = Array.isArray(spacing) ? spacing : [spacing, spacing];
     const classes = ['lotus-card-group', isGrid ? 'lotus-card-group-grid' : '', className ?? ''].filter(Boolean).join(' ');
@@ -257,7 +267,7 @@ export function CardGroup(&{ children, spacing = 16, type, style, class: classNa
     if (gapValue !== undefined) mergedStyle.gap = gapValue;
 
     <>
-        <div class={classes} style={mergedStyle} aria-label={ariaLabel}>
+        <div {...rest} class={classes} style={mergedStyle} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
             {children}
         </div>
 

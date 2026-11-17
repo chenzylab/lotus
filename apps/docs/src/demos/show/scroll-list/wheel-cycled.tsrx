@@ -2,8 +2,8 @@ import { track } from 'ripple';
 import { ScrollList, ScrollItem, TypographyText } from '@lotus/ripple';
 
 export function WheelCycledScrollListDemo() @{
-    let &[hourIndex] = track<number>(8);
-    let &[minuteIndex] = track<number>(30);
+    const hourIndex = track<number>(8);
+    const minuteIndex = track<number>(30);
 
     <div style={{ width: '200px' }}>
         <ScrollList
@@ -19,18 +19,18 @@ export function WheelCycledScrollListDemo() @{
                 list={Array.from({ length: 24 }, (_, i) => ({ value: i, text: String(i).padStart(2, '0') }))}
                 cycled
                 selectedIndex={hourIndex}
-                onSelect={(data) => { hourIndex = data.index; }}
+                onSelect={(data) => { hourIndex.value = data.index; }}
                 aria-label="小时选择"
             />
             <ScrollItem
                 list={Array.from({ length: 60 }, (_, i) => ({ value: i, text: String(i).padStart(2, '0') }))}
                 selectedIndex={minuteIndex}
-                onSelect={(data) => { minuteIndex = data.index; }}
+                onSelect={(data) => { minuteIndex.value = data.index; }}
                 aria-label="分钟选择"
             />
         </ScrollList>
         <div style={{ marginTop: '8px' }}>
-            <TypographyText type="tertiary">{`已选：${String(hourIndex).padStart(2, '0')}:${String(minuteIndex).padStart(2, '0')}`}</TypographyText>
+            <TypographyText type="tertiary">{`已选：${String(hourIndex.value).padStart(2, '0')}:${String(minuteIndex.value).padStart(2, '0')}`}</TypographyText>
         </div>
     </div>
 }

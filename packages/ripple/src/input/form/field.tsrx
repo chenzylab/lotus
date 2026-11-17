@@ -1,4 +1,4 @@
-import { track, effect } from 'ripple';
+import { track, effect, type Tracked } from 'ripple';
 import type { FormRule } from '@lotus/foundation/input/form';
 import { FormContext, type LabelPosition } from './form-context.js';
 
@@ -9,19 +9,21 @@ export interface FieldRenderProps {
      * 原生 id（如 Input/TextArea/InputNumber 已支持的 `id` prop）才能建立真正的语义关联；
      * 若具体控件没有可设置 id 的原生元素（如浮层触发型组件），可以不使用这个值。 */
     id: string;
-    value: any;
-    disabled: boolean;
+    /** 以下动态字段均为 Tracked：Comp 长期挂载，传快照会导致 setValue/reset/校验结果无法回流。
+     * lotus 控件可直接透传容器（受控 prop 支持 MaybeTracked），原生元素用 `.value` 读取。 */
+    value: Tracked<any>;
+    disabled: Tracked<boolean>;
     /** 该字段的异步 validator 规则是否正在校验中（Semi 自身没有这个状态，
      * lotus 主动新增），桥接函数可选择性地用它给具体控件传 loading 态。
      * 只有 rules 里含 `validator` 时才会变 true，同步规则不会产生这个状态。 */
-    validating: boolean;
+    validating: Tracked<boolean>;
     onChange: (value: any) => void;
     onBlur: () => void;
     'aria-label': string;
     'aria-labelledby'?: string;
-    'aria-describedby'?: string;
-    'aria-errormessage'?: string;
-    'aria-invalid'?: boolean;
+    'aria-describedby': Tracked<string | undefined>;
+    'aria-errormessage': Tracked<string | undefined>;
+    'aria-invalid': Tracked<boolean>;
     'aria-required'?: boolean;
 }
 
@@ -67,7 +69,7 @@ export interface FieldProps {
     style?: Record<string, any>;
 }
 
-export function Field(&{
+export function Field({
     field,
     label,
     initValue,
@@ -119,31 +121,31 @@ export function Field(&{
         foundation?.validateField(field, contextTracked?.value.messages);
     }
 
-    let &[value] = track(() => (contextTracked?.value.state ? foundation?.getValue(field) : undefined));
-    let &[ruleError] = track(() => contextTracked?.value.state.errors[field]);
-    let &[validating] = track<boolean>(() => contextTracked?.value.state.validating[field] ?? false);
-    let &[disabled] = track(() => contextTracked?.value.disabled ?? false);
-    let &[resolvedLabelPosition] = track(() => labelPosition ?? contextTracked?.value.labelPosition ?? 'top');
-    let &[resolvedLabelWidth] = track(() => labelWidth ?? contextTracked?.value.labelWidth);
+    const value = track<any>(() => (contextTracked?.value.state ? foundation?.getValue(field) : undefined));
+    const ruleError = track(() => contextTracked?.value.state.errors[field]);
+    const validating = track<boolean>(() => contextTracked?.value.state.validating[field] ?? false);
+    const disabled = track(() => contextTracked?.value.disabled ?? false);
+    const resolvedLabelPosition = track(() => labelPosition ?? contextTracked?.value.labelPosition ?? 'top');
+    const resolvedLabelWidth = track(() => labelWidth ?? contextTracked?.value.labelWidth);
     const resolvedLabel = label ?? field;
     const onValueChange = contextTracked?.value.onValueChange;
 
     // validateStatus 手动覆盖优先级最高：显式传 'error' 即使 rules 未产出
     // 错误也视为出错态（不影响 rules 校验本身是否运行），显式传其它值则
     // 完全屏蔽 rules 产出的错误展示（对齐 Semi withField 的 blockStatus 优先级）。
-    let &[effectiveValidateStatus] = track<FieldValidateStatus>(() => validateStatus ?? (ruleError ? 'error' : 'default'));
-    let &[displayError] = track<string | undefined>(() => (validateStatus !== undefined ? (validateStatus === 'error' ? (ruleError ?? '') : undefined) : ruleError));
+    const effectiveValidateStatus = track<FieldValidateStatus>(() => validateStatus ?? (ruleError.value ? 'error' : 'default'));
+    const displayError = track<string | undefined>(() => (validateStatus !== undefined ? (validateStatus === 'error' ? (ruleError.value ?? '') : undefined) : ruleError.value));
 
     const errorId = `${field}-error`;
     const helpId = `${field}-help`;
     const extraId = `${field}-extra`;
-    let &[describedByIds] = track<string | undefined>(() => {
+    const describedByIds = track<string | undefined>(() => {
         const ids: string[] = [];
         if (extraText) ids.push(extraId);
-        if (!noErrorMessage && !displayError && helpText) ids.push(helpId);
+        if (!noErrorMessage && !displayError.value && helpText) ids.push(helpId);
         return ids.length > 0 ? ids.join(' ') : undefined;
     });
-    let &[errorMessageId] = track<string | undefined>(() => (!noErrorMessage && displayError ? errorId : undefined));
+    const errorMessageId = track<string | undefined>(() => (!noErrorMessage && displayError.value ? errorId : undefined));
 
     const handleChange = (nextValue: any) => {
         foundation?.setValue(field, nextValue, onValueChange);
@@ -159,22 +161,22 @@ export function Field(&{
         }
     };
 
-    let &[classes] = track(() =>
+    const classes = track(() =>
         [
             'lotus-form-field',
-            `lotus-form-field-label-${resolvedLabelPosition}`,
+            `lotus-form-field-label-${resolvedLabelPosition.value}`,
             className ?? '',
         ]
             .filter(Boolean)
             .join(' '),
     );
 
-    let &[labelStyle] = track(() => (resolvedLabelWidth !== undefined ? { width: typeof resolvedLabelWidth === 'number' ? `${resolvedLabelWidth}px` : resolvedLabelWidth } : undefined));
+    const labelStyle = track(() => (resolvedLabelWidth.value !== undefined ? { width: typeof resolvedLabelWidth.value === 'number' ? `${resolvedLabelWidth.value}px` : resolvedLabelWidth.value } : undefined));
 
     <>
-    <div class={classes} style={style} data-field={field}>
+    <div class={classes.value} style={style} data-field={field}>
         @if (!noLabel) {
-            <label id={`${field}-label`} class="lotus-form-field-label" style={labelStyle} for={field}>{resolvedLabel}</label>
+            <label id={`${field}-label`} class="lotus-form-field-label" style={labelStyle.value} for={field}>{resolvedLabel}</label>
         }
         <div class="lotus-form-field-control">
             <Comp
@@ -188,15 +190,15 @@ export function Field(&{
                 aria-labelledby={!noLabel ? `${field}-label` : undefined}
                 aria-describedby={describedByIds}
                 aria-errormessage={errorMessageId}
-                aria-invalid={effectiveValidateStatus === 'error'}
+                aria-invalid={track(() => effectiveValidateStatus.value === 'error')}
                 aria-required={rules?.some((rule) => rule.required)}
             />
             @if (extraText && extraTextPosition === 'middle') {
                 <div id={extraId} class="lotus-form-field-extra">{extraText}</div>
             }
             @if (!noErrorMessage) {
-                @if (displayError) {
-                    <div id={errorId} class="lotus-form-field-error" role="alert">{displayError}</div>
+                @if (displayError.value) {
+                    <div id={errorId} class="lotus-form-field-error" role="alert">{displayError.value}</div>
                 } @else if (helpText) {
                     <div id={helpId} class="lotus-form-field-help">{helpText}</div>
                 }
@@ -208,32 +210,32 @@ export function Field(&{
     </div>
 
     <style>
-        .lotus-form-field {
+        :global(.lotus-form-field) {
             display: flex;
             gap: var(--lotus-spacing-tight);
         }
 
-        .lotus-form-field-label-top {
+        :global(.lotus-form-field-label-top) {
             flex-direction: column;
             align-items: flex-start;
         }
 
-        .lotus-form-field-label-left {
+        :global(.lotus-form-field-label-left) {
             flex-direction: row;
             align-items: flex-start;
         }
 
-        .lotus-form-field-label {
+        :global(.lotus-form-field-label) {
             flex-shrink: 0;
             color: var(--lotus-color-text-1);
             font-size: var(--lotus-font-label-size);
         }
 
-        .lotus-form-field-label-left .lotus-form-field-label {
+        :global(.lotus-form-field-label-left .lotus-form-field-label) {
             padding-top: 6px;
         }
 
-        .lotus-form-field-control {
+        :global(.lotus-form-field-control) {
             display: flex;
             flex-direction: column;
             gap: 4px;
@@ -241,7 +243,7 @@ export function Field(&{
             min-width: 0;
         }
 
-        .lotus-form-field-error {
+        :global(.lotus-form-field-error) {
             color: var(--lotus-color-danger);
             font-size: var(--lotus-font-label-size);
         }

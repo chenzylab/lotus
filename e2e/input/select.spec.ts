@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+// 页面上有加载即展开的 "Select defaultOpen 示例"，点击别处时它会短暂处于离场动画；定位只匹配未在离场的浮层，避免严格模式匹配到两个元素
+
 test.describe('Select', () => {
   test('点击触发器展开下拉，点击选项后选中值更新且浮层收起', async ({ page }) => {
     await page.goto('/');
@@ -17,7 +19,7 @@ test.describe('Select', () => {
     // mousedown 抢在选项自己的 click 之前关闭浮层并把选项从 DOM 上摘掉，
     // 导致选项的点击事件从未真正生效（值不更新，只是浮层关闭了）。详见
     // specs/cross-cutting/foundation-adapter-pattern.md 关于 Select 的踩坑记录。
-    await page.getByRole('option', { name: '西瓜视频' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '西瓜视频' }).click();
     await expect(trigger).toHaveText('西瓜视频');
     await expect(trigger).toHaveAttribute('aria-expanded', 'false');
   });
@@ -98,7 +100,7 @@ test.describe('Select', () => {
     await expect(trigger).toContainText('西瓜视频');
 
     await trigger.click();
-    await page.getByRole('option', { name: '轻颜相机' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '轻颜相机' }).click();
 
     await expect(trigger).toContainText('轻颜相机');
     await expect(trigger).toHaveAttribute('aria-expanded', 'true');
@@ -115,7 +117,7 @@ test.describe('Select', () => {
   });
 
   test('受控组件：外部按钮驱动 value 变化时同步更新（非本组件自身交互触发）', async ({ page }) => {
-    // 回归防护：组件 props 若用普通 {} 解构而非 &{} 懒解构，外部独立触发源驱动的
+    // 回归防护：受控 prop 若未按 MaybeTracked 约定接收 track 容器（Ripple 0.4 起 props 只在挂载时求值），外部独立触发源驱动的
     // 受控 prop 变化不会传导到组件视觉，详见
     // specs/cross-cutting/foundation-adapter-pattern.md 踩坑 #30。
     await page.goto('/');
@@ -170,7 +172,7 @@ test.describe('Select', () => {
 
     const input = trigger.locator('.lotus-select-trigger-input');
     await input.fill('轻颜');
-    await page.getByRole('option', { name: '轻颜相机' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '轻颜相机' }).click();
 
     await expect(trigger).toContainText('轻颜相机');
     await expect(input).toHaveValue('');
@@ -258,18 +260,18 @@ test.describe('Select', () => {
     await trigger.scrollIntoViewIfNeeded();
     await trigger.click();
 
-    await page.getByRole('option', { name: '选项 0' }).click();
-    await page.getByRole('option', { name: '选项 1' }).click();
-    await page.getByRole('option', { name: '选项 2' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '选项 0' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '选项 1' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '选项 2' }).click();
     await expect(eventLog).toHaveText('onSelect: option-2');
 
-    await page.getByRole('option', { name: '选项 3' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '选项 3' }).click();
     await expect(eventLog).toHaveText('onExceed: 已达上限 3 项');
 
-    await page.getByRole('option', { name: '选项 0' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '选项 0' }).click();
     await expect(eventLog).toHaveText('onDeselect: option-0');
 
-    await page.getByRole('option', { name: '选项 3' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '选项 3' }).click();
     await expect(eventLog).toHaveText('onSelect: option-3');
   });
 

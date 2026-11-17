@@ -14,6 +14,7 @@ import { NavSub } from './sub.tsrx';
 import { NavHeader, type NavHeaderProps } from './header.tsrx';
 import { NavFooter, type NavFooterProps } from './footer.tsrx';
 import { NavContext, type NavContextValue } from './nav-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { NavMode, NavToggleIconPosition, ItemKey, NavItemInput, NormalizedNavItem } from '@lotus/foundation/navigation/nav';
 export { NavItem } from './item.tsrx';
@@ -42,7 +43,7 @@ export interface NavProps {
      * Semi 官方推荐且完整支持的用法，也是 lotus 的首选模式：itemKey→祖先路径映射
      * （`itemKeysMap`）、选中项自动展开祖先 SubNav 等高级联动都基于这份数据计算。
      * 若需要自定义单个节点的渲染，用 `renderItem`。 */
-    items?: NavItemInput[];
+    items?: MaybeTracked<NavItemInput[]>;
     /** JSX 组合写法：直接传入 `NavHeader`/`NavItem`/`NavSub`/`NavFooter` 组件作为
      * children（对齐 Semi 的 `<Nav.Item>`/`<Nav.Sub>` 用法，用独立命名导出组件替代
      * `Nav.Xxx` 静态属性——Ripple 没有 children 反射能力，无法运行时挂载子组件）。
@@ -59,11 +60,11 @@ export interface NavProps {
     /** 底部区域配置对象（`{ children, collapseButton, ... }`），设计取舍同 `header`。 */
     footer?: NavFooterProps;
     defaultSelectedKeys?: ItemKey[];
-    selectedKeys?: ItemKey[];
+    selectedKeys?: MaybeTracked<ItemKey[]>;
     defaultOpenKeys?: ItemKey[];
-    openKeys?: ItemKey[];
+    openKeys?: MaybeTracked<ItemKey[]>;
     defaultIsCollapsed?: boolean;
-    isCollapsed?: boolean;
+    isCollapsed?: MaybeTracked<boolean>;
     toggleIconPosition?: NavToggleIconPosition;
     /** 关闭后，垂直模式下子级按 `level` 自定义缩进（用左侧占位图标撑开层级），默认 true（不缩进）。 */
     limitIndent?: boolean;
@@ -113,15 +114,15 @@ export interface NavProps {
  * /运行时报错）。这两个坑都是真机 console.log 逐层排查实测确认，已记录进
  * specs/cross-cutting/foundation-adapter-pattern.md 踩坑 #16、#17。
  */
-function NavItemTree(&{ items, level, isInSubNav, renderItem, renderWrapper }: {
-    items: NormalizedNavItem[];
+function NavItemTree({ items, level, isInSubNav, renderItem, renderWrapper }: {
+    items: MaybeTracked<NormalizedNavItem[]>;
     level: number;
     isInSubNav: boolean;
     renderItem?: (item: NormalizedNavItem, level: number) => any;
     renderWrapper?: NavProps['renderWrapper'];
 }) @{
     <>
-        @for (const item of items; key item.itemKey) {
+        @for (const item of resolveProp(items); key item.itemKey) {
             @if (renderItem) {
                 <>{renderItem(item, level)}</>
             } @else {
@@ -197,8 +198,8 @@ function NavItemTree(&{ items, level, isInSubNav, renderItem, renderWrapper }: {
     </>
 }
 
-export function Nav(&{
-    items = [],
+export function Nav({
+    items: itemsProp = [],
     children,
     mode = 'vertical',
     header,
@@ -230,31 +231,32 @@ export function Nav(&{
     onClick,
     'aria-label': ariaLabel,
 }: NavProps) @{
+    const items = track(() => resolveProp(itemsProp));
     const isSelectedKeysControlled = selectedKeysProp !== undefined;
     const isOpenKeysControlled = openKeysProp !== undefined;
     const isCollapsedControlled = isCollapsedProp !== undefined;
 
-    let &[normalizedItems] = track(() => normalizeNavItems(items));
-    let &[itemKeysMap] = track(() => NavFoundation.buildItemKeysMap(normalizedItems));
+    const normalizedItems = track(() => normalizeNavItems(items.value));
+    const itemKeysMap = track(() => NavFoundation.buildItemKeysMap(normalizedItems.value));
 
-    const initialSelectedKeys = selectedKeysProp ?? defaultSelectedKeys ?? [];
-    const ancestorOpenKeys = NavFoundation.resolveAncestorOpenKeys(itemKeysMap, initialSelectedKeys);
-    const initialOpenKeys = openKeysProp ?? defaultOpenKeys ?? (mode === 'vertical' ? ancestorOpenKeys : []);
+    const initialSelectedKeys = untrack(() => resolveProp(selectedKeysProp)) ?? defaultSelectedKeys ?? [];
+    const ancestorOpenKeys = NavFoundation.resolveAncestorOpenKeys(itemKeysMap.value, initialSelectedKeys);
+    const initialOpenKeys = untrack(() => resolveProp(openKeysProp)) ?? defaultOpenKeys ?? (mode === 'vertical' ? ancestorOpenKeys : []);
 
-    let &[state] = track<NavState>({
+    const state = track<NavState>({
         selectedKeys: initialSelectedKeys,
         openKeys: initialOpenKeys,
-        isCollapsed: isCollapsedProp ?? defaultIsCollapsed,
+        isCollapsed: untrack(() => resolveProp(isCollapsedProp)) ?? defaultIsCollapsed,
     });
 
     const foundation = new NavFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<NavState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<NavState>) => { state.value = { ...state.value, ...patch }; },
     });
 
-    let &[selectedKeys] = track(() => selectedKeysProp ?? state.selectedKeys);
-    let &[openKeys] = track(() => openKeysProp ?? state.openKeys);
-    let &[isCollapsed] = track(() => isCollapsedProp ?? state.isCollapsed);
+    const selectedKeys = track(() => resolveProp(selectedKeysProp) ?? state.value.selectedKeys);
+    const openKeys = track(() => resolveProp(openKeysProp) ?? state.value.openKeys);
+    const isCollapsed = track(() => resolveProp(isCollapsedProp) ?? state.value.isCollapsed);
 
     const handleItemClick = (itemKey: ItemKey) => {
         foundation.handleItemClick(itemKey, isSelectedKeysControlled, onSelect);
@@ -263,18 +265,18 @@ export function Nav(&{
 
     const handleSubNavToggle = (itemKey: ItemKey) => {
         foundation.handleSubNavToggle(itemKey, isOpenKeysControlled, onOpenChange);
-        onClick?.({ itemKey, isOpen: !openKeys.includes(itemKey) });
+        onClick?.({ itemKey, isOpen: !openKeys.value.includes(itemKey) });
     };
 
     const handleCollapseToggle = () => {
         foundation.handleCollapseToggle(isCollapsedControlled, onCollapseChange);
     };
 
-    let &[, contextTracked] = track<NavContextValue>(() => ({
+    const contextTracked = track<NavContextValue>(() => ({
         mode,
-        isCollapsed,
-        selectedKeys,
-        openKeys,
+        isCollapsed: isCollapsed.value,
+        selectedKeys: selectedKeys.value,
+        openKeys: openKeys.value,
         toggleIconPosition,
         limitIndent,
         isInSubNav: false,
@@ -293,15 +295,15 @@ export function Nav(&{
     NavContext.set(contextTracked);
 
     // 必须用显式 track()（而非普通 const）——见 item.tsrx 踩坑记录（踩坑 #19）。
-    let &[classes] = track(() =>
-        ['lotus-nav', `lotus-nav-${mode}`, isCollapsed ? 'lotus-nav-collapsed' : '', className ?? '']
+    const classes = track(() =>
+        ['lotus-nav', `lotus-nav-${mode}`, isCollapsed.value ? 'lotus-nav-collapsed' : '', className ?? '']
             .filter(Boolean)
             .join(' '),
     );
 
     <>
-        <nav class={classes} style={style} role="navigation" aria-label={ariaLabel}>
-            @if (normalizedItems.length > 0) {
+        <nav class={classes.value} style={style} role="navigation" aria-label={ariaLabel}>
+            @if (normalizedItems.value.length > 0) {
                 <>
                     @if (header != null) {
                         <NavHeader {...header} />

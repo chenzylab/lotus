@@ -132,4 +132,28 @@ test.describe('Popconfirm', () => {
     await closeIcon.click();
     await expect(popover).not.toBeVisible();
   });
+
+  test('click 触发：再次点击触发元素不关闭，点击外部关闭（对齐 Semi）', async ({ page }) => {
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: '删除（同步回调）' });
+    await trigger.click();
+    const popover = page.locator('.lotus-popconfirm-popover', { hasText: '确认删除？' });
+    await expect(popover).toBeVisible();
+    await trigger.click();
+    await expect(popover).toBeVisible();
+    await page.mouse.click(5, 5);
+    await expect(popover).toHaveCount(0, { timeout: 1000 });
+  });
+
+  test('trigger=hover：移入显示，移进浮层保持打开，移出后关闭', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Popconfirm hover 示例触发器' }).hover();
+    const popover = page.locator('.lotus-popconfirm-popover', { hasText: 'hover 触发的确认框' });
+    await expect(popover).toBeVisible();
+    await popover.locator('.lotus-popconfirm-title').hover();
+    await page.waitForTimeout(300);
+    await expect(popover).toBeVisible();
+    await page.mouse.move(5, 5);
+    await expect(popover).toHaveCount(0, { timeout: 1000 });
+  });
 });

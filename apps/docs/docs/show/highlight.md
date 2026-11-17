@@ -35,7 +35,7 @@ import { Highlight } from '@lotus/ripple';
 | autoEscape | 是否自动转义 `searchWords` 中的正则特殊字符 | boolean | `true` |
 | caseSensitive | 匹配是否区分大小写 | boolean | `false` |
 | class | 类名 | string | - |
-| component | 高亮片段的渲染标签 | `'mark' \| 'span' \| 'strong' \| 'em'` | `'mark'` |
+| component | 高亮片段的渲染标签，可传任意标签名 | `string` | `'mark'` |
 | highlightClassName | 所有高亮片段的统一类名 | string | - |
 | highlightStyle | 所有高亮片段的统一样式 | object | - |
 | searchWords | 要高亮的关键词，字符串或 `{ text, className?, style? }` 对象 | `HighlightSearchWordInput[]` | `[]` |

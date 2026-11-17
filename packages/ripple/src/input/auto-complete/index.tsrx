@@ -11,6 +11,7 @@ import type { FloatingPosition } from '@lotus/foundation/base/floating-position'
 import { Popover } from '../../show/popover/index.tsrx';
 import { Input, type InputSize, type InputValidateStatus } from '../input/index.tsrx';
 import { Spin } from '../../feedback/spin/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type AutoCompleteSize = InputSize;
 export type AutoCompleteValidateStatus = InputValidateStatus;
@@ -23,20 +24,20 @@ export interface AutoCompleteTriggerRenderProps {
 }
 
 export interface AutoCompleteProps {
-    data?: AutoCompleteDataItem[];
-    value?: AutoCompleteValue;
+    data?: MaybeTracked<AutoCompleteDataItem[]>;
+    value?: MaybeTracked<AutoCompleteValue>;
     defaultValue?: AutoCompleteValue;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     placeholder?: string;
     size?: AutoCompleteSize;
-    validateStatus?: AutoCompleteValidateStatus;
+    validateStatus?: MaybeTracked<AutoCompleteValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
     clearIcon?: any;
     position?: FloatingPosition;
     /** 打开面板时默认高亮第一个候选项，回车可直接选中，默认 false（对齐 Semi）。 */
     defaultActiveFirstOption?: boolean;
-    loading?: boolean;
+    loading?: MaybeTracked<boolean>;
     emptyContent?: any;
     /** 自定义候选项渲染。 */
     renderItem?: (option: AutoCompleteOptionItem) => any;
@@ -97,20 +98,20 @@ export interface AutoCompleteProps {
  * 项、Enter 选中、Esc 关闭）完整对齐 Semi——这是本次调研发现 Semi 少数
  * 键盘支持较完整的组件，值得对齐而非简化。
  */
-export function AutoComplete(&{
-    data = [],
-    value,
+export function AutoComplete({
+    data: dataProp = [],
+    value: valueProp,
     defaultValue,
-    disabled = false,
+    disabled: disabledProp = false,
     placeholder,
     size = 'default',
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
     clearIcon,
     position = 'bottomLeft',
     defaultActiveFirstOption = false,
-    loading = false,
+    loading: loadingProp = false,
     emptyContent,
     renderItem,
     renderSelectedItem,
@@ -147,38 +148,44 @@ export function AutoComplete(&{
     style,
     class: className,
 }: AutoCompleteProps) @{
-    let &[options] = track<AutoCompleteOptionItem[]>(() => normalizeOptions(data));
+    const data = track(() => resolveProp(dataProp));
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
+    const loading = track(() => !!resolveProp(loadingProp));
+    const options = track<AutoCompleteOptionItem[]>(() => normalizeOptions(data.value));
 
-    const isControlled = value !== undefined;
-    let &[state] = track<AutoCompleteState>({
-        inputValue: isControlled ? (value ?? '') : (defaultValue ?? ''),
+    const isControlled = valueProp !== undefined;
+    const state = track<AutoCompleteState>({
+        inputValue: isControlled ? (untrack(() => value.value) ?? '') : (defaultValue ?? ''),
         visible: false,
         focusIndex: -1,
     });
-    let &[rootNode] = track<HTMLElement | null>(null);
-    let &[listNode] = track<HTMLElement | null>(null);
-    let &[triggerMinWidth] = track<number | null>(null);
+    const rootNode = track<HTMLElement | null>(null);
+    const listNode = track<HTMLElement | null>(null);
+    const triggerMinWidth = track<number | null>(null);
 
     const foundation = new AutoCompleteFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<AutoCompleteState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<AutoCompleteState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     // 受控 value 同步：外部传入新值时直接替换展示值（对齐 Semi handleValueChange
     // 的效果——受控下 inputValue 完全由外部决定）。同 Select/Cascader 已验证的
     // hasBeenControlled 处理，避免非受控写入后又变回 undefined 时残留陈旧值。
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, inputValue: value }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, inputValue: '' }; });
+        const next = value.value;
+        if (next !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, inputValue: next }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, inputValue: '' }; });
         }
     });
 
     function handleInputChange(nextValue: string) {
-        foundation.handleSearch(nextValue, untrack(() => options), defaultActiveFirstOption, isControlled, renderSelectedItem);
+        foundation.handleSearch(nextValue, untrack(() => options.value), defaultActiveFirstOption, isControlled, renderSelectedItem);
         onSearch?.(nextValue);
         onChange?.(nextValue);
     }
@@ -199,44 +206,44 @@ export function AutoComplete(&{
     }
 
     function handleInputClear() {
-        onClear?.();
+        if (onClear) onClear();
     }
 
     function handleTriggerClick() {
-        if (disabled) return;
-        const wasVisible = untrack(() => state).visible;
+        if (disabled.value) return;
+        const wasVisible = untrack(() => state.value).visible;
         if (wasVisible) return;
-        foundation.openOnTriggerClick(untrack(() => options), defaultActiveFirstOption, renderSelectedItem);
+        foundation.openOnTriggerClick(untrack(() => options.value), defaultActiveFirstOption, renderSelectedItem);
         onDropdownVisibleChange?.(true);
     }
 
     function handleKeyDown(event: KeyboardEvent) {
         onKeyDown?.(event);
-        if (disabled) return;
+        if (disabled.value) return;
         if (event.key === 'ArrowDown') {
             event.preventDefault();
-            const wasVisible = untrack(() => state).visible;
-            foundation.handleArrowKey(untrack(() => options), 1, defaultActiveFirstOption, renderSelectedItem);
+            const wasVisible = untrack(() => state.value).visible;
+            foundation.handleArrowKey(untrack(() => options.value), 1, defaultActiveFirstOption, renderSelectedItem);
             if (!wasVisible) onDropdownVisibleChange?.(true);
             return;
         }
         if (event.key === 'ArrowUp') {
             event.preventDefault();
-            const wasVisible = untrack(() => state).visible;
-            foundation.handleArrowKey(untrack(() => options), -1, defaultActiveFirstOption, renderSelectedItem);
+            const wasVisible = untrack(() => state.value).visible;
+            foundation.handleArrowKey(untrack(() => options.value), -1, defaultActiveFirstOption, renderSelectedItem);
             if (!wasVisible) onDropdownVisibleChange?.(true);
             return;
         }
         if (event.key === 'Enter') {
             event.preventDefault();
-            const current = untrack(() => state);
+            const current = untrack(() => state.value);
             if (!current.visible) {
-                foundation.open(untrack(() => options), defaultActiveFirstOption, renderSelectedItem);
+                foundation.open(untrack(() => options.value), defaultActiveFirstOption, renderSelectedItem);
                 onDropdownVisibleChange?.(true);
                 return;
             }
             if (current.focusIndex >= 0) {
-                const option = untrack(() => options)[current.focusIndex];
+                const option = untrack(() => options.value)[current.focusIndex];
                 if (option) handleOptionSelect(option, current.focusIndex);
             } else {
                 foundation.close();
@@ -245,14 +252,14 @@ export function AutoComplete(&{
             return;
         }
         if (event.key === 'Escape') {
-            if (untrack(() => state).visible) {
+            if (untrack(() => state.value).visible) {
                 foundation.close();
                 onDropdownVisibleChange?.(false);
             }
             return;
         }
         if (event.key === 'Tab') {
-            if (untrack(() => state).visible) {
+            if (untrack(() => state.value).visible) {
                 foundation.close();
                 onDropdownVisibleChange?.(false);
             }
@@ -262,11 +269,11 @@ export function AutoComplete(&{
     // 同 Cascader：document 级常驻 mousedown 监听，双 contains 判断处理 Portal 场景。
     effect(() => {
         const handleDocumentMouseDown = (event: MouseEvent) => {
-            if (!untrack(() => state).visible) return;
+            if (!untrack(() => state.value).visible) return;
             if (!(event.target instanceof Node)) return;
-            const root = untrack(() => rootNode);
+            const root = untrack(() => rootNode.value);
             if (root?.contains(event.target)) return;
-            const list = untrack(() => listNode);
+            const list = untrack(() => listNode.value);
             if (list?.contains(event.target)) return;
             foundation.close();
             onDropdownVisibleChange?.(false);
@@ -279,30 +286,30 @@ export function AutoComplete(&{
     // 供面板容器设置 min-width（对齐 Semi getTriggerWidth/setOptionWrapperWidth）。
     effect(() => {
         if (!dropdownMatchSelectWidth) return;
-        if (!state.visible) return;
-        const root = untrack(() => rootNode);
+        if (!state.value.visible) return;
+        const root = untrack(() => rootNode.value);
         if (!root) return;
-        untrack(() => { triggerMinWidth = root.getBoundingClientRect().width; });
+        untrack(() => { triggerMinWidth.value = root.getBoundingClientRect().width; });
     });
 
     effect(() => {
         if (!autoFocus) return;
-        const root = untrack(() => rootNode);
+        const root = untrack(() => rootNode.value);
         const inputEl = root?.querySelector('input') as HTMLInputElement | null;
         inputEl?.focus();
     });
 
-    let &[displayValue] = track<string>(() => String(state.inputValue ?? ''));
+    const displayValue = track<string>(() => String(state.value.inputValue ?? ''));
 
-    let &[classes] = track<string>(() =>
-        ['lotus-auto-complete', disabled ? 'lotus-auto-complete-disabled' : '', className ?? ''].filter(Boolean).join(' '),
+    const classes = track<string>(() =>
+        ['lotus-auto-complete', disabled.value ? 'lotus-auto-complete-disabled' : '', className ?? ''].filter(Boolean).join(' '),
     );
 
     <>
-        <div class={classes} style={style} id={id} ref={(node: HTMLElement) => { rootNode = node; }} onKeyDown={handleKeyDown}>
+        <div class={classes.value} style={style} id={id} ref={(node: HTMLElement) => { rootNode.value = node; }} onKeyDown={handleKeyDown}>
             <Popover
                 trigger="custom"
-                visible={state.visible && (loading || options.length > 0 || emptyContent !== undefined)}
+                visible={track(() => state.value.visible && (loading.value || options.value.length > 0 || emptyContent !== undefined))}
                 position={position}
                 spacing={4}
                 closeOnEsc={false}
@@ -314,33 +321,33 @@ export function AutoComplete(&{
                     <div
                         class={['lotus-auto-complete-panel', dropdownClassName ?? ''].filter(Boolean).join(' ')}
                         style={{
-                            ...(dropdownMatchSelectWidth && triggerMinWidth !== null ? { minWidth: `${triggerMinWidth}px` } : {}),
+                            ...(dropdownMatchSelectWidth && triggerMinWidth.value !== null ? { minWidth: `${triggerMinWidth.value}px` } : {}),
                             maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight,
                             ...dropdownStyle,
                         }}
-                        ref={(node: HTMLElement) => { listNode = node; }}
+                        ref={(node: HTMLElement) => { listNode.value = node; }}
                     >
-                        @if (loading) {
+                        @if (loading.value) {
                             <div class="lotus-auto-complete-loading"><Spin size="small" /></div>
                         } @else {
-                            @if (options.length === 0) {
+                            @if (options.value.length === 0) {
                                 @if (emptyContent !== undefined) {
                                     <div class="lotus-auto-complete-empty">{emptyContent}</div>
                                 }
                             } @else {
                                 <ul class="lotus-auto-complete-list" role="listbox">
-                                    @for (const option of options; index i; key option.value) {
+                                    @for (const option of options.value; index i; key option.value) {
                                         <li
                                             role="option"
-                                            aria-selected={i === state.focusIndex}
+                                            aria-selected={i === state.value.focusIndex}
                                             aria-disabled={option.disabled}
                                             class={[
                                                 'lotus-auto-complete-option',
-                                                i === state.focusIndex ? 'lotus-auto-complete-option-focused' : '',
+                                                i === state.value.focusIndex ? 'lotus-auto-complete-option-focused' : '',
                                                 option.disabled ? 'lotus-auto-complete-option-disabled' : '',
                                             ].filter(Boolean).join(' ')}
                                             onClick={() => handleOptionSelect(option, i)}
-                                            onMouseEnter={() => { if (!option.disabled) untrack(() => { state = { ...state, focusIndex: i }; }); }}
+                                            onMouseEnter={() => { if (!option.disabled) untrack(() => { state.value = { ...state.value, focusIndex: i }; }); }}
                                         >
                                             {renderItem ? renderItem(option) : option.label}
                                         </li>
@@ -353,7 +360,7 @@ export function AutoComplete(&{
             >
                 @if (triggerRender) {
                     <div onClick={handleTriggerClick} tabIndex={-1}>
-                        <span style="display:contents">{triggerRender({ inputValue: state.inputValue, value: options.filter((o) => String(o.value) === String(state.inputValue)), open: state.visible })}</span>
+                        <span style="display:contents">{triggerRender({ inputValue: state.value.inputValue, value: options.value.filter((o) => String(o.value) === String(state.value.inputValue)), open: state.value.visible })}</span>
                     </div>
                 } @else {
                     <div onClick={handleTriggerClick}>

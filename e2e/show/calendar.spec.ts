@@ -88,6 +88,17 @@ test.describe('Calendar', () => {
     expect(topA).not.toBe(topB);
   });
 
+  test('month 模式：表格语义——7 个列头、每周一行、每格带完整日期名称', async ({ page }) => {
+    await page.goto('/');
+    const calendar = page.getByLabel('month Calendar');
+    const table = calendar.getByRole('table');
+    await expect(table.getByRole('columnheader')).toHaveCount(7);
+    const rows = await table.getByRole('row').count();
+    const cells = await table.getByRole('cell').count();
+    expect(cells).toBe((rows - 1) * 7);
+    await expect(table.getByRole('cell').first()).toContainText(/\d+年\d+月\d+日/);
+  });
+
   test('month 模式：单日事件正确显示在对应日期格', async ({ page }) => {
     await page.goto('/');
     const calendar = page.getByLabel('month Calendar');

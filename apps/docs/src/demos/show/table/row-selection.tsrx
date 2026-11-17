@@ -21,19 +21,19 @@ const data: Person[] = [
 ];
 
 export function RowSelectionTableDemo() @{
-    let &[selectedKeys] = track<Array<string | number>>([]);
+    const selectedKeys = track<Array<string | number>>([]);
 
     <div>
         <Table
             columns={columns}
             dataSource={data}
             pagination={false}
-            rowSelection={{
-                selectedRowKeys: selectedKeys,
-                onChange: (keys) => { selectedKeys = keys; },
-            }}
+            rowSelection={track(() => ({
+                selectedRowKeys: selectedKeys.value,
+                onChange: (keys) => { selectedKeys.value = keys; },
+            }))}
             aria-label="Table 行选择"
         />
-        <TypographyText type="secondary">{`已选：${selectedKeys.join(',')}`}</TypographyText>
+        <TypographyText type="secondary">{`已选：${selectedKeys.value.join(',')}`}</TypographyText>
     </div>
 }

@@ -8,6 +8,11 @@ export interface RowProps {
     align?: 'top' | 'middle' | 'bottom';
     justify?: 'start' | 'end' | 'center' | 'space-around' | 'space-between';
     gutter?: Gutter | [Gutter, Gutter];
+    /**
+     * 兼容 Semi 的 `type="flex"`：lotus 的 Row 始终是 flex 布局，justify/align 无需该 prop 即生效，
+     * 传入时只额外加上 `lotus-row-flex` class。不提供 Semi 不传 type 时的浮动布局。
+     */
+    type?: 'flex';
     style?: Record<string, any>;
     class?: string;
 }
@@ -32,8 +37,8 @@ function resolveGutterSide(gutter: Gutter | undefined, screens: Partial<Record<B
     return RowFoundation.resolveResponsiveValue(screens, gutter) ?? 0;
 }
 
-export function Row(&{ children, align = 'top', justify = 'start', gutter = 0, style, class: className }: RowProps) @{
-    let &[state] = track<RowState>({ screens: { xs: true } });
+export function Row({ children, align = 'top', justify = 'start', gutter = 0, type, style, class: className }: RowProps) @{
+    const state = track<RowState>({ screens: { xs: true } });
 
     const foundation = new RowFoundation({
         // getState 用 untrack 包裹：foundation.init() 内部同步读取 state 只是为了拿当前值做
@@ -42,8 +47,8 @@ export function Row(&{ children, align = 'top', justify = 'start', gutter = 0, s
         // init() → 再次触发 setState → 再次重跑，形成无限更新循环（浏览器实测复现，
         // Ripple 运行时报错 "Maximum update depth exceeded"，详见
         // specs/cross-cutting/foundation-adapter-pattern.md 的踩坑记录）。
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<RowState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<RowState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     // 只在挂载时注册一次订阅、卸载时清理，不应对 state 变化产生任何响应式依赖。
@@ -54,15 +59,15 @@ export function Row(&{ children, align = 'top', justify = 'start', gutter = 0, s
 
     const [horizontalRaw, verticalRaw] = Array.isArray(gutter) ? gutter : [gutter, 0];
 
-    // 派生 track（函数式 track(() => expr)）：函数体内读取 `state.screens` 建立响应式依赖，
+    // 派生 track（函数式 track(() => expr)）：函数体内读取 `state.value.screens` 建立响应式依赖，
     // state 变化（断点命中变化）时自动重新求值。直接在模板作用域内做一次性赋值（`x = {...}`）
     // 只执行一次，不会响应式更新——早期实现误用该写法导致 Row 断点变化后 Col 不重新渲染，
     // 浏览器实测发现，详见 specs/cross-cutting/foundation-adapter-pattern.md 的踩坑记录。
-    let &[horizontalGutter] = track<number>(() => resolveGutterSide(horizontalRaw, state.screens));
-    let &[verticalGutter] = track<number>(() => resolveGutterSide(verticalRaw, state.screens));
-    let &[, contextValueTracked] = track<RowContextValue>(() => ({
-        screens: state.screens,
-        horizontalGutter: resolveGutterSide(horizontalRaw, state.screens),
+    const horizontalGutter = track<number>(() => resolveGutterSide(horizontalRaw, state.value.screens));
+    const verticalGutter = track<number>(() => resolveGutterSide(verticalRaw, state.value.screens));
+    const contextValueTracked = track<RowContextValue>(() => ({
+        screens: state.value.screens,
+        horizontalGutter: resolveGutterSide(horizontalRaw, state.value.screens),
     }));
     RowContext.set(contextValueTracked);
 
@@ -70,20 +75,20 @@ export function Row(&{ children, align = 'top', justify = 'start', gutter = 0, s
     // 层面的，即使当前 align/justify/className 均来自 props、不会在本组件生命周期内变化，
     // 裸 const 也是一个潜在地雷——一旦这些 props 未来变成响应式来源就会静默失效，详见
     // specs/cross-cutting/foundation-adapter-pattern.md 踩坑 #19。
-    let &[classes] = track(() =>
-        ['lotus-row', `lotus-row-align-${align}`, `lotus-row-justify-${justify}`, className ?? '']
+    const classes = track(() =>
+        ['lotus-row', type === 'flex' ? 'lotus-row-flex' : '', `lotus-row-align-${align}`, `lotus-row-justify-${justify}`, className ?? '']
             .filter(Boolean)
             .join(' '),
     );
 
     <>
         <div
-            class={classes}
+            class={classes.value}
             style={{
                 ...style,
-                marginLeft: horizontalGutter ? `-${horizontalGutter / 2}px` : '',
-                marginRight: horizontalGutter ? `-${horizontalGutter / 2}px` : '',
-                rowGap: verticalGutter ? `${verticalGutter}px` : '',
+                marginLeft: horizontalGutter.value ? `-${horizontalGutter.value / 2}px` : '',
+                marginRight: horizontalGutter.value ? `-${horizontalGutter.value / 2}px` : '',
+                rowGap: verticalGutter.value ? `${verticalGutter.value}px` : '',
             }}
         >
             {children}
@@ -191,7 +196,7 @@ function resolveColSize(
     };
 }
 
-export function Col(&{ children, span, offset, order, pull, push, xs, sm, md, lg, xl, xxl, style, class: className }: ColProps) @{
+export function Col({ children, span, offset, order, pull, push, xs, sm, md, lg, xl, xxl, style, class: className }: ColProps) @{
     const contextTracked = RowContext.get();
 
     // 派生 track：函数体内读取 `contextTracked.value` 建立响应式依赖，Row 断点变化时自动重新
@@ -199,41 +204,41 @@ export function Col(&{ children, span, offset, order, pull, push, xs, sm, md, lg
     // 首次求值时执行一次，Row 断点变化后不会重新计算——tsrx 组件的 setup 阶段只跑一次，真正
     // 响应式更新必须来自模板内联表达式或显式的派生 track，浏览器实测发现，详见
     // specs/cross-cutting/foundation-adapter-pattern.md 的踩坑记录。
-    let &[resolvedSpan] = track(() => {
+    const resolvedSpan = track(() => {
         const screens = contextTracked?.value.screens ?? { xs: true };
         return resolveColSize(screens, { span, offset, order, xs, sm, md, lg, xl, xxl }).span;
     });
-    let &[widthPercent] = track(() => (resolvedSpan / 24) * 100);
-    let &[offsetPercent] = track(() => {
+    const widthPercent = track(() => (resolvedSpan.value / 24) * 100);
+    const offsetPercent = track(() => {
         const screens = contextTracked?.value.screens ?? { xs: true };
         return (resolveColSize(screens, { span, offset, order, xs, sm, md, lg, xl, xxl }).offset / 24) * 100;
     });
-    let &[finalOrder] = track(() => {
+    const finalOrder = track(() => {
         const screens = contextTracked?.value.screens ?? { xs: true };
         return resolveColSize(screens, { span, offset, order, xs, sm, md, lg, xl, xxl }).order ?? 0;
     });
-    let &[gutterHalf] = track(() => (contextTracked?.value.horizontalGutter ?? 0) / 2);
+    const gutterHalf = track(() => (contextTracked?.value.horizontalGutter ?? 0) / 2);
     const pullPercent = pull ? (pull / 24) * 100 : 0;
     const pushPercent = push ? (push / 24) * 100 : 0;
 
     // span 为 0 时相当于 display: none（对齐 Semi 语义），不占据栅格空间。
-    let &[classes] = track<string>(() =>
-        ['lotus-col', resolvedSpan === 0 ? 'lotus-col-hidden' : '', className ?? ''].filter(Boolean).join(' '),
+    const classes = track<string>(() =>
+        ['lotus-col', resolvedSpan.value === 0 ? 'lotus-col-hidden' : '', className ?? ''].filter(Boolean).join(' '),
     );
 
     <>
         <div
-            class={classes}
+            class={classes.value}
             style={{
                 ...style,
-                flex: `0 0 ${widthPercent}%`,
-                maxWidth: `${widthPercent}%`,
-                marginLeft: offsetPercent ? `${offsetPercent}%` : '',
-                order: finalOrder,
-                paddingLeft: gutterHalf ? `${gutterHalf}px` : '',
-                paddingRight: gutterHalf ? `${gutterHalf}px` : '',
+                flex: `0 0 ${widthPercent.value}%`,
+                maxWidth: `${widthPercent.value}%`,
+                marginLeft: offsetPercent.value ? `${offsetPercent.value}%` : '',
+                order: finalOrder.value,
+                paddingLeft: gutterHalf.value ? `${gutterHalf.value}px` : '',
+                paddingRight: gutterHalf.value ? `${gutterHalf.value}px` : '',
                 left: pullPercent ? `-${pullPercent}%` : (pushPercent ? `${pushPercent}%` : ''),
-                position: (pullPercent || pushPercent) ? 'relative' : '',
+                position: (pullPercent || pushPercent) ? 'relative' : undefined,
             }}
         >
             {children}

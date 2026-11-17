@@ -158,4 +158,26 @@ test.describe('Cropper', () => {
     const src = await preview.getAttribute('src');
     expect(src).toMatch(/^data:image\/png/);
   });
+
+  test('preview 容器插入跟随裁切框的预览图；cropperBoxCls/cropperBoxStyle/imgProps 生效（对齐 Semi）', async ({ page }) => {
+    await page.goto('/');
+    const cropper = page.getByLabel('预览 Cropper');
+    await expect(cropper.locator('img[data-demo="cropper-main-img"]')).toHaveCount(1);
+    const box = cropper.locator('.lotus-cropper-box');
+    await expect(box).toHaveClass(/demo-cropper-box-custom/);
+    await expect(box).toHaveCSS('outline-style', 'dashed');
+
+    const previewImg = page.locator('.demo-cropper-preview img');
+    await expect(previewImg).toHaveCount(1);
+    // 默认裁切框 1:1，预览容器 120x120 保持不变
+    await expect(page.locator('.demo-cropper-preview')).toHaveCSS('width', '120px');
+    const before = await previewImg.evaluate((n) => (n as HTMLElement).style.transform);
+    expect(before).toContain('translate(');
+
+    // 键盘移动裁切框后预览图位移随之变化
+    await box.focus();
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('ArrowRight');
+    await expect.poll(() => previewImg.evaluate((n) => (n as HTMLElement).style.transform)).not.toBe(before);
+  });
 });

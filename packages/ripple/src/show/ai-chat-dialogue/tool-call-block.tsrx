@@ -6,9 +6,10 @@ import { CodeHighlight } from '../code-highlight/index.tsrx';
 import { IconTickCircle, IconAlertCircle, IconSpin } from '@lotus/icons';
 import { zhCN, type LocaleShape } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface ToolCallBlockProps {
-    item: AiToolCallContentItem | AiMCPContentItem;
+    item: MaybeTracked<AiToolCallContentItem | AiMCPContentItem>;
 }
 
 function buildStatusLabel(locale: LocaleShape): Record<string, string> {
@@ -24,37 +25,38 @@ function buildStatusLabel(locale: LocaleShape): Record<string, string> {
  * 入参/出参，复用已有 CodeHighlight 做 JSON 语法高亮（对齐 chenzy.design
  * 已验证的"超越 Semi 基础展示"方案——Semi 自身只做纯文本裸展示）。
  */
-export function ToolCallBlock(&{ item }: ToolCallBlockProps) @{
+export function ToolCallBlock({ item: itemProp }: ToolCallBlockProps) @{
+    const item = track(() => resolveProp(itemProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
-    let &[statusLabel] = track(() => buildStatusLabel(locale));
+    const locale = track(() => localeTracked?.value ?? zhCN);
+    const statusLabel = track(() => buildStatusLabel(locale.value));
 
-    let &[status] = track<string>(() => normalizeToolCallStatus(item.status));
-    let &[formattedArgs] = track<string>(() => formatToolArguments(item.arguments));
-    let &[formattedOutput] = track<string | undefined>(() => (item.output ? formatToolArguments(item.output) : undefined));
-    let &[isMCP] = track<boolean>(() => item.type === 'mcp_call');
+    const status = track<string>(() => normalizeToolCallStatus(item.value.status));
+    const formattedArgs = track<string>(() => formatToolArguments(item.value.arguments));
+    const formattedOutput = track<string | undefined>(() => (item.value.output ? formatToolArguments(item.value.output) : undefined));
+    const isMCP = track<boolean>(() => item.value.type === 'mcp_call');
 
     <>
         <div class="lotus-ai-tool-call">
             <Collapse>
                 <CollapsePanel itemKey="tool-call" header={
                     <span class="lotus-ai-tool-call-header">
-                        {status === 'in_progress' ? <IconSpin /> : status === 'failed' ? <IconAlertCircle /> : <IconTickCircle />}
-                        <span class="lotus-ai-tool-call-name">{item.name}</span>
-                        {isMCP ? <span class="lotus-ai-tool-call-mcp-tag">{(item as AiMCPContentItem).server_label}</span> : null}
-                        <span class={`lotus-ai-tool-call-status lotus-ai-tool-call-status-${status}`}>{statusLabel[status]}</span>
+                        {status.value === 'in_progress' ? <IconSpin /> : status.value === 'failed' ? <IconAlertCircle /> : <IconTickCircle />}
+                        <span class="lotus-ai-tool-call-name">{item.value.name}</span>
+                        {isMCP.value ? <span class="lotus-ai-tool-call-mcp-tag">{(item.value as AiMCPContentItem).server_label}</span> : null}
+                        <span class={`lotus-ai-tool-call-status lotus-ai-tool-call-status-${status.value}`}>{statusLabel.value[status.value]}</span>
                     </span>
                 }>
                     <div class="lotus-ai-tool-call-body">
-                        <div class="lotus-ai-tool-call-section-title">{locale.AiToolCall.params}</div>
+                        <div class="lotus-ai-tool-call-section-title">{locale.value.AiToolCall.params}</div>
                         <CodeHighlight code={formattedArgs} language="json" lineNumber={false} />
-                        @if (formattedOutput !== undefined) {
+                        @if (formattedOutput.value !== undefined) {
                             <>
-                                <div class="lotus-ai-tool-call-section-title">{locale.AiToolCall.output}</div>
+                                <div class="lotus-ai-tool-call-section-title">{locale.value.AiToolCall.output}</div>
                                 <CodeHighlight code={formattedOutput} language="json" lineNumber={false} />
                             </>
                         }
-                        <div class="lotus-ai-tool-call-call-id">call_id: {item.call_id}</div>
+                        <div class="lotus-ai-tool-call-call-id">call_id: {item.value.call_id}</div>
                     </div>
                 </CollapsePanel>
             </Collapse>

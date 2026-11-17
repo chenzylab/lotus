@@ -23,7 +23,7 @@ export interface AnchorLinkProps {
  * level）——不渲染任何可见 DOM，实际的链接可视化完全由 Anchor 根据
  * 注册表统一渲染（同一套渲染逻辑服务 links 数组和声明式两种写法）。
  */
-export function AnchorLink(&{ href, title, disabled = false, children, class: className, style }: AnchorLinkProps) @{
+export function AnchorLink({ href, title, disabled = false, children, class: className, style }: AnchorLinkProps) @{
     const anchorTracked = AnchorContext.get();
     const levelTracked = AnchorLevelContext.get();
     const level = levelTracked?.value.level ?? 0;
@@ -34,7 +34,7 @@ export function AnchorLink(&{ href, title, disabled = false, children, class: cl
         return () => untrack(() => anchorTracked?.value.unregisterLink(href));
     });
 
-    let &[, childLevelContext] = track(() => ({ level: level + 1, parentHref: href }));
+    const childLevelContext = track(() => ({ level: level + 1, parentHref: href }));
     AnchorLevelContext.set(childLevelContext);
 
     <span class={className} style={{ display: 'contents', ...style }}>{children}</span>

@@ -1,8 +1,10 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import { InputFoundation, type InputState } from '@lotus/foundation/input/input';
+
 import { IconClear, IconEyeOpened, IconEyeClosedSolid } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type InputSize = 'large' | 'default' | 'small';
 export type InputValidateStatus = 'default' | 'warning' | 'error';
@@ -20,16 +22,19 @@ export interface InputApi {
 export interface InputProps {
     /** 原生 input 元素的 id，配合 Form.Field 渲染的 `<label for={field}>` 建立真正的语义关联。 */
     id?: string;
-    value?: string;
+    /** 传入 `track()` 返回的 Tracked 容器本身（而非 `.value` 解出的静态值）
+     * 才能让 Input 持续响应外部受控值变化——普通类型的 prop 只在挂载时
+     * 捕获一次值，父组件后续更新不会传导到子组件。 */
+    value?: MaybeTracked<string>;
     defaultValue?: string;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     /** 是否只读，透传给原生 input 的 readOnly（对齐 Semi readonly）——阻止
      * 编辑但不改变禁用态的视觉/交互（区别于 disabled，鼠标点击/聚焦仍可用，
      * 常用于阻止移动端软键盘弹出等场景）。 */
     readOnly?: boolean;
     size?: InputSize;
     mode?: InputMode;
-    validateStatus?: InputValidateStatus;
+    validateStatus?: MaybeTracked<InputValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
     hideSuffix?: boolean;
@@ -45,10 +50,10 @@ export interface InputProps {
     /** 自定义计算字符串长度（如按字节而非字符数统计），用于 maxLength 截断判断。 */
     getValueLength?: (value: string) => number;
     getInputApi?: (api: InputApi) => void;
-    'aria-describedby'?: string;
-    'aria-errormessage'?: string;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
     /** 显式覆盖 aria-invalid；不传时 validateStatus="error" 会自动推导为 "true"。 */
-    'aria-invalid'?: string;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
     'aria-label'?: string;
     'aria-labelledby'?: string;
     'aria-required'?: boolean;
@@ -67,15 +72,15 @@ export interface InputProps {
     onCompositionUpdate?: (event: CompositionEvent) => void;
 }
 
-export function Input(&{
+export function Input({
     id,
     value,
     defaultValue = '',
-    disabled = false,
+    disabled: disabledProp = false,
     readOnly = false,
     size = 'default',
     mode = 'text',
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
     hideSuffix = false,
@@ -110,8 +115,10 @@ export function Input(&{
     onCompositionEnd,
     onCompositionUpdate,
 }: InputProps) @{
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
     let inputEl: HTMLInputElement | null = null;
 
     getInputApi?.({
@@ -136,17 +143,17 @@ export function Input(&{
     // 永久锁死在挂载时判定的受控/非受控模式，导致 reset 场景下受控组件的
     // 展示值无法被清空。见 specs/cross-cutting/foundation-adapter-pattern.md
     // 关于 isControlled 响应式修复的记录。
-    let &[isControlled] = track<boolean>(() => value !== undefined);
-    let &[state] = track<InputState>({
-        value: isControlled ? (value ?? '') : defaultValue,
+    const isControlled = track<boolean>(() => resolveProp(value) !== undefined);
+    const state = track<InputState>({
+        value: isControlled.value ? (resolveProp(value) ?? '') : defaultValue,
         isFocus: false,
         isHovering: false,
         eyeOpen: false,
     });
 
     const foundation = new InputFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<InputState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<InputState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     // 一旦组件经历过"非受控写入 state → 被外部 value 变为受控 → 又变回
@@ -154,20 +161,21 @@ export function Input(&{
     // undefined），如果不同步，切回非受控展示时 state.value 会残留 reset 前
     // 的陈旧值。详见 input-number/index.tsrx 同名注释与
     // specs/cross-cutting/foundation-adapter-pattern.md。
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, value }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, value: '' }; });
+        const resolvedValue = resolveProp(value);
+        if (resolvedValue !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, value: resolvedValue }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, value: '' }; });
         }
     });
 
-    let &[displayValue] = track<string>(() => (isControlled ? (value ?? '') : state.value));
+    const displayValue = track<string>(() => (isControlled.value ? (resolveProp(value) ?? '') : state.value.value));
     const isPasswordMode = mode === 'password';
-    let &[resolvedType] = track<string>(() => (isPasswordMode ? (state.eyeOpen ? 'text' : 'password') : type));
-    let &[allowClear] = track<boolean>(() => InputFoundation.isAllowClear(displayValue, showClear, disabled, state.isFocus, state.isHovering));
+    const resolvedType = track<string>(() => (isPasswordMode ? (state.value.eyeOpen ? 'text' : 'password') : type));
+    const allowClear = track<boolean>(() => InputFoundation.isAllowClear(displayValue.value, showClear, disabled.value, state.value.isFocus, state.value.isHovering));
 
     const resolveValueLength = (text: string) => (getValueLength ? getValueLength(text) : text.length);
 
@@ -178,7 +186,7 @@ export function Input(&{
             nextValue = nextValue.slice(0, maxLength);
             target.value = nextValue;
         }
-        foundation.handleInput(nextValue, event, isControlled, composition, onChange);
+        foundation.handleInput(nextValue, event, isControlled.value, composition, onChange);
     };
 
     const handleKeyDownEvent = (event: KeyboardEvent) => {
@@ -186,18 +194,20 @@ export function Input(&{
         if (event.key === 'Enter') onEnterPress?.(event);
     };
 
-    let &[resolvedAriaInvalid] = track<string | undefined>(() =>
-        ariaInvalidProp ?? (validateStatus === 'error' ? 'true' : undefined),
-    );
+    const resolvedAriaInvalid = track<string | undefined>(() => {
+        const v = resolveProp(ariaInvalidProp);
+        if (v !== undefined) return String(v);
+        return validateStatus.value === 'error' ? 'true' : undefined;
+    });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-input-wrapper',
             `lotus-input-size-${size}`,
-            `lotus-input-status-${validateStatus}`,
+            `lotus-input-status-${validateStatus.value}`,
             borderless ? 'lotus-input-borderless' : '',
-            disabled ? 'lotus-input-disabled' : '',
-            state.isFocus ? 'lotus-input-focus' : '',
+            disabled.value ? 'lotus-input-disabled' : '',
+            state.value.isFocus ? 'lotus-input-focus' : '',
             className ?? '',
         ]
             .filter(Boolean)
@@ -210,7 +220,7 @@ export function Input(&{
                 <div class="lotus-input-addon lotus-input-addon-before">{addonBefore}</div>
             }
             <div
-                class={classes}
+                class={classes.value}
                 style={style}
                 onMouseEnter={() => foundation.handleMouseEnter()}
                 onMouseLeave={() => foundation.handleMouseLeave()}
@@ -221,14 +231,14 @@ export function Input(&{
                 <input
                     ref={(node: HTMLInputElement) => { inputEl = node; }}
                     id={id}
-                    type={resolvedType}
+                    type={resolvedType.value}
                     class="lotus-input-native"
-                    value={displayValue}
+                    value={displayValue.value}
                     placeholder={placeholder}
-                    disabled={disabled}
-                    aria-describedby={ariaDescribedBy}
-                    aria-errormessage={ariaErrorMessage}
-                    aria-invalid={resolvedAriaInvalid}
+                    disabled={disabled.value}
+                    aria-describedby={resolveProp(ariaDescribedBy)}
+                    aria-errormessage={resolveProp(ariaErrorMessage)}
+                    aria-invalid={resolvedAriaInvalid.value}
                     aria-label={ariaLabel}
                     aria-labelledby={ariaLabelledBy}
                     aria-required={ariaRequired}
@@ -242,16 +252,16 @@ export function Input(&{
                     onCompositionUpdate={(event: CompositionEvent) => foundation.handleCompositionUpdate(event, onCompositionUpdate)}
                     onCompositionEnd={(event: CompositionEvent) => {
                         const target = event.target as HTMLInputElement;
-                        foundation.handleCompositionEnd(target.value, event, isControlled, composition, onChange, onCompositionEnd);
+                        foundation.handleCompositionEnd(target.value, event, isControlled.value, composition, onChange, onCompositionEnd);
                     }}
                 />
-                @if (allowClear) {
+                @if (allowClear.value) {
                     <button
                         type="button"
                         class="lotus-input-clear"
-                        aria-label={locale.Input.clear}
+                        aria-label={locale.value.Input.clear}
                         onMouseDown={(event: MouseEvent) => event.preventDefault()}
-                        onClick={(event: MouseEvent) => foundation.handleClear(event, isControlled, onChange, onClear)}
+                        onClick={(event: MouseEvent) => foundation.handleClear(event, isControlled.value, onChange, onClear)}
                     >
                         {clearIcon ?? <IconClear />}
                     </button>
@@ -260,18 +270,18 @@ export function Input(&{
                     <button
                         type="button"
                         class="lotus-input-eye"
-                        aria-label={state.eyeOpen ? locale.Input.hidePassword : locale.Input.showPassword}
+                        aria-label={state.value.eyeOpen ? locale.value.Input.hidePassword : locale.value.Input.showPassword}
                         onMouseDown={(event: MouseEvent) => event.preventDefault()}
                         onClick={() => foundation.toggleEye()}
                     >
-                        @if (state.eyeOpen) {
+                        @if (state.value.eyeOpen) {
                             <IconEyeOpened />
                         } @else {
                             <IconEyeClosedSolid />
                         }
                     </button>
                 }
-                @if (suffix && !(allowClear && hideSuffix)) {
+                @if (suffix && !(allowClear.value && hideSuffix)) {
                     <span class="lotus-input-suffix">{suffix}</span>
                 }
             </div>
@@ -309,7 +319,8 @@ export function Input(&{
                 border-end-end-radius: var(--lotus-border-radius-small);
             }
 
-            .lotus-input-group .lotus-input-addon-before + .lotus-input-wrapper {
+            /* addon 与输入框的兄弟关系在条件分支里，tsrx 会把这些兄弟选择器判为未使用删掉，故用 :global */
+            :global(.lotus-input-group .lotus-input-addon-before + .lotus-input-wrapper) {
                 border-start-end-radius: var(--lotus-border-radius-small);
                 border-end-end-radius: var(--lotus-border-radius-small);
             }
@@ -328,12 +339,12 @@ export function Input(&{
                 transition: border-color 0.2s ease;
             }
 
-            .lotus-input-group > .lotus-input-addon-before ~ .lotus-input-wrapper,
-            .lotus-input-group > .lotus-input-wrapper:has(+ .lotus-input-addon-after) {
+            :global(.lotus-input-group > .lotus-input-addon-before ~ .lotus-input-wrapper),
+            :global(.lotus-input-group > .lotus-input-wrapper:has(+ .lotus-input-addon-after)) {
                 border-radius: 0;
             }
 
-            .lotus-input-group > .lotus-input-addon-before ~ .lotus-input-wrapper:has(+ .lotus-input-addon-after) {
+            :global(.lotus-input-group > .lotus-input-addon-before ~ .lotus-input-wrapper:has(+ .lotus-input-addon-after)) {
                 border-radius: 0;
             }
 
@@ -341,7 +352,7 @@ export function Input(&{
                 border-radius: var(--lotus-border-radius-small);
             }
 
-            .lotus-input-wrapper:first-child:has(~ .lotus-input-addon-after) {
+            :global(.lotus-input-wrapper:first-child:has(~ .lotus-input-addon-after)) {
                 border-radius: var(--lotus-border-radius-small) 0 0 var(--lotus-border-radius-small);
             }
 

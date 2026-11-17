@@ -1,8 +1,11 @@
-import { mount, track } from 'ripple';
+import { track } from 'ripple';
+// mount 只在客户端入口导出（Ripple 0.4 服务端入口没有它），命名空间导入并在调用时读取，避免 SSR 求值模块时报缺失导出
+import * as RippleRuntime from 'ripple';
 import { NotificationListFoundation, groupByPosition, type NotificationItem, type NotificationType, type NotificationPosition, type NotificationTheme, type NotificationGlobalConfig } from '@lotus/foundation/feedback/notification';
 import { IconTickCircle, IconAlertTriangle, IconAlertCircle, IconInfoCircle, IconClose } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { toCssSize } from '../../_shared/css-size.js';
 
 export type { NotificationType, NotificationItem, NotificationPosition, NotificationTheme, NotificationGlobalConfig };
 
@@ -55,10 +58,10 @@ function resolveWrapperStyle(position: NotificationPosition, zIndex: number | un
     const isRightSide = position === 'topRight' || position === 'bottomRight';
     const isTopSide = position === 'top' || position === 'topLeft' || position === 'topRight';
     const isBottomSide = position === 'bottom' || position === 'bottomLeft' || position === 'bottomRight';
-    if (isLeftSide && override.left !== undefined) style.left = override.left;
-    if (isRightSide && override.right !== undefined) style.right = override.right;
-    if (isTopSide && override.top !== undefined) style.top = override.top;
-    if (isBottomSide && override.bottom !== undefined) style.bottom = override.bottom;
+    if (isLeftSide && override.left !== undefined) style.left = toCssSize(override.left);
+    if (isRightSide && override.right !== undefined) style.right = toCssSize(override.right);
+    if (isTopSide && override.top !== undefined) style.top = toCssSize(override.top);
+    if (isBottomSide && override.bottom !== undefined) style.bottom = toCssSize(override.bottom);
     return style;
 }
 
@@ -68,26 +71,26 @@ function resolveWrapperStyle(position: NotificationPosition, zIndex: number | un
  * 模块顶层使用，组件内部创建状态 + 回调反向暴露更新函数）。核心差异
  * 是按 6 个 position 分组渲染，每个 position 一个独立定位容器。
  */
-export function NotificationListRoot(&{ registerController, registerConfigController, initialConfig, foundation }: NotificationListRootProps) @{
+export function NotificationListRoot({ registerController, registerConfigController, initialConfig, foundation }: NotificationListRootProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[list] = track<Array<NotificationItem>>([]);
-    let &[positionOverride] = track<NotificationGlobalConfig>(initialConfig);
-    registerController((next: NotificationItem[]) => { list = next; });
-    registerConfigController((next: NotificationGlobalConfig) => { positionOverride = next; });
+    const list = track<Array<NotificationItem>>([]);
+    const positionOverride = track<NotificationGlobalConfig>(initialConfig);
+    registerController((next: NotificationItem[]) => { list.value = next; });
+    registerConfigController((next: NotificationGlobalConfig) => { positionOverride.value = next; });
 
     function handleCloseClick(id: string) {
         foundation.closeByClick(id);
     }
 
-    let &[groups] = track<Record<NotificationPosition, NotificationItem[]>>(() => groupByPosition(list));
+    const groups = track<Record<NotificationPosition, NotificationItem[]>>(() => groupByPosition(list.value));
 
     <>
         @for (const position of POSITIONS; index posIndex; key position) {
-            @if (groups[position].length > 0) {
-                <div class={`lotus-notification-wrapper lotus-notification-wrapper-${position}`} style={resolveWrapperStyle(position, groups[position][0]?.zIndex, positionOverride)}>
-                    @for (const item of groups[position]; index i; key item.id) {
+            @if (groups.value[position].length > 0) {
+                <div class={`lotus-notification-wrapper lotus-notification-wrapper-${position}`} style={resolveWrapperStyle(position, groups.value[position][0]?.zIndex, positionOverride.value)}>
+                    @for (const item of groups.value[position]; index i; key item.id) {
                         <div
                             class={['lotus-notification', `lotus-notification-${item.type}`, `lotus-notification-theme-${item.theme}`].filter(Boolean).join(' ')}
                             role="alert"
@@ -103,7 +106,7 @@ export function NotificationListRoot(&{ registerController, registerConfigContro
                                 }
                             </div>
                             @if (item.showClose) {
-                                <button type="button" class="lotus-notification-close" aria-label={locale.Notification.close} onClick={(event: MouseEvent) => { event.stopPropagation(); handleCloseClick(item.id); }}>
+                                <button type="button" class="lotus-notification-close" aria-label={locale.value.Notification.close} onClick={(event: MouseEvent) => { event.stopPropagation(); handleCloseClick(item.id); }}>
                                     <IconClose />
                                 </button>
                             }
@@ -260,7 +263,7 @@ function broadcastConfig(): void {
 }
 
 function ensureMounted(getPopupContainer?: () => HTMLElement): NotificationMountEntry {
-    const parent = getPopupContainer?.() ?? document.body;
+    const parent = (getPopupContainer && getPopupContainer()) ?? document.body;
     const existing = mounts.get(parent);
     if (existing) return existing;
 
@@ -269,7 +272,7 @@ function ensureMounted(getPopupContainer?: () => HTMLElement): NotificationMount
     parent.appendChild(container);
     let pushUpdate: NotificationUpdateFn | null = null;
     const foundation = new NotificationListFoundation((list) => pushUpdate?.(list));
-    const unmountFn = mount(NotificationListRoot as any, {
+    const unmountFn = (RippleRuntime as any).mount(NotificationListRoot as any, {
         target: container,
         props: {
             registerController: (fn: NotificationUpdateFn) => { pushUpdate = fn; },

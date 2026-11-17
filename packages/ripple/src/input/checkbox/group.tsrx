@@ -2,6 +2,7 @@ import { track, untrack } from 'ripple';
 import { CheckboxGroupFoundation, type CheckboxGroupState } from '@lotus/foundation/input/checkbox';
 import { CheckboxContext, type CheckboxContextValue, type CheckboxGroupType } from './checkbox-context.js';
 import { Checkbox } from './index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { CheckboxGroupType };
 export type CheckboxGroupDirection = 'horizontal' | 'vertical';
@@ -15,10 +16,10 @@ export interface CheckboxGroupOption {
 
 export interface CheckboxGroupProps {
     children?: any;
-    options?: CheckboxGroupOption[];
-    value?: Array<string | number>;
+    options?: MaybeTracked<CheckboxGroupOption[]>;
+    value?: MaybeTracked<Array<string | number>>;
     defaultValue?: Array<string | number>;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     direction?: CheckboxGroupDirection;
     /** 组内所有 Checkbox 的样式类型：`default` 默认样式；`card` 带背景边框的卡片样式；
      * `pureCard` 卡片样式且不显示 checkbox 方框图标（对齐 Semi）。 */
@@ -30,12 +31,12 @@ export interface CheckboxGroupProps {
     class?: string;
 }
 
-export function CheckboxGroup(&{
+export function CheckboxGroup({
     children,
-    options = [],
-    value,
+    options: optionsProp = [],
+    value: valueProp,
     defaultValue = [],
-    disabled = false,
+    disabled: disabledProp = false,
     direction = 'vertical',
     type = 'default',
     onChange,
@@ -43,9 +44,12 @@ export function CheckboxGroup(&{
     style,
     class: className,
 }: CheckboxGroupProps) @{
-    const isControlled = value !== undefined;
-    let &[state] = track<CheckboxGroupState>({
-        value: isControlled ? (value ?? []) : defaultValue,
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const options = track(() => resolveProp(optionsProp));
+    const isControlled = valueProp !== undefined;
+    const state = track<CheckboxGroupState>({
+        value: isControlled ? (value.value ?? []) : defaultValue,
     });
 
     // 受控模式下 getState 必须返回"当前外部值"而不是内部 state 快照——内部 state 只在
@@ -55,25 +59,25 @@ export function CheckboxGroup(&{
     // （真机复现：CheckboxGroup 受控模式下先勾选 B，再勾选/取消 A，B 的选中状态会
     // 被意外清空）。
     const foundation = new CheckboxGroupFoundation({
-        getState: () => ({ value: isControlled ? (value ?? []) : untrack(() => state.value) }),
-        setState: (patch: Partial<CheckboxGroupState>) => { state = { ...state, ...patch }; },
+        getState: () => ({ value: isControlled ? (value.value ?? []) : untrack(() => state.value.value) }),
+        setState: (patch: Partial<CheckboxGroupState>) => { state.value = { ...state.value, ...patch }; },
     });
 
-    let &[displayValue] = track<Array<string | number>>(() => (isControlled ? (value ?? []) : state.value));
+    const displayValue = track<Array<string | number>>(() => (isControlled ? (value.value ?? []) : state.value.value));
 
     const handleItemToggle = (itemValue: string | number) => {
         foundation.toggleValue(itemValue, isControlled, onChange);
     };
 
-    let &[, contextValue] = track<CheckboxContextValue>(() => ({
-        value: displayValue,
-        disabled,
+    const contextValue = track<CheckboxContextValue>(() => ({
+        value: displayValue.value,
+        disabled: disabled.value,
         type,
         onItemToggle: handleItemToggle,
     }));
     CheckboxContext.set(contextValue);
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-checkbox-group',
             `lotus-checkbox-group-${direction}`,
@@ -86,11 +90,11 @@ export function CheckboxGroup(&{
     );
 
     <>
-        <div class={classes} style={style} role="list" aria-label={ariaLabel}>
+        <div class={classes.value} style={style} role="list" aria-label={ariaLabel}>
             @if (children != null) {
                 <>{children}</>
             } @else {
-                @for (const option of options; key option.value) {
+                @for (const option of options.value; key option.value) {
                     <Checkbox value={option.value} disabled={option.disabled} children={option.label ?? String(option.value)} />
                 }
             }
@@ -116,7 +120,7 @@ export function CheckboxGroup(&{
                 gap: var(--lotus-spacing-tight);
             }
 
-            .lotus-checkbox-group-pureCardType .lotus-checkbox {
+            .lotus-checkbox-group-pureCardType :global(.lotus-checkbox) {
                 column-gap: 0;
             }
         </style>

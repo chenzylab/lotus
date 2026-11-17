@@ -8,7 +8,7 @@ test.describe('Nav', () => {
     const homeItem = nav.getByRole('menuitem', { name: '首页' });
     await expect(homeItem).toHaveClass(/lotus-nav-item-selected/);
 
-    await nav.getByRole('button', { name: '组件' }).click();
+    await nav.getByRole('menuitem', { name: /^[^\u4e00-\u9fff]*组件$/u }).click();
     const basicItem = nav.getByRole('menuitem', { name: '基础组件' });
     await basicItem.click();
 
@@ -19,13 +19,13 @@ test.describe('Nav', () => {
   test('点击 SubNav 标题展开/收起子级列表，多级嵌套均可展开', async ({ page }) => {
     await page.goto('/');
     const nav = page.locator('.lotus-nav-vertical').first();
-    const componentsToggle = nav.getByRole('button', { name: '组件' });
+    const componentsToggle = nav.getByRole('menuitem', { name: /^[^\u4e00-\u9fff]*组件$/u });
 
     await expect(nav.getByRole('menuitem', { name: '基础组件' })).not.toBeVisible();
     await componentsToggle.click();
     await expect(nav.getByRole('menuitem', { name: '基础组件' })).toBeVisible();
 
-    const nestedToggle = nav.getByRole('button', { name: '嵌套子导航' });
+    const nestedToggle = nav.getByRole('menuitem', { name: '嵌套子导航' });
     await expect(nav.getByRole('menuitem', { name: '子项 A' })).not.toBeVisible();
     await nestedToggle.click();
     await expect(nav.getByRole('menuitem', { name: '子项 A' })).toBeVisible();
@@ -67,7 +67,7 @@ test.describe('Nav', () => {
     // defaultOpenKeys 让"用户管理"默认展开
     await expect(jsxNav.getByRole('menuitem', { name: '活跃用户', exact: true })).toBeVisible();
 
-    await jsxNav.getByRole('button', { name: '用户管理' }).click();
+    await jsxNav.getByRole('menuitem', { name: '用户管理' }).click();
     await expect(jsxNav.getByRole('menuitem', { name: '活跃用户', exact: true })).not.toBeVisible();
   });
 
@@ -93,7 +93,7 @@ test.describe('Nav', () => {
     const nav = page.locator('[aria-label="Nav 折叠态高级配置示例"]');
     const container = page.locator('#nav-popup-container');
 
-    const componentsItem = nav.getByRole('button', { name: '组件' });
+    const componentsItem = nav.getByRole('menuitem', { name: /^[^\u4e00-\u9fff]*组件$/u });
     await componentsItem.hover();
 
     const popover = container.locator('.lotus-nav-subnav-popover-list');

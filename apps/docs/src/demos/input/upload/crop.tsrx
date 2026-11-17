@@ -16,7 +16,7 @@ function mockUploadRequest(args: CustomRequestArgs) {
 }
 
 export function UploadCropDemo() @{
-    let &[fileList] = track<FileItem[]>([]);
+    const fileList = track<FileItem[]>([]);
 
     <Upload
         action="https://example.com/upload"
@@ -24,7 +24,7 @@ export function UploadCropDemo() @{
         listType="picture"
         crop
         fileList={fileList}
-        onChange={(list) => { fileList = list; }}
+        onChange={(list) => { fileList.value = list; }}
         aria-label="Upload crop 图片裁剪示例"
     />
 }

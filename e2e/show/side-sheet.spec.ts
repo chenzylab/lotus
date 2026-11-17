@@ -33,6 +33,7 @@ test.describe('SideSheet', () => {
     const top = page.getByLabel('顶部 SideSheet');
     await expect(top).toBeVisible();
     await expect(top).toHaveClass(/lotus-side-sheet-content-top/);
+    await expect(top).toHaveCSS('height', '200px');
     await top.locator('.lotus-side-sheet-close').click();
     await expect(top).toBeHidden();
 
@@ -40,6 +41,7 @@ test.describe('SideSheet', () => {
     const bottom = page.getByLabel('底部 SideSheet');
     await expect(bottom).toBeVisible();
     await expect(bottom).toHaveClass(/lotus-side-sheet-content-bottom/);
+    await expect(bottom).toHaveCSS('height', '200px');
     await bottom.locator('.lotus-side-sheet-close').click();
     await expect(bottom).toBeHidden();
   });

@@ -16,7 +16,7 @@ function mockUploadRequest(args: CustomRequestArgs) {
 }
 
 export function UploadCustomTriggerDemo() @{
-    let &[fileList] = track<FileItem[]>([]);
+    const fileList = track<FileItem[]>([]);
 
     <Upload
         action="https://example.com/upload"
@@ -24,7 +24,7 @@ export function UploadCustomTriggerDemo() @{
         listType="picture"
         showPicInfo
         fileList={fileList}
-        onChange={(list) => { fileList = list; }}
+        onChange={(list) => { fileList.value = list; }}
         fileListTitle="我的图片"
         renderPicClose={({ remove }) => <Button size="small" theme="borderless" onClick={remove}>移除</Button>}
         aria-label="Upload 自定义触发区示例"

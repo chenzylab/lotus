@@ -22,9 +22,9 @@ export interface ConfigureMcpProps {
  * 消费方提供；lotus 用已完整实现的 `Sidebar.MCPConfigure` 承接这个出口，
  * 两者共享 `MCPOption` 类型，不重复定义。
  */
-export function ConfigureMcp(&{ options, showConfigure = true, onConfigureButtonClick, class: className, style }: ConfigureMcpProps) @{
+export function ConfigureMcp({ options, showConfigure = true, onConfigureButtonClick, class: className, style }: ConfigureMcpProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     <>
         <Dropdown
@@ -36,7 +36,7 @@ export function ConfigureMcp(&{ options, showConfigure = true, onConfigureButton
                     <div class="lotus-ai-input-configure-mcp-header">
                         <span class="lotus-ai-input-configure-mcp-header-title">{mcpConfigureLabel(options)}</span>
                         @if (showConfigure) {
-                            <Button theme="outline" size="small" onClick={() => onConfigureButtonClick?.()}>{locale.ConfigureMcp.configure}</Button>
+                            <Button theme="outline" size="small" onClick={() => (onConfigureButtonClick && onConfigureButtonClick())}>{locale.value.ConfigureMcp.configure}</Button>
                         }
                     </div>
                     <DropdownMenu>

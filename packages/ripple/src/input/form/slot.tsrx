@@ -18,7 +18,7 @@ export interface SlotProps {
     style?: Record<string, any>;
 }
 
-export function Slot(&{
+export function Slot({
     label,
     noLabel = false,
     labelPosition,
@@ -30,18 +30,18 @@ export function Slot(&{
 }: SlotProps) @{
     const contextTracked = FormContext.get();
 
-    let &[resolvedLabelPosition] = track(() => labelPosition ?? contextTracked?.value.labelPosition ?? 'top');
-    let &[resolvedLabelWidth] = track(() => labelWidth ?? contextTracked?.value.labelWidth);
+    const resolvedLabelPosition = track(() => labelPosition ?? contextTracked?.value.labelPosition ?? 'top');
+    const resolvedLabelWidth = track(() => labelWidth ?? contextTracked?.value.labelWidth);
 
-    let &[classes] = track(() =>
-        ['lotus-form-field', 'lotus-form-slot', `lotus-form-field-label-${resolvedLabelPosition}`, className ?? ''].filter(Boolean).join(' '),
+    const classes = track(() =>
+        ['lotus-form-field', 'lotus-form-slot', `lotus-form-field-label-${resolvedLabelPosition.value}`, className ?? ''].filter(Boolean).join(' '),
     );
 
-    let &[labelStyle] = track(() => (resolvedLabelWidth !== undefined ? { width: typeof resolvedLabelWidth === 'number' ? `${resolvedLabelWidth}px` : resolvedLabelWidth } : undefined));
+    const labelStyle = track(() => (resolvedLabelWidth.value !== undefined ? { width: typeof resolvedLabelWidth.value === 'number' ? `${resolvedLabelWidth.value}px` : resolvedLabelWidth.value } : undefined));
 
-    <div class={classes} style={style}>
+    <div class={classes.value} style={style}>
         @if (!noLabel && label != null) {
-            <div class="lotus-form-field-label" style={labelStyle}>{label}</div>
+            <div class="lotus-form-field-label" style={labelStyle.value}>{label}</div>
         }
         <div class="lotus-form-field-control">
             {children}

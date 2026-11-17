@@ -1,5 +1,5 @@
-import { track, effect } from 'ripple';
-import { Button, ButtonGroup, IconButton, FloatButton, Resizable, Progress, Spin, Banner, Steps, Pagination, Popconfirm, BackTop, Anchor, AnchorLink, Toast, Notification, Tree, Badge, Card, CardMeta, CardGroup, Empty, Descriptions, DescriptionsItem, Collapse, CollapsePanel, Collapsible, TagGroup, SplitTagGroup, List, ListItem, Timeline, TimelineItem, Image, ImagePreviewGroup, Carousel, Modal, SideSheet, Calendar, OverflowList, ScrollList, ScrollItem, Highlight, Cropper, UserGuide, Divider, Space, Row, Col, Switch, Tag, Tabs, TabPane, Avatar, AvatarGroup, Layout, Header, Content, Footer, Sider, Tooltip, Popover, Breadcrumb, Skeleton, SkeletonAvatar, SkeletonImage, SkeletonTitle, SkeletonButton, SkeletonParagraph, Nav, NavHeader, NavItem, NavSub, NavFooter, Dropdown, DropdownMenu, DropdownItem, DropdownTitle, DropdownDivider, TypographyTitle, TypographyText, TypographyParagraph, TypographyNumeral, Input, TextArea, Checkbox, CheckboxGroup, Radio, RadioGroup, InputNumber, Select, SelectOption, SelectOptGroup, Cascader, TreeSelect, AutoComplete, TimePicker, DatePicker, Slider, Rating, ColorPicker, type ColorValue, Transfer, Upload, type FileItem, type CustomRequestArgs, TagInput, PinCode, Table, type ColumnDef, Form, Field, Slot, ArrayField, ConfigProvider, ConfigContext, type BreakpointScreens, zhCN, enUS, CodeHighlight, MarkdownRender, JsonViewer, Chat, type ChatMessage, AudioPlayer, VideoPlayer, Lottie, type AnimationItem, DragMove, HotKeys, ResizeGroup, ResizeItem, ResizeHandler, Sidebar, SidebarMCPConfigure, type SidebarMCPOption, SidebarAnnotation, type SidebarAnnotationGroup, AiChatDialogue, type AiChatMessage as AiDialogueMessage, streamingResponseToMessage, type AiChatDialogueApi, AiChatInput, type AiChatInputApi, type AiInputMessageContent, Chart } from '@lotus/ripple';
+import { track, effect, type Tracked } from 'ripple';
+import { Button, ButtonGroup, IconButton, FloatButton, Resizable, Progress, Spin, Banner, Steps, Pagination, Popconfirm, BackTop, Anchor, AnchorLink, Toast, Notification, Tree, Badge, Card, CardMeta, CardGroup, Empty, Descriptions, DescriptionsItem, Collapse, CollapsePanel, Collapsible, TagGroup, SplitTagGroup, List, ListItem, Timeline, TimelineItem, Image, ImagePreview, Carousel, Modal, SideSheet, Calendar, OverflowList, ScrollList, ScrollItem, Highlight, Cropper, UserGuide, Divider, Space, Row, Col, Switch, Tag, Tabs, TabPane, Avatar, AvatarGroup, Layout, Header, Content, Footer, Sider, Tooltip, Popover, Breadcrumb, Skeleton, SkeletonAvatar, SkeletonImage, SkeletonTitle, SkeletonButton, SkeletonParagraph, Nav, NavHeader, NavItem, NavSub, NavFooter, Dropdown, DropdownMenu, DropdownItem, DropdownTitle, DropdownDivider, TypographyTitle, TypographyText, TypographyParagraph, TypographyNumeral, Input, TextArea, Checkbox, CheckboxGroup, Radio, RadioGroup, InputNumber, Select, SelectOption, SelectOptGroup, Cascader, TreeSelect, AutoComplete, TimePicker, DatePicker, Slider, Rating, ColorPicker, type ColorValue, Transfer, Upload, type FileItem, type CustomRequestArgs, type UploadApi, TagInput, PinCode, Table, type ColumnDef, Form, Field, Slot, ArrayField, ConfigProvider, ConfigContext, type BreakpointScreens, zhCN, enUS, CodeHighlight, MarkdownRender, JsonViewer, Chat, type ChatMessage, type ChatApi, AudioPlayer, VideoPlayer, Lottie, type AnimationItem, DragMove, HotKeys, ResizeGroup, ResizeItem, ResizeHandler, Sidebar, SidebarMCPConfigure, type SidebarMCPOption, SidebarAnnotation, type SidebarAnnotationGroup, AiChatDialogue, type AiChatMessage as AiDialogueMessage, streamingResponseToMessage, type AiChatDialogueApi, AiChatInput, type AiChatInputApi, type AiInputMessageContent, Chart } from '@lotus/ripple';
 import { IllustrationNoContent, IllustrationNoContentDark, IllustrationNotFound, IllustrationNoAccess } from '@lotus/illustrations';
 import type { SelectOptionData, SelectOptionListEntry, FormApi, FieldRenderProps, ArrayFieldRenderProps, CropperApi, InputApi, TextAreaApi, CheckboxApi, InputNumberApi, RadioApi, PinCodeApi, RatingApi, TransferDataSource } from '@lotus/ripple';
 import { IconClose, IconPlus, IconMinus, IconSearch, IconSetting, IconTickCircle, IconAiBellLevel3, IconLotusLogo, IconLoading } from '@lotus/icons';
@@ -106,6 +106,20 @@ const groupedSelectOptionList: SelectOptionListEntry[] = [
     { label: '短视频', options: [{ value: 'douyin', label: '抖音' }, { value: 'xigua', label: '西瓜视频' }] },
     { label: '影像工具', options: [{ value: 'ulikecam', label: '轻颜相机' }, { value: 'jianying', label: '剪映', disabled: true }] },
 ];
+
+/** 固定尺寸的 SVG 图片，预览缩放断言不依赖网络与真实图片尺寸。 */
+function svgImage(width: number, height: number, color: string, text: string): string {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="${color}"/><text x="50%" y="50%" fill="#fff" font-size="48" text-anchor="middle">${text}</text></svg>`;
+    return `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+function DemoMdLink({ href, children }: { href?: string; children?: any }) @{
+    <a class="demo-md-custom-link" href={href} data-custom="1">{children}</a>
+}
+
+function DemoMdCode({ className, children }: { className?: string; children?: any }) @{
+    <code class="demo-md-custom-code" data-lang={className ?? ''}>{children}</code>
+}
 
 function lineTabList(): TabItem[] {
     return [
@@ -259,13 +273,20 @@ function mockUploadRequest(args: CustomRequestArgs) {
 // Field 的 Comp 收到统一的 { value, disabled, onChange, onBlur, 'aria-label' }，
 // 由这几个桥接组件把它接到具体输入组件各自的 props 形状上（Input 是
 // onChange(value, event)，InputNumber/Select 是 onChange(value)）。
-function FormUsernameInput(&{ id, value, disabled, validating, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+// FieldRenderProps 的 value/disabled/validating 是 Tracked：直接透传给 lotus 控件，或在模板/track 中读 .value
+function FormValidatingIcon({ validating }: { validating: Tracked<boolean> }) @{
+    @if (validating.value) {
+        <IconLoading />
+    }
+}
+
+function FormUsernameInput({ id, value, disabled, validating, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Input
             id={id}
-            value={value ?? ''}
+            value={track<string>(() => value.value ?? '')}
             disabled={disabled}
-            suffix={validating ? <IconLoading /> : undefined}
+            suffix={<FormValidatingIcon validating={validating} />}
             onChange={(v) => onChange(v)}
             onBlur={onBlur}
             aria-label={ariaLabel}
@@ -274,7 +295,7 @@ function FormUsernameInput(&{ id, value, disabled, validating, onChange, onBlur,
     );
 }
 
-function FormAgeInput(&{ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormAgeInput({ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <InputNumber
             id={id}
@@ -288,11 +309,11 @@ function FormAgeInput(&{ id, value, disabled, onChange, onBlur, 'aria-label': ar
     );
 }
 
-function FormContactNameInput(&{ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormContactNameInput({ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Input
             id={id}
-            value={value ?? ''}
+            value={track<string>(() => value.value ?? '')}
             disabled={disabled}
             onChange={(v) => onChange(v)}
             onBlur={onBlur}
@@ -302,7 +323,7 @@ function FormContactNameInput(&{ id, value, disabled, onChange, onBlur, 'aria-la
     );
 }
 
-function FormScrollAgeInput(&{ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormScrollAgeInput({ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <InputNumber
             id={id}
@@ -318,23 +339,23 @@ function FormScrollAgeInput(&{ id, value, disabled, onChange, onBlur, 'aria-labe
 
 function ConfigProviderBreakpointWatcher() @{
     const configTracked = ConfigContext.get();
-    let &[screens] = track<BreakpointScreens | null>(null);
+    const screens = track<BreakpointScreens | null>(null);
 
     effect(() => {
         const onBreakpoint = configTracked?.value.onBreakpoint;
         if (!onBreakpoint) return;
-        return onBreakpoint((next) => { screens = next; });
+        return onBreakpoint((next) => { screens.value = next; });
     });
 
     <div style={{ padding: '16px', border: '1px solid var(--lotus-color-border)', borderRadius: 'var(--lotus-border-radius-medium)' }} aria-label="ConfigProvider responsive 示例">
         <TypographyText type="secondary">缩放浏览器窗口查看当前命中的断点：</TypographyText>
-        <pre aria-label="ConfigProvider responsive 断点状态" style={{ margin: '8px 0 0' }}>{JSON.stringify(screens)}</pre>
+        <pre aria-label="ConfigProvider responsive 断点状态" style={{ margin: '8px 0 0' }}>{JSON.stringify(screens.value)}</pre>
     </div>
 }
 
-function FormContactsArrayFieldContent(&{ arrayFields, add, addWithInitValue }: ArrayFieldRenderProps) @{
+function FormContactsArrayFieldContent({ arrayFields, add, addWithInitValue }: ArrayFieldRenderProps) @{
     <Space vertical align="start" style={{ width: '100%', gap: '8px' }}>
-        @for (const item of arrayFields; key item.key) {
+        @for (const item of arrayFields.value; key item.key) {
             <Space>
                 <Field field={item.field} noLabel Comp={FormContactNameInput} />
                 <Button onClick={item.remove}>删除</Button>
@@ -347,7 +368,7 @@ function FormContactsArrayFieldContent(&{ arrayFields, add, addWithInitValue }: 
     </Space>
 }
 
-function FormBusinessLineSelect(&{ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormBusinessLineSelect({ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Select
             optionList={businessLineOptions}
@@ -365,7 +386,7 @@ function FormBusinessLineSelect(&{ value, disabled, onChange, onBlur, 'aria-labe
 // 字段"（Semi 没有专门的联动 API），此处用 Form 级别的 onValueChange 回调实现（在
 // App 组件内部，能访问 formApi 闭包），比在具体 Field 桥接组件里访问闭包更符合
 // Field 桥接函数应保持"纯粹转发 FieldRenderProps"的既有设计。
-function FormGenderSelect(&{ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormGenderSelect({ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Select
             optionList={genderOptions}
@@ -379,11 +400,11 @@ function FormGenderSelect(&{ value, disabled, onChange, onBlur, 'aria-label': ar
     );
 }
 
-function FormNoteInput(&{ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormNoteInput({ id, value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Input
             id={id}
-            value={value ?? ''}
+            value={track<string>(() => value.value ?? '')}
             disabled={disabled}
             onChange={(v) => onChange(v)}
             onBlur={onBlur}
@@ -393,10 +414,10 @@ function FormNoteInput(&{ id, value, disabled, onChange, onBlur, 'aria-label': a
     );
 }
 
-function FormAgreeCheckbox(&{ value, disabled, onChange, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormAgreeCheckbox({ value, disabled, onChange, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Checkbox
-            checked={value ?? false}
+            checked={track(() => !!value.value)}
             disabled={disabled}
             onChange={(checked) => onChange(checked)}
             aria-label={ariaLabel}
@@ -407,161 +428,161 @@ function FormAgreeCheckbox(&{ value, disabled, onChange, 'aria-label': ariaLabel
 }
 
 export function App() @{
-    let &[inputControlledValue] = track<string>('受控初始值');
-    let &[inputExternalControlledValue] = track<string>('初始值');
+    const inputControlledValue = track<string>('受控初始值');
+    const inputExternalControlledValue = track<string>('初始值');
     let inputImperativeApi: InputApi | null = null;
     let inputNumberImperativeApi: InputNumberApi | null = null;
-    let &[inputNumberEventLog] = track<string>('');
+    const inputNumberEventLog = track<string>('');
     let textAreaImperativeApi: TextAreaApi | null = null;
     let checkboxImperativeApi: CheckboxApi | null = null;
-    let &[checkboxHoverLog] = track<string>('');
+    const checkboxHoverLog = track<string>('');
     let radioImperativeApi: RadioApi | null = null;
-    let &[textAreaControlledValue] = track<string>('初始内容');
-    let &[switchControlledChecked] = track<boolean>(false);
-    let &[progressPercent] = track<number>(30);
-    let &[buttonMouseEventLog] = track<string>('');
-    let &[motionProgressPercent] = track<number>(30);
-    let &[spinSpinning] = track<boolean>(true);
-    let &[stepsCurrent] = track<number>(1);
-    let &[stepsNavCurrent] = track<number>(0);
-    let &[paginationCurrentPage] = track<number>(3);
-    let &[paginationPageSize] = track<number>(10);
-    let &[checkboxControlledChecked] = track<boolean>(false);
-    let &[collapseControlledActiveKey] = track<string[]>([]);
-    let &[collapsibleOpen] = track<boolean>(false);
-    let &[collapsibleLazyOpen] = track<boolean>(false);
-    let &[tagCloseLog] = track<string>('');
-    let &[tagGroupCloseLog] = track<string>('');
-    let &[jsonViewerEditableValue] = track<any>({ name: 'lotus', version: '1.0.0', active: true, count: 42 });
-    let &[carouselControlledIndex] = track<number>(0);
-    let &[carouselMounted] = track<boolean>(true);
-    let &[modalBasicVisible] = track<boolean>(false);
-    let &[modalCustomFooterVisible] = track<boolean>(false);
-    let &[modalAsyncVisible] = track<boolean>(false);
-    let &[modalControlledVisible] = track<boolean>(false);
-    let &[modalFullScreenVisible] = track<boolean>(false);
-    let &[modalCenteredVisible] = track<boolean>(false);
-    let &[modalNoMaskCloseVisible] = track<boolean>(false);
-    let &[modalIconVisible] = track<boolean>(false);
-    let &[modalNoMotionVisible] = track<boolean>(false);
-    let &[modalKeepDomVisible] = track<boolean>(false);
-    let &[modalPopupContainerVisible] = track<boolean>(false);
-    let &[modalPopupContainerNode] = track<HTMLDivElement | null>(null);
-    let &[modalButtonPropsVisible] = track<boolean>(false);
-    let &[modalAfterCloseLog] = track<string>('');
-    let &[sideSheetRightVisible] = track<boolean>(false);
-    let &[sideSheetLeftVisible] = track<boolean>(false);
-    let &[sideSheetTopVisible] = track<boolean>(false);
-    let &[sideSheetBottomVisible] = track<boolean>(false);
-    let &[sideSheetKeepDomVisible] = track<boolean>(false);
-    let &[sideSheetNoMaskCloseVisible] = track<boolean>(false);
-    let &[sideSheetCloseIconVisible] = track<boolean>(false);
-    let &[sideSheetPopupContainerVisible] = track<boolean>(false);
-    let &[sideSheetPopupContainerNode] = track<HTMLDivElement | null>(null);
-    let &[sideSheetVerticalWidthVisible] = track<boolean>(false);
-    let &[sideSheetAfterVisibleChangeLog] = track<string>('');
-    let &[calendarWeekAnchor] = track<Date>(new Date(2026, 0, 15));
-    let &[calendarMonthAnchor] = track<Date>(new Date(2026, 0, 15));
-    let &[calendarClickLog] = track<string>('');
-    let &[calendarMoreClickLog] = track<string>('');
-    let &[calendarCloseLog] = track<string>('');
-    let &[scrollHourIndex] = track<number>(3);
-    let &[scrollMinuteIndex] = track<number>(0);
-    let &[scrollControlledIndex] = track<number>(2);
-    let &[checkboxGroupControlledValue] = track<Array<string | number>>(['A']);
-    let &[radioControlledChecked] = track<boolean>(false);
-    let &[radioGroupControlledValue] = track<string | number>('A');
-    let &[inputNumberControlledValue] = track<number>(0);
-    let &[selectControlledValue] = track<string>('douyin');
-    let &[selectEventLog] = track<string>('');
-    let &[selectMultipleMaxValue] = track<Array<string | number>>([]);
-    let &[selectLoading] = track<boolean>(false);
-    let &[selectChangeWithObjectLog] = track<string>('');
-    let &[cascaderControlledValue] = track<Array<string | number>>(['zhejiang', 'hangzhou', 'xihu']);
-    let &[cascaderMultipleValue] = track<Array<Array<string | number>>>([]);
-    let &[cascaderChangeLog] = track<string>('');
-    let &[cascaderMaxValue] = track<Array<Array<string | number>>>([]);
-    let &[cascaderExceedLog] = track<string>('');
-    let &[cascaderLazyTreeData] = track<CascaderNodeData[]>(cascaderLazyData);
-    let &[treeSelectControlledValue] = track<string>('dept-1-1-1');
-    let &[treeSelectChangeLog] = track<string>('');
-    let &[treeSelectLazyTreeData] = track<TreeNodeData[]>(treeSelectLazyData);
-    let &[treeSelectFocusBlurLog] = track<string>('');
-    let &[treeUnRelatedLog] = track<string>('');
-    let &[treeDisableStrictlyLog] = track<string>('');
-    let &[treeDirectoryLog] = track<string>('');
-    let &[treeDragLog] = track<string>('');
-    let &[treeChangeWithObjectLog] = track<string>('');
-    let &[treeLoadedKeysControlled] = track<string[]>([]);
-    let &[autoCompleteSearchResult] = track<string[]>(autoCompleteAllCities);
-    let &[autoCompleteChangeLog] = track<string>('');
-    let &[autoCompleteControlledValue] = track<string>('北京');
-    let &[autoCompleteLoading] = track<boolean>(false);
-    let &[autoCompleteLoadingResult] = track<string[]>([]);
-    let &[autoCompleteAdvancedLog] = track<string>('');
-    let &[timePickerChangeLog] = track<string>('');
-    let &[timePickerRangeChangeLog] = track<string>('');
-    let &[timePickerControlledValue] = track<Date | null>(null);
-    let &[timePickerFocusBlurLog] = track<string>('');
-    let &[timePickerTimeZoneLog] = track<string>('');
-    let &[timePickerDateFirstLog] = track<string>('');
-    let &[datePickerChangeLog] = track<string>('');
-    let &[datePickerRangeChangeLog] = track<string>('');
-    let &[datePickerControlledValue] = track<Date | null>(new Date(2024, 2, 5));
-    let &[datePickerConfirmLog] = track<string>('');
-    let &[datePickerAutoSwitchLog] = track<string>('');
-    let &[datePickerTimeZoneLog] = track<string>('');
-    let &[datePickerOffsetLog] = track<string>('');
-    let &[datePickerDateFirstLog] = track<string>('');
-    let &[datePickerFocusLog] = track<string>('');
-    let &[sliderChangeLog] = track<string>('');
-    let &[sliderRangeChangeLog] = track<string>('');
-    let &[sliderControlledValue] = track<number>(30);
-    let &[ratingChangeLog] = track<string>('');
-    let &[ratingHalfChangeLog] = track<string>('');
-    let &[ratingControlledValue] = track<number>(3);
-    let &[ratingFocusLog] = track<string>('');
-    let &[ratingClickLog] = track<string>('');
+    const textAreaControlledValue = track<string>('初始内容');
+    const switchControlledChecked = track<boolean>(false);
+    const progressPercent = track<number>(30);
+    const buttonMouseEventLog = track<string>('');
+    const motionProgressPercent = track<number>(30);
+    const spinSpinning = track<boolean>(true);
+    const stepsCurrent = track<number>(1);
+    const stepsNavCurrent = track<number>(0);
+    const paginationCurrentPage = track<number>(3);
+    const paginationPageSize = track<number>(10);
+    const checkboxControlledChecked = track<boolean>(false);
+    const collapseControlledActiveKey = track<string[]>([]);
+    const collapsibleOpen = track<boolean>(false);
+    const collapsibleLazyOpen = track<boolean>(false);
+    const tagCloseLog = track<string>('');
+    const tagGroupCloseLog = track<string>('');
+    const jsonViewerEditableValue = track<any>({ name: 'lotus', version: '1.0.0', active: true, count: 42 });
+    const carouselControlledIndex = track<number>(0);
+    const carouselMounted = track<boolean>(true);
+    const modalBasicVisible = track<boolean>(false);
+    const modalCustomFooterVisible = track<boolean>(false);
+    const modalAsyncVisible = track<boolean>(false);
+    const modalControlledVisible = track<boolean>(false);
+    const modalFullScreenVisible = track<boolean>(false);
+    const modalCenteredVisible = track<boolean>(false);
+    const modalNoMaskCloseVisible = track<boolean>(false);
+    const modalIconVisible = track<boolean>(false);
+    const modalNoMotionVisible = track<boolean>(false);
+    const modalKeepDomVisible = track<boolean>(false);
+    const modalPopupContainerVisible = track<boolean>(false);
+    const modalPopupContainerNode = track<HTMLDivElement | null>(null);
+    const modalButtonPropsVisible = track<boolean>(false);
+    const modalAfterCloseLog = track<string>('');
+    const sideSheetRightVisible = track<boolean>(false);
+    const sideSheetLeftVisible = track<boolean>(false);
+    const sideSheetTopVisible = track<boolean>(false);
+    const sideSheetBottomVisible = track<boolean>(false);
+    const sideSheetKeepDomVisible = track<boolean>(false);
+    const sideSheetNoMaskCloseVisible = track<boolean>(false);
+    const sideSheetCloseIconVisible = track<boolean>(false);
+    const sideSheetPopupContainerVisible = track<boolean>(false);
+    const sideSheetPopupContainerNode = track<HTMLDivElement | null>(null);
+    const sideSheetVerticalWidthVisible = track<boolean>(false);
+    const sideSheetAfterVisibleChangeLog = track<string>('');
+    const calendarWeekAnchor = track<Date>(new Date(2026, 0, 15));
+    const calendarMonthAnchor = track<Date>(new Date(2026, 0, 15));
+    const calendarClickLog = track<string>('');
+    const calendarMoreClickLog = track<string>('');
+    const calendarCloseLog = track<string>('');
+    const scrollHourIndex = track<number>(3);
+    const scrollMinuteIndex = track<number>(0);
+    const scrollControlledIndex = track<number>(2);
+    const checkboxGroupControlledValue = track<Array<string | number>>(['A']);
+    const radioControlledChecked = track<boolean>(false);
+    const radioGroupControlledValue = track<string | number>('A');
+    const inputNumberControlledValue = track<number>(0);
+    const selectControlledValue = track<string>('douyin');
+    const selectEventLog = track<string>('');
+    const selectMultipleMaxValue = track<Array<string | number>>([]);
+    const selectLoading = track<boolean>(false);
+    const selectChangeWithObjectLog = track<string>('');
+    const cascaderControlledValue = track<Array<string | number>>(['zhejiang', 'hangzhou', 'xihu']);
+    const cascaderMultipleValue = track<Array<Array<string | number>>>([]);
+    const cascaderChangeLog = track<string>('');
+    const cascaderMaxValue = track<Array<Array<string | number>>>([]);
+    const cascaderExceedLog = track<string>('');
+    const cascaderLazyTreeData = track<CascaderNodeData[]>(cascaderLazyData);
+    const treeSelectControlledValue = track<string>('dept-1-1-1');
+    const treeSelectChangeLog = track<string>('');
+    const treeSelectLazyTreeData = track<TreeNodeData[]>(treeSelectLazyData);
+    const treeSelectFocusBlurLog = track<string>('');
+    const treeUnRelatedLog = track<string>('');
+    const treeDisableStrictlyLog = track<string>('');
+    const treeDirectoryLog = track<string>('');
+    const treeDragLog = track<string>('');
+    const treeChangeWithObjectLog = track<string>('');
+    const treeLoadedKeysControlled = track<string[]>([]);
+    const autoCompleteSearchResult = track<string[]>(autoCompleteAllCities);
+    const autoCompleteChangeLog = track<string>('');
+    const autoCompleteControlledValue = track<string>('北京');
+    const autoCompleteLoading = track<boolean>(false);
+    const autoCompleteLoadingResult = track<string[]>([]);
+    const autoCompleteAdvancedLog = track<string>('');
+    const timePickerChangeLog = track<string>('');
+    const timePickerRangeChangeLog = track<string>('');
+    const timePickerControlledValue = track<Date | null>(null);
+    const timePickerFocusBlurLog = track<string>('');
+    const timePickerTimeZoneLog = track<string>('');
+    const timePickerDateFirstLog = track<string>('');
+    const datePickerChangeLog = track<string>('');
+    const datePickerRangeChangeLog = track<string>('');
+    const datePickerControlledValue = track<Date | null>(new Date(2024, 2, 5));
+    const datePickerConfirmLog = track<string>('');
+    const datePickerAutoSwitchLog = track<string>('');
+    const datePickerTimeZoneLog = track<string>('');
+    const datePickerOffsetLog = track<string>('');
+    const datePickerDateFirstLog = track<string>('');
+    const datePickerFocusLog = track<string>('');
+    const sliderChangeLog = track<string>('');
+    const sliderRangeChangeLog = track<string>('');
+    const sliderControlledValue = track<number>(30);
+    const ratingChangeLog = track<string>('');
+    const ratingHalfChangeLog = track<string>('');
+    const ratingControlledValue = track<number>(3);
+    const ratingFocusLog = track<string>('');
+    const ratingClickLog = track<string>('');
     let ratingApiRef: RatingApi | null = null;
-    let &[colorPickerChangeLog] = track<string>('');
-    let &[colorPickerNoAlphaValue] = track<ColorValue>({
+    const colorPickerChangeLog = track<string>('');
+    const colorPickerNoAlphaValue = track<ColorValue>({
         hsva: { h: 200, s: 80, v: 90, a: 1 },
         rgba: { r: 46, g: 184, b: 230, a: 1 },
         hex: '#2eb8e6',
     });
-    let &[transferValue] = track<Array<string | number>>(['a1', 'a3']);
-    let &[transferGroupValue] = track<Array<string | number>>([]);
-    let &[transferTreeValue] = track<Array<string | number>>([]);
-    let &[transferControlledValue] = track<Array<string | number>>(['c1']);
-    let &[uploadFileList] = track<FileItem[]>([]);
-    let &[uploadDragFileList] = track<FileItem[]>([]);
-    let &[uploadPictureFileList] = track<FileItem[]>([]);
-    let &[uploadChangeLog] = track<string>('');
-    let &[uploadAdvancedFileList] = track<FileItem[]>([]);
-    let &[uploadAdvancedLog] = track<string>('');
-    let &[uploadCustomFileList] = track<FileItem[]>([
+    const transferValue = track<Array<string | number>>(['a1', 'a3']);
+    const transferGroupValue = track<Array<string | number>>([]);
+    const transferTreeValue = track<Array<string | number>>([]);
+    const transferControlledValue = track<Array<string | number>>(['c1']);
+    const uploadFileList = track<FileItem[]>([]);
+    const uploadDragFileList = track<FileItem[]>([]);
+    const uploadPictureFileList = track<FileItem[]>([]);
+    const uploadChangeLog = track<string>('');
+    const uploadAdvancedFileList = track<FileItem[]>([]);
+    const uploadAdvancedLog = track<string>('');
+    const uploadCustomFileList = track<FileItem[]>([
         { uid: 'custom-1', name: 'report.pdf', size: 20480, status: 'success', percent: 100 },
     ]);
-    let &[uploadPicRenderFileList] = track<FileItem[]>([]);
-    let &[uploadCropFileList] = track<FileItem[]>([]);
-    let &[uploadCropLog] = track<string>('');
-    let &[tagInputValue] = track<string[]>(['苹果', '香蕉']);
-    let &[tagInputChangeLog] = track<string>('');
-    let &[tagInputFoldValue] = track<string[]>(['tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'tag6']);
-    let &[tagInputDragValue] = track<string[]>(['red', 'green', 'blue', 'yellow']);
-    let &[tagInputControlledValue] = track<string[]>(['a', 'b']);
-    let &[tagInputMaxLengthExceedLog] = track<string>('');
-    let &[tagInputKeyDownLog] = track<string>('');
-    let &[tagInputFocusBlurLog] = track<string>('');
-    let &[pinCodeChangeLog] = track<string>('');
-    let &[pinCodeCompleteLog] = track<string>('');
-    let &[pinCodeControlledValue] = track<string>('123');
-    let &[pinCodeDynamicFormat] = track<'number' | 'mixed'>('number');
+    const uploadPicRenderFileList = track<FileItem[]>([]);
+    const uploadCropFileList = track<FileItem[]>([]);
+    const uploadCropLog = track<string>('');
+    const tagInputValue = track<string[]>(['苹果', '香蕉']);
+    const tagInputChangeLog = track<string>('');
+    const tagInputFoldValue = track<string[]>(['tag1', 'tag2', 'tag3', 'tag4', 'tag5', 'tag6']);
+    const tagInputDragValue = track<string[]>(['red', 'green', 'blue', 'yellow']);
+    const tagInputControlledValue = track<string[]>(['a', 'b']);
+    const tagInputMaxLengthExceedLog = track<string>('');
+    const tagInputKeyDownLog = track<string>('');
+    const tagInputFocusBlurLog = track<string>('');
+    const pinCodeChangeLog = track<string>('');
+    const pinCodeCompleteLog = track<string>('');
+    const pinCodeControlledValue = track<string>('123');
+    const pinCodeDynamicFormat = track<'number' | 'mixed'>('number');
     let pinCodeApiRef: PinCodeApi | null = null;
-    let &[iconButtonDynamicDisabled] = track<boolean>(true);
-    let &[iconButtonDynamicClickLog] = track<string>('');
-    let &[floatButtonDynamicDisabled] = track<boolean>(true);
-    let &[floatButtonDynamicClickLog] = track<string>('');
+    const iconButtonDynamicDisabled = track<boolean>(true);
+    const iconButtonDynamicClickLog = track<string>('');
+    const floatButtonDynamicDisabled = track<boolean>(true);
+    const floatButtonDynamicClickLog = track<string>('');
 
     interface TablePerson {
         key: string;
@@ -594,8 +615,8 @@ export function App() @{
         { key: '5', name: '孙七', age: 36, city: '上海', dept: '运营' },
     ];
 
-    let &[tableChangeLog] = track<string>('');
-    let &[tableSelectedKeys] = track<Array<string | number>>([]);
+    const tableChangeLog = track<string>('');
+    const tableSelectedKeys = track<Array<string | number>>([]);
 
     const tableVirtualizeData: TablePerson[] = Array.from({ length: 10000 }, (_, i) => ({
         key: String(i),
@@ -604,8 +625,9 @@ export function App() @{
         city: ['北京', '上海', '深圳'][i % 3]!,
         dept: '研发',
     }));
-    let &[tableVirtualizeSelectedKeys] = track<Array<string | number>>([]);
+    const tableVirtualizeSelectedKeys = track<Array<string | number>>([]);
     let tableVirtualListRef: { scrollTo: (offset: number) => void; scrollToItem: (index: number, align?: 'auto' | 'smart' | 'center' | 'end' | 'start') => void } | null = null;
+    const tableVirtualizeOnScrollLog = track<string>('');
 
     const tablePageColumns: ColumnDef<TablePerson>[] = [
         { title: '姓名', dataIndex: 'name', key: 'name' },
@@ -665,7 +687,7 @@ export function App() @{
         { title: '城市', dataIndex: 'city', key: 'city', width: 150 },
         { title: '部门', dataIndex: 'dept', key: 'dept', width: 150, resize: false },
     ];
-    let &[tableResizeLog] = track<string>('');
+    const tableResizeLog = track<string>('');
 
     const tableStickyColumns: ColumnDef<TablePerson>[] = [
         { title: '姓名', dataIndex: 'name', key: 'name' },
@@ -731,10 +753,10 @@ export function App() @{
     }));
 
     let formApiRef: FormApi | undefined;
-    let &[formSubmitResult] = track<string>('');
+    const formSubmitResult = track<string>('');
     let linkageFormApiRef: FormApi | undefined;
     let arrayFieldFormApiRef: FormApi | undefined;
-    let &[arrayFieldSubmitResult] = track<string>('');
+    const arrayFieldSubmitResult = track<string>('');
     let scrollFormApiRef: FormApi | undefined;
 
     function handleLinkageValueChange(_values: Record<string, unknown>, changed: Record<string, unknown>) {
@@ -742,41 +764,79 @@ export function App() @{
             linkageFormApiRef?.setValue('note', changed.sex === 'male' ? 'Hi male' : 'Hi female!');
         }
     }
-    let &[localeIsEnglish] = track<boolean>(false);
-    let &[localeFormApiRef] = track<FormApi | undefined>(undefined);
-    let &[configProviderThemeMode] = track<'light' | 'dark' | undefined>(undefined);
-    let &[configProviderModalVisible] = track<boolean>(false);
-    let &[configProviderDirection] = track<'ltr' | 'rtl'>('ltr');
-    let &[rtlSidebarVisible] = track<boolean>(false);
-    let &[rtlModalVisible] = track<boolean>(false);
-    let &[rtlSideSheetVisible] = track<boolean>(false);
-    let &[rtlSidebarMode] = track<'main' | 'code'>('main');
-    let &[configProviderPopupContainerNode] = track<HTMLDivElement | null>(null);
-    let &[configProviderTimeZoneLog] = track<string>('');
-    let &[cropperResultUrl] = track<string>('');
-    let &[cropperZoom] = track<number>(1);
-    let &[chatMessages] = track<ChatMessage[]>(() => [
-        { id: 'demo-1', role: 'assistant', content: '你好，我可以帮你做什么？', status: 'complete' } as ChatMessage,
-        { id: 'demo-2', role: 'user', content: '介绍一下 lotus 组件库', status: 'complete' } as ChatMessage,
+    const localeIsEnglish = track<boolean>(false);
+    const localeModalVisible = track<boolean>(false);
+    const localeFormApiRef = track<FormApi | undefined>(undefined);
+    const configProviderThemeMode = track<'light' | 'dark' | undefined>(undefined);
+    const configProviderModalVisible = track<boolean>(false);
+    const configProviderDirection = track<'ltr' | 'rtl'>('ltr');
+    const rtlSidebarVisible = track<boolean>(false);
+    const tooltipEscCount = track(0);
+    const standalonePreviewVisible = track(false);
+    const imagePreviewLog = track('');
+    const dropdownMenuClicked = track('');
+    const popoverAfterCloseCount = track(0);
+    const tooltipAfterCloseCount = track(0);
+    const rtlModalVisible = track<boolean>(false);
+    const rtlSideSheetVisible = track<boolean>(false);
+    const rtlSidebarMode = track<'main' | 'code'>('main');
+    const configProviderPopupContainerNode = track<HTMLDivElement | null>(null);
+    const configProviderTimeZoneLog = track<string>('');
+    const cropperResultUrl = track<string>('');
+    const cropperZoom = track<number>(1);
+    const chatMessages = track<ChatMessage[]>([
+        { id: 'demo-1', role: 'assistant', content: '你好，我可以帮你做什么？', status: 'complete' },
+        { id: 'demo-2', role: 'user', content: '介绍一下 lotus 组件库', status: 'complete' },
+        { id: 'demo-3', role: 'assistant', content: 'lotus 是一套对标 Semi 的组件库。', status: 'complete' },
     ]);
-    let &[cropperRotate] = track<number>(0);
-    let &[cropperApiResultUrl] = track<string>('');
+    const chatHints = track<string[]>(['如何开始使用']);
+    const chatSendLog = track<string>('');
+    let chatApi: ChatApi | undefined;
+    let chatReplyTimers: ReturnType<typeof setTimeout>[] = [];
+    // 模拟助手回复：先 loading，再分段 incomplete，最后 complete（含代码块）
+    function simulateChatReply(isReset = false) {
+        stopChatReply(false);
+        const id = `reply-${Date.now()}`;
+        const patchLast = (patch: Partial<ChatMessage>) => {
+            const list = chatMessages.value;
+            const last = list[list.length - 1];
+            if (!last || (last.role !== 'assistant')) return;
+            chatMessages.value = [...list.slice(0, -1), { ...last, ...patch }];
+        };
+        if (!isReset) chatMessages.value = [...chatMessages.value, { id, role: 'assistant', content: '', status: 'loading' }];
+        chatReplyTimers.push(setTimeout(() => patchLast({ status: 'incomplete', content: '这是回复的完整内容：\n\n```js\nconsole' }), 400));
+        chatReplyTimers.push(setTimeout(() => patchLast({ status: 'complete', content: '这是回复的完整内容：\n\n```js\nconsole.log(1);\n```' }), 900));
+    }
+    function stopChatReply(markComplete = true) {
+        chatReplyTimers.forEach(clearTimeout);
+        chatReplyTimers = [];
+        if (!markComplete) return;
+        const list = chatMessages.value;
+        const last = list[list.length - 1];
+        if (last && (last.status === 'loading' || last.status === 'incomplete')) {
+            chatMessages.value = [...list.slice(0, -1), { ...last, status: 'complete' }];
+        }
+    }
+    const cropperRotate = track<number>(0);
+    const cropperApiResultUrl = track<string>('');
     let cropperApiRef: CropperApi | undefined;
-    let &[userGuideVisible] = track<boolean>(false);
+    const userGuideVisible = track<boolean>(false);
     let lottieInstance: AnimationItem | null = null;
-    let &[lottieMounted] = track<boolean>(true);
-    let &[videoPlayerMounted] = track<boolean>(true);
-    let &[hotKeyTriggerCount] = track<number>(0);
-    let &[hotKeyClickLog] = track<string>('');
-    let &[chartEventLog] = track<string>('');
-    let &[chartExportLog] = track<string>('');
-    let &[chartLoading] = track<boolean>(false);
-    let &[sidebarVisible] = track<boolean>(false);
-    let &[sidebarMode] = track<'main' | 'code' | 'file'>('main');
-    let &[sidebarBackWardLog] = track<string>('');
+    let demoUploadApi: UploadApi | undefined;
+    const lottieMounted = track<boolean>(true);
+    const lottieParams = track<{ path: string; name: string }>({ path: '/demo-lottie.json', name: 'first' });
+    const videoPlayerMounted = track<boolean>(true);
+    const hotKeyTriggerCount = track<number>(0);
+    const hotKeyClickLog = track<string>('');
+    const chartEventLog = track<string>('');
+    const chartExportLog = track<string>('');
+    const chartLoading = track<boolean>(false);
+    const sidebarVisible = track<boolean>(false);
+    const sidebarMode = track<'main' | 'code' | 'file'>('main');
+    const sidebarBackWardLog = track<string>('');
     const sidebarCodeDetail = { key: 'code-1', name: 'demo.json', isJson: true, content: JSON.stringify({ hello: 'world', count: 3 }, null, 2) };
     const sidebarFileDetail = { key: 'file-1', name: 'readme.txt', content: '<p>这是一段可编辑的富文本内容。</p>' };
-    let &[aiDialogueMessages] = track<AiDialogueMessage[]>(() => [
+    const aiDialogueMessages = track<AiDialogueMessage[]>([
         { id: 'ai-msg-1', role: 'user', content: '帮我查一下北京今天的天气' },
         {
             id: 'ai-msg-2',
@@ -791,16 +851,16 @@ export function App() @{
     ] as AiDialogueMessage[]);
     let aiDialogueApi: AiChatDialogueApi | undefined;
     let aiStreamState: any = null;
-    let &[aiStreamingLog] = track<string>('');
+    const aiStreamingLog = track<string>('');
     let aiInputApi: AiChatInputApi | undefined;
-    let &[aiInputSentLog] = track<string>('');
-    let &[aiInputGenerating] = track<boolean>(false);
-    let &[aiInputReferences] = track<Array<{ id: string; name?: string; content?: string }>>([
+    const aiInputSentLog = track<string>('');
+    const aiInputGenerating = track<boolean>(false);
+    const aiInputReferences = track<Array<{ id: string; name?: string; content?: string }>>([
         { id: 'ref-1', name: 'design-doc.md', content: '设计文档引用片段' },
     ]);
-    let &[userGuideCurrent] = track<number>(0);
-    let &[userGuideLog] = track<string>('');
-    let &[userGuideModalVisible] = track<boolean>(false);
+    const userGuideCurrent = track<number>(0);
+    const userGuideLog = track<string>('');
+    const userGuideModalVisible = track<boolean>(false);
     let userGuideStepAEl: HTMLElement | undefined;
     let userGuideStepBEl: HTMLElement | undefined;
     let userGuideStepCEl: HTMLElement | undefined;
@@ -839,13 +899,13 @@ export function App() @{
                 tagKey="closable-demo"
                 color="green"
                 closable
-                onClose={(_children, _e, tagKey) => { tagCloseLog = `关闭了 tagKey=${tagKey}`; }}
+                onClose={(_children, _e, tagKey) => { tagCloseLog.value = `关闭了 tagKey=${tagKey}`; }}
                 aria-label="可关闭 Tag"
             >
                 可关闭标签
             </Tag>
         </Space>
-        <TypographyText type="tertiary" aria-label="Tag 关闭日志">{tagCloseLog}</TypographyText>
+        <TypographyText type="tertiary" aria-label="Tag 关闭日志">{tagCloseLog.value}</TypographyText>
 
         <Divider>Tag：colorful / gradient（AI 多彩风格）</Divider>
 
@@ -872,8 +932,8 @@ export function App() @{
             <Tag
                 closable
                 color="orange"
-                onClick={() => { tagCloseLog = '点击了可交互 Tag'; }}
-                onClose={() => { tagCloseLog = '键盘/点击关闭按钮关闭了 Tag'; }}
+                onClick={() => { tagCloseLog.value = '点击了可交互 Tag'; }}
+                onClose={() => { tagCloseLog.value = '键盘/点击关闭按钮关闭了 Tag'; }}
                 aria-label="键盘可操作 Tag"
             >
                 聚焦后试试 Backspace/Enter
@@ -911,10 +971,10 @@ export function App() @{
                     { tagKey: 'g1', children: '可关闭一', color: 'blue', closable: true },
                     { tagKey: 'g2', children: '可关闭二', color: 'green', closable: true },
                 ]}
-                onTagClose={(_children, _e, tagKey) => { tagGroupCloseLog = `TagGroup 关闭了 tagKey=${tagKey}`; }}
+                onTagClose={(_children, _e, tagKey) => { tagGroupCloseLog.value = `TagGroup 关闭了 tagKey=${tagKey}`; }}
                 aria-label="TagGroup onTagClose"
             />
-            <TypographyText type="tertiary" aria-label="TagGroup 关闭日志">{tagGroupCloseLog}</TypographyText>
+            <TypographyText type="tertiary" aria-label="TagGroup 关闭日志">{tagGroupCloseLog.value}</TypographyText>
         </Space>
 
         <Divider>SplitTagGroup：JSX children 声明式写法（纯 CSS 首尾圆角，不需要 children 遍历/克隆）</Divider>
@@ -992,18 +1052,18 @@ export function App() @{
         <Divider />
 
         <Space>
-            <Switch defaultChecked onChange={(c) => console.log('uncontrolled switch', c)} />
-            <Switch disabled />
-            <Switch checked loading />
-            <Switch size="large" defaultChecked />
-            <Switch size="small" defaultChecked />
+            <Switch defaultChecked aria-label="非受控 Switch" onChange={(c) => console.log('uncontrolled switch', c)} />
+            <Switch disabled aria-label="禁用 Switch" />
+            <Switch checked loading aria-label="加载中 Switch" />
+            <Switch size="large" defaultChecked aria-label="large Switch" />
+            <Switch size="small" defaultChecked aria-label="small Switch" />
         </Space>
 
         <Divider>Switch：受控（外部按钮驱动）</Divider>
 
         <Space>
-            <Switch checked={switchControlledChecked} onChange={(c: boolean) => { switchControlledChecked = c; }} aria-label="Switch 受控示例" />
-            <Button onClick={() => { switchControlledChecked = !switchControlledChecked; }}>切换 Switch</Button>
+            <Switch checked={switchControlledChecked} onChange={(c: boolean) => { switchControlledChecked.value = c; }} aria-label="Switch 受控示例" />
+            <Button onClick={() => { switchControlledChecked.value = !switchControlledChecked.value; }}>切换 Switch</Button>
         </Space>
 
         <Divider>Switch：aria-labelledby / onMouseEnter / onMouseLeave（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -1026,7 +1086,7 @@ export function App() @{
             <Switch id="switch-id-demo" aria-label="Switch id 示例" />
             <Switch aria-invalid aria-errormessage="switch-error-demo" aria-label="Switch aria-invalid 示例" />
         </Space>
-        <span id="switch-error-demo" style={{ display: 'none' }}>校验错误提示</span>
+        <span id="switch-error-demo" aria-live="polite" style={{ color: 'var(--lotus-color-danger)' }}>校验错误提示</span>
 
         <Divider />
 
@@ -1100,13 +1160,13 @@ export function App() @{
             <Button contentClassName="demo-button-content-marker" aria-label="内容自定义类名按钮">内容类名</Button>
             <Button
                 aria-label="鼠标事件按钮"
-                onMouseDown={() => { buttonMouseEventLog = 'mousedown'; }}
-                onMouseEnter={() => { buttonMouseEventLog = 'mouseenter'; }}
-                onMouseLeave={() => { buttonMouseEventLog = 'mouseleave'; }}
+                onMouseDown={() => { buttonMouseEventLog.value = 'mousedown'; }}
+                onMouseEnter={() => { buttonMouseEventLog.value = 'mouseenter'; }}
+                onMouseLeave={() => { buttonMouseEventLog.value = 'mouseleave'; }}
             >
                 悬停/按下我
             </Button>
-            <TypographyText type="secondary" aria-label="鼠标事件日志">{buttonMouseEventLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="鼠标事件日志">{buttonMouseEventLog.value}</TypographyText>
         </Space>
 
         <Divider>ButtonGroup</Divider>
@@ -1145,12 +1205,12 @@ export function App() @{
                 icon={<IconSetting />}
                 disabled={iconButtonDynamicDisabled}
                 aria-label="IconButton 动态禁用示例"
-                onClick={() => { iconButtonDynamicClickLog = '点击生效'; }}
+                onClick={() => { iconButtonDynamicClickLog.value = '点击生效'; }}
             />
-            <Button onClick={() => { iconButtonDynamicDisabled = !iconButtonDynamicDisabled; }}>
+            <Button onClick={() => { iconButtonDynamicDisabled.value = !iconButtonDynamicDisabled.value; }}>
                 切换 IconButton 禁用态
             </Button>
-            <TypographyText type="secondary" aria-label="IconButton 动态禁用日志">{iconButtonDynamicClickLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="IconButton 动态禁用日志">{iconButtonDynamicClickLog.value}</TypographyText>
         </Space>
 
         <Divider>FloatButton</Divider>
@@ -1173,12 +1233,12 @@ export function App() @{
                 disabled={floatButtonDynamicDisabled}
                 aria-label="FloatButton 动态禁用示例"
                 style={{ position: 'relative', right: 'auto', bottom: 'auto' }}
-                onClick={() => { floatButtonDynamicClickLog = '点击生效'; }}
+                onClick={() => { floatButtonDynamicClickLog.value = '点击生效'; }}
             />
-            <Button onClick={() => { floatButtonDynamicDisabled = !floatButtonDynamicDisabled; }}>
+            <Button onClick={() => { floatButtonDynamicDisabled.value = !floatButtonDynamicDisabled.value; }}>
                 切换 FloatButton 禁用态
             </Button>
-            <TypographyText type="secondary" aria-label="FloatButton 动态禁用日志">{floatButtonDynamicClickLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="FloatButton 动态禁用日志">{floatButtonDynamicClickLog.value}</TypographyText>
         </div>
 
         <Divider>Resizable</Divider>
@@ -1259,10 +1319,11 @@ export function App() @{
                 aria-label="多段渐变进度条（受控，按钮驱动）"
                 style={{ width: '100%' }}
             />
-            <Button onClick={() => { progressPercent = progressPercent >= 100 ? 0 : progressPercent + 20; }}>切换 Progress 百分比</Button>
+            <Button onClick={() => { progressPercent.value = progressPercent.value >= 100 ? 0 : progressPercent.value + 20; }}>切换 Progress 百分比</Button>
             <Progress percent={30} showInfo format={(p) => `第 ${Math.round(p / 10)} 步，共 10 步`} aria-label="自定义 format 文案进度条（验证 aria-valuetext 跟随 format 而非原始百分比）" style={{ width: '100%' }} />
             <Progress percent={motionProgressPercent} showInfo motion={false} aria-label="禁用动画的进度条（验证 motion=false 时 CSS transition 被禁用）" style={{ width: '100%' }} />
-            <Button onClick={() => { motionProgressPercent = motionProgressPercent >= 100 ? 0 : motionProgressPercent + 20; }}>切换禁用动画的 Progress 百分比</Button>
+            <Button onClick={() => { motionProgressPercent.value = motionProgressPercent.value >= 100 ? 0 : motionProgressPercent.value + 20; }}>切换禁用动画的 Progress 百分比</Button>
+            <span id="progress-labelledby-demo">id/aria-labelledby 进度条</span>
             <Progress percent={40} id="progress-id-demo" aria-labelledby="progress-labelledby-demo" aria-valuetext="自定义覆盖文案" style={{ width: '100%' }} />
             <Progress indeterminate aria-label="line 不确定态进度条" style={{ width: '100%' }} />
             <Progress indeterminate type="circle" aria-label="circle 不确定态进度条" />
@@ -1278,7 +1339,7 @@ export function App() @{
                     被包裹的内容区域
                 </div>
             </Spin>
-            <Button onClick={() => { spinSpinning = !spinSpinning; }}>切换 Spin 加载态</Button>
+            <Button onClick={() => { spinSpinning.value = !spinSpinning.value; }}>切换 Spin 加载态</Button>
         </Space>
 
         <Divider>Banner</Divider>
@@ -1301,13 +1362,13 @@ export function App() @{
                 { title: '第三步', description: '完成支付' },
                 { title: '第四步', description: '交易完成' },
             ]}
-            onChange={(c) => { stepsCurrent = c; }}
+            onChange={(c) => { stepsCurrent.value = c; }}
             aria-label="fill 类型步骤条"
         />
 
         <Space style={{ marginTop: '12px' }}>
-            <Button onClick={() => { stepsCurrent = Math.max(0, stepsCurrent - 1); }}>上一步</Button>
-            <Button onClick={() => { stepsCurrent = Math.min(3, stepsCurrent + 1); }}>下一步</Button>
+            <Button onClick={() => { stepsCurrent.value = Math.max(0, stepsCurrent.value - 1); }}>上一步</Button>
+            <Button onClick={() => { stepsCurrent.value = Math.min(3, stepsCurrent.value + 1); }}>下一步</Button>
         </Space>
 
         <Steps
@@ -1333,7 +1394,7 @@ export function App() @{
                 { title: '详情' },
                 { title: '设置' },
             ]}
-            onChange={(c) => { stepsNavCurrent = c; }}
+            onChange={(c) => { stepsNavCurrent.value = c; }}
             aria-label="nav 类型导航式步骤条"
         />
 
@@ -1347,8 +1408,8 @@ export function App() @{
                 showSizeChanger
                 showQuickJumper
                 showTotal
-                onPageChange={(p) => { paginationCurrentPage = p; console.log('pagination page changed', p); }}
-                onPageSizeChange={(s) => { paginationPageSize = s; }}
+                onPageChange={(p) => { paginationCurrentPage.value = p; console.log('pagination page changed', p); }}
+                onPageSizeChange={(s) => { paginationPageSize.value = s; }}
                 aria-label="基础分页器（受控）"
             />
             <Pagination total={500} defaultCurrentPage={10} size="small" aria-label="小尺寸分页器（省略号截断）" />
@@ -1390,6 +1451,9 @@ export function App() @{
             >
                 <Button theme="outline">带 onVisibleChange 日志</Button>
             </Popconfirm>
+            <Popconfirm title="hover 触发的确认框" trigger="hover">
+                <Button theme="outline" aria-label="Popconfirm hover 示例触发器">hover 触发</Button>
+            </Popconfirm>
         </Space>
 
         <Divider>Anchor</Divider>
@@ -1405,7 +1469,7 @@ export function App() @{
                 onChange={(current) => console.log('anchor changed', current)}
                 aria-label="锚点导航"
             />
-            <div id="anchor-scroll-container" style={{ width: '400px', height: '200px', overflowY: 'auto', border: '1px solid var(--lotus-color-border)', padding: '12px' }}>
+            <div id="anchor-scroll-container" tabIndex={0} style={{ width: '400px', height: '200px', overflowY: 'auto', border: '1px solid var(--lotus-color-border)', padding: '12px' }}>
                 <div id="anchor-section-1" style={{ height: '250px' }}>第一节内容</div>
                 <div id="anchor-section-2" style={{ height: '250px' }}>第二节内容</div>
                 <div id="anchor-section-3" style={{ height: '250px' }}>第三节内容</div>
@@ -1428,7 +1492,7 @@ export function App() @{
                 <AnchorLink href="#anchor2-section-2" title="二号（禁用）" disabled />
                 <AnchorLink href="#anchor2-section-3" title="三号" />
             </Anchor>
-            <div id="anchor-scroll-container-2" style={{ width: '400px', height: '200px', overflowY: 'auto', border: '1px solid var(--lotus-color-border)', padding: '12px' }}>
+            <div id="anchor-scroll-container-2" tabIndex={0} style={{ width: '400px', height: '200px', overflowY: 'auto', border: '1px solid var(--lotus-color-border)', padding: '12px' }}>
                 <div id="anchor2-section-1" style={{ height: '250px' }}>一号内容</div>
                 <div id="anchor2-section-2" style={{ height: '250px' }}>二号内容</div>
                 <div id="anchor2-section-3" style={{ height: '250px' }}>三号内容</div>
@@ -1450,7 +1514,7 @@ export function App() @{
                 </AnchorLink>
                 <AnchorLink href="#anchor3-section-2" title="第二节" />
             </Anchor>
-            <div id="anchor-scroll-container-3" style={{ width: '400px', height: '200px', overflowY: 'auto', border: '1px solid var(--lotus-color-border)', padding: '12px' }}>
+            <div id="anchor-scroll-container-3" tabIndex={0} style={{ width: '400px', height: '200px', overflowY: 'auto', border: '1px solid var(--lotus-color-border)', padding: '12px' }}>
                 <div id="anchor3-section-1" style={{ height: '150px' }}>第一节内容</div>
                 <div id="anchor3-section-1-1" style={{ height: '150px' }}>子项 1-1 内容</div>
                 <div id="anchor3-section-1-2" style={{ height: '150px' }}>子项 1-2 内容</div>
@@ -1473,7 +1537,7 @@ export function App() @{
             <Button onClick={() => Toast.info({ content: 'theme=light 浅色填充样式', theme: 'light' })}>Toast（theme=light）</Button>
             <Button onClick={() => Toast.info({ content: '这是一条很长很长很长很长很长很长很长很长的提示文案，用于验证 textMaxWidth 生效', textMaxWidth: 200 })}>Toast（textMaxWidth=200）</Button>
             <Button onClick={() => Toast.info({ content: '关闭时触发 onClose', showClose: true, onClose: () => console.log('toast onClose fired') })}>Toast（onClose）</Button>
-            <Button onClick={() => { Toast.config({ theme: 'light' }); Toast.info('config 全局配置后触发（应为 light 主题）'); }}>Toast.config（全局 theme=light）</Button>
+            <Button onClick={() => { Toast.config({ theme: 'light', top: 24, right: 32 }); Toast.info('config 全局配置后触发（应为 light 主题）'); }}>Toast.config（全局 theme=light）</Button>
         </Space>
 
         <Divider>Notification</Divider>
@@ -1502,7 +1566,7 @@ export function App() @{
                 onClose: () => console.log('notification onClose fired'),
                 onCloseClick: (id) => console.log('notification onCloseClick fired: ' + id),
             })}>Notification（onClick/onClose/onCloseClick）</Button>
-            <Button onClick={() => { Notification.config({ position: 'bottomRight' }); Notification.info({ title: 'config 全局配置后触发', content: '应弹出在 bottomRight' }); }}>Notification.config（全局 position=bottomRight）</Button>
+            <Button onClick={() => { Notification.config({ position: 'bottomRight', bottom: 24, right: 32 }); Notification.info({ title: 'config 全局配置后触发', content: '应弹出在 bottomRight' }); }}>Notification.config（全局 position=bottomRight）</Button>
         </Space>
 
         <Divider>Tree</Divider>
@@ -1561,10 +1625,10 @@ export function App() @{
                     multiple
                     checkRelation="unRelated"
                     defaultExpandAll
-                    onChange={(value) => { treeUnRelatedLog = `unRelated change: ${JSON.stringify(value)}`; }}
+                    onChange={(value) => { treeUnRelatedLog.value = `unRelated change: ${JSON.stringify(value)}`; }}
                     aria-label="Tree checkRelation unRelated"
                 />
-                <TypographyText type="secondary" aria-label="Tree unRelated 事件日志">{treeUnRelatedLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="Tree unRelated 事件日志">{treeUnRelatedLog.value}</TypographyText>
             </div>
 
             <div>
@@ -1574,10 +1638,10 @@ export function App() @{
                     multiple
                     disableStrictly
                     defaultExpandAll
-                    onChange={(value) => { treeDisableStrictlyLog = `disableStrictly change: ${JSON.stringify(value)}`; }}
+                    onChange={(value) => { treeDisableStrictlyLog.value = `disableStrictly change: ${JSON.stringify(value)}`; }}
                     aria-label="Tree disableStrictly"
                 />
-                <TypographyText type="secondary" aria-label="Tree disableStrictly 事件日志">{treeDisableStrictlyLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="Tree disableStrictly 事件日志">{treeDisableStrictlyLog.value}</TypographyText>
             </div>
 
             <div>
@@ -1588,10 +1652,10 @@ export function App() @{
                     expandAction="click"
                     showLine
                     defaultExpandedKeys={['dept-1']}
-                    onSelect={(key) => { treeDirectoryLog = `directory select: ${key}`; }}
+                    onSelect={(key) => { treeDirectoryLog.value = `directory select: ${key}`; }}
                     aria-label="Tree directory"
                 />
-                <TypographyText type="secondary" aria-label="Tree directory 事件日志">{treeDirectoryLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="Tree directory 事件日志">{treeDirectoryLog.value}</TypographyText>
             </div>
 
             <div>
@@ -1615,10 +1679,10 @@ export function App() @{
                     treeData={treeDragData}
                     draggable
                     defaultExpandAll
-                    onDrop={(info) => { treeDragLog = `drop: dragNode=${info.dragNode?.label}, target=${info.node.label}, dropToGap=${info.dropToGap}`; }}
+                    onDrop={(info) => { treeDragLog.value = `drop: dragNode=${info.dragNode?.label}, target=${info.node.label}, dropToGap=${info.dropToGap}`; }}
                     aria-label="Tree draggable"
                 />
-                <TypographyText type="secondary" aria-label="Tree draggable 事件日志">{treeDragLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="Tree draggable 事件日志">{treeDragLog.value}</TypographyText>
             </div>
 
             <div>
@@ -1647,10 +1711,10 @@ export function App() @{
                     treeData={treeDemoData}
                     defaultExpandedKeys={['dept-1']}
                     onChangeWithObject
-                    onChange={(value) => { treeChangeWithObjectLog = `onChangeWithObject: ${JSON.stringify(value)}`; }}
+                    onChange={(value) => { treeChangeWithObjectLog.value = `onChangeWithObject: ${JSON.stringify(value)}`; }}
                     aria-label="Tree onChangeWithObject"
                 />
-                <TypographyText type="secondary" aria-label="Tree onChangeWithObject 事件日志">{treeChangeWithObjectLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="Tree onChangeWithObject 事件日志">{treeChangeWithObjectLog.value}</TypographyText>
             </div>
 
             <div style={{ width: '280px' }}>
@@ -1659,10 +1723,10 @@ export function App() @{
                     treeData={treeLazyControlledData}
                     loadData={loadTreeChildren}
                     loadedKeys={treeLoadedKeysControlled}
-                    onLoad={(loadedKeys) => { treeLoadedKeysControlled = loadedKeys; }}
+                    onLoad={(loadedKeys) => { treeLoadedKeysControlled.value = loadedKeys; }}
                     aria-label="Tree loadedKeys 受控"
                 />
-                <Button size="small" onClick={() => { treeLoadedKeysControlled = ['lazy-ctrl-1']; }}>标记节点 1 为已加载</Button>
+                <Button size="small" onClick={() => { treeLoadedKeysControlled.value = ['lazy-ctrl-1']; }}>标记节点 1 为已加载</Button>
             </div>
 
             <div style={{ width: '280px' }}>
@@ -1749,7 +1813,7 @@ export function App() @{
         <Space vertical align="start" style={{ width: '100%', gap: '20px' }}>
             <Row gutter={16} style={{ width: '100%' }}>
                 <Col span={8}>
-                    <Card title="基础卡片" aria-label="基础 Card">
+                    <Card title="基础卡片" aria-label="基础 Card" data-demo="card-basic" onClick={(e: MouseEvent) => { (e.currentTarget as HTMLElement).dataset.clicked = 'yes'; }}>
                         <TypographyText>卡片内容区域，展示任意文本或组件。</TypographyText>
                     </Card>
                 </Col>
@@ -2007,10 +2071,10 @@ export function App() @{
             <div style={{ width: '100%' }}>
                 <TypographyText type="secondary">受控用法（外部按钮驱动 activeKey）</TypographyText>
                 <Space style={{ marginBottom: '8px' }}>
-                    <Button onClick={() => { collapseControlledActiveKey = ['p1']; }}>展开面板一</Button>
-                    <Button onClick={() => { collapseControlledActiveKey = []; }}>全部收起</Button>
+                    <Button onClick={() => { collapseControlledActiveKey.value = ['p1']; }}>展开面板一</Button>
+                    <Button onClick={() => { collapseControlledActiveKey.value = []; }}>全部收起</Button>
                 </Space>
-                <Collapse activeKey={collapseControlledActiveKey} onChange={(keys) => { collapseControlledActiveKey = keys; }} aria-label="受控 Collapse">
+                <Collapse activeKey={collapseControlledActiveKey} onChange={(keys) => { collapseControlledActiveKey.value = keys; }} aria-label="受控 Collapse">
                     <CollapsePanel itemKey="p1" header="面板一">
                         <TypographyText>由外部按钮驱动展开状态。</TypographyText>
                     </CollapsePanel>
@@ -2046,8 +2110,8 @@ export function App() @{
 
         <Space vertical align="start" style={{ width: '100%', gap: '12px' }}>
             <TypographyText type="secondary">无头展开容器，触发器与 UI 完全自定义（非 Panel 语义）</TypographyText>
-            <Button onClick={() => { collapsibleOpen = !collapsibleOpen; }} aria-label="Collapsible 触发按钮">
-                {collapsibleOpen ? '收起' : '显示更多'}
+            <Button onClick={() => { collapsibleOpen.value = !collapsibleOpen.value; }} aria-label="Collapsible 触发按钮">
+                {collapsibleOpen.value ? '收起' : '显示更多'}
             </Button>
             <Collapsible isOpen={collapsibleOpen} aria-label="基础 Collapsible">
                 <div style={{ padding: '12px', background: 'var(--lotus-color-fill-0)' }}>
@@ -2070,8 +2134,8 @@ export function App() @{
             </Collapsible>
 
             <TypographyText type="secondary">lazyRender（首次收起态不渲染内容，展开一次后即使收起也保留 DOM）</TypographyText>
-            <Button onClick={() => { collapsibleLazyOpen = !collapsibleLazyOpen; }} aria-label="lazyRender Collapsible 触发按钮">
-                {collapsibleLazyOpen ? '收起' : '展开'}
+            <Button onClick={() => { collapsibleLazyOpen.value = !collapsibleLazyOpen.value; }} aria-label="lazyRender Collapsible 触发按钮">
+                {collapsibleLazyOpen.value ? '收起' : '展开'}
             </Button>
             <Collapsible isOpen={collapsibleLazyOpen} keepDOM lazyRender aria-label="lazyRender Collapsible">
                 <div style={{ padding: '12px', background: 'var(--lotus-color-fill-0)' }}>
@@ -2201,6 +2265,15 @@ export function App() @{
                     aria-label="alternate Timeline"
                 />
             </div>
+
+            <div style={{ width: '100%' }}>
+                <TypographyText type="secondary">mode=alternate + children 写法（不传 index）</TypographyText>
+                <Timeline mode="alternate" aria-label="alternate children Timeline">
+                    <TimelineItem time="09:00">子节点一</TimelineItem>
+                    <TimelineItem time="10:00">子节点二</TimelineItem>
+                    <TimelineItem time="11:00">子节点三</TimelineItem>
+                </Timeline>
+            </div>
         </Space>
 
         <Divider>Image</Divider>
@@ -2223,7 +2296,7 @@ export function App() @{
                 <TypographyText type="secondary">加载失败 fallback</TypographyText>
                 <div style={{ marginTop: '8px' }}>
                     <Image
-                        src="https://not-exist.invalid/broken.png"
+                        src="data:image/png;base64,AA=="
                         width={120}
                         height={120}
                         preview={false}
@@ -2233,15 +2306,56 @@ export function App() @{
             </div>
 
             <div>
-                <TypographyText type="secondary">ImagePreviewGroup（多图批量预览，点击任意一张后可左右切换）</TypographyText>
+                <TypographyText type="secondary">ImagePreview（多图批量预览，点击任意一张后可左右切换）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <ImagePreviewGroup>
+                    <ImagePreview>
                         <Space style={{ gap: '8px' }}>
                             <Image src="https://lf3-static.bytednsdoc.com/obj/eden-cn/ptlz_zlp/ljhwZthlaukjlkulzlp/root-web-sites/dy.png?i=1" width={80} height={80} aria-label="Group 图片一" />
                             <Image src="https://lf3-static.bytednsdoc.com/obj/eden-cn/ptlz_zlp/ljhwZthlaukjlkulzlp/root-web-sites/dy.png?i=2" width={80} height={80} aria-label="Group 图片二" />
                             <Image src="https://lf3-static.bytednsdoc.com/obj/eden-cn/ptlz_zlp/ljhwZthlaukjlkulzlp/root-web-sites/dy.png?i=3" width={80} height={80} aria-label="Group 图片三" />
                         </Space>
-                    </ImagePreviewGroup>
+                    </ImagePreview>
+                </div>
+            </div>
+
+            <div>
+                <TypographyText type="secondary">ImagePreview 独立使用：src 数组 + 受控显隐 + 标题/Tooltip/禁用下载/自动隐藏操作区</TypographyText>
+                <div style={{ marginTop: '8px' }}>
+                    <Button aria-label="打开独立 ImagePreview" onClick={() => { standalonePreviewVisible.value = true; }}>打开独立预览</Button>
+                    <span data-testid="image-preview-log">{imagePreviewLog.value}</span>
+                    <ImagePreview
+                        src={[svgImage(800, 400, '#4e7cff', 'A'), svgImage(400, 800, '#36b37e', 'B'), svgImage(600, 600, '#ff8b00', 'C')]}
+                        visible={standalonePreviewVisible}
+                        infinite
+                        showTooltip
+                        disableDownload
+                        viewerVisibleDelay={800}
+                        previewTitle="独立预览"
+                        renderHeader={(title: any) => <span class="image-preview-custom-header">{`自定义标题：${title ?? '无'}`}</span>}
+                        onVisibleChange={(v: boolean) => { standalonePreviewVisible.value = v; }}
+                        onChange={(i: number) => { imagePreviewLog.value = `change:${i}`; }}
+                        onZoomIn={(z: number) => { imagePreviewLog.value = `zoomIn:${z}`; }}
+                        onZoomOut={(z: number) => { imagePreviewLog.value = `zoomOut:${z}`; }}
+                        onRatioChange={(t: string) => { imagePreviewLog.value = `ratio:${t}`; }}
+                        onRotateLeft={(a: number) => { imagePreviewLog.value = `rotate:${a}`; }}
+                    />
+                </div>
+            </div>
+
+            <div>
+                <TypographyText type="secondary">Image preview 对象：自定义预览地址 + previewTitle + renderPreviewMenu</TypographyText>
+                <div style={{ marginTop: '8px' }}>
+                    <Image
+                        src={svgImage(120, 120, '#6a3cc6', 'T')}
+                        width={80}
+                        height={80}
+                        aria-label="preview 对象 Image"
+                        preview={{
+                            src: svgImage(1600, 800, '#6a3cc6', 'Big'),
+                            previewTitle: '大图标题',
+                            renderPreviewMenu: (menu: any) => <div class="image-custom-menu">{`${menu.curPage}/${menu.totalNum} ${menu.zoom}%`}<button type="button" onClick={menu.onZoomIn}>自定义放大</button></div>,
+                        }}
+                    />
                 </div>
             </div>
         </Space>
@@ -2252,11 +2366,11 @@ export function App() @{
             <div style={{ width: '100%' }}>
                 <TypographyText type="secondary">基础用法（autoPlay，箭头+指示器）</TypographyText>
                 <div style={{ marginTop: '8px', marginBottom: '8px' }}>
-                    <Button onClick={() => { carouselMounted = !carouselMounted; }}>
-                        {carouselMounted ? '卸载 Carousel（验证 autoPlay 定时器清理）' : '重新挂载 Carousel'}
+                    <Button onClick={() => { carouselMounted.value = !carouselMounted.value; }}>
+                        {carouselMounted.value ? '卸载 Carousel（验证 autoPlay 定时器清理）' : '重新挂载 Carousel'}
                     </Button>
                 </div>
-                @if (carouselMounted) {
+                @if (carouselMounted.value) {
                     <div style={{ width: '400px', height: '200px' }}>
                         <Carousel
                             items={[
@@ -2290,13 +2404,13 @@ export function App() @{
             <div style={{ width: '100%' }}>
                 <TypographyText type="secondary">受控用法（外部按钮驱动 activeIndex）</TypographyText>
                 <Space style={{ marginBottom: '8px' }}>
-                    <Button onClick={() => { carouselControlledIndex = 0; }}>跳到第一页</Button>
-                    <Button onClick={() => { carouselControlledIndex = 2; }}>跳到第三页</Button>
+                    <Button onClick={() => { carouselControlledIndex.value = 0; }}>跳到第一页</Button>
+                    <Button onClick={() => { carouselControlledIndex.value = 2; }}>跳到第三页</Button>
                 </Space>
                 <div style={{ width: '400px', height: '200px' }}>
                     <Carousel
                         activeIndex={carouselControlledIndex}
-                        onChange={(index) => { carouselControlledIndex = index; }}
+                        onChange={(index) => { carouselControlledIndex.value = index; }}
                         autoPlay={false}
                         items={[
                             <div style={{ width: '100%', height: '100%', background: 'var(--lotus-color-primary-light-default)', display: 'flex', alignItems: 'center', justifyContent: 'center' }}><TypographyText>受控 1</TypographyText></div>,
@@ -2315,19 +2429,20 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">基础用法</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalBasicVisible = true; }}>打开基础 Modal</Button>
+                    <Button onClick={() => { modalBasicVisible.value = true; }}>打开基础 Modal</Button>
                     <Modal
                         visible={modalBasicVisible}
                         title="基础 Modal"
-                        onOk={() => { modalBasicVisible = false; }}
-                        onCancel={() => { modalBasicVisible = false; }}
-                        afterClose={() => { modalAfterCloseLog = `afterClose 触发于 ${Date.now()}`; }}
+                        width={448}
+                        onOk={() => { modalBasicVisible.value = false; }}
+                        onCancel={() => { modalBasicVisible.value = false; }}
+                        afterClose={() => { modalAfterCloseLog.value = `afterClose 触发于 ${Date.now()}`; }}
                         aria-label="基础 Modal"
                     >
                         <TypographyText>这是 Modal 的内容区域。</TypographyText>
                     </Modal>
                     <div style={{ marginTop: '8px' }}>
-                        <TypographyText type="tertiary">{modalAfterCloseLog}</TypographyText>
+                        <TypographyText type="tertiary">{modalAfterCloseLog.value}</TypographyText>
                     </div>
                 </div>
             </div>
@@ -2335,16 +2450,16 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">自定义 footer</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalCustomFooterVisible = true; }}>打开自定义 footer Modal</Button>
+                    <Button onClick={() => { modalCustomFooterVisible.value = true; }}>打开自定义 footer Modal</Button>
                     <Modal
                         visible={modalCustomFooterVisible}
                         title="自定义 footer"
                         footer={
-                            <Button theme="solid" type="danger" onClick={() => { modalCustomFooterVisible = false; }}>
+                            <Button theme="solid" type="danger" onClick={() => { modalCustomFooterVisible.value = false; }}>
                                 我知道了
                             </Button>
                         }
-                        onCancel={() => { modalCustomFooterVisible = false; }}
+                        onCancel={() => { modalCustomFooterVisible.value = false; }}
                         aria-label="自定义 footer Modal"
                     >
                         <TypographyText>只有一个自定义按钮的 footer。</TypographyText>
@@ -2355,17 +2470,17 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">Promise-aware loading（onOk 返回 Promise，1s 后自动关闭）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalAsyncVisible = true; }}>打开异步 Modal</Button>
+                    <Button onClick={() => { modalAsyncVisible.value = true; }}>打开异步 Modal</Button>
                     <Modal
                         visible={modalAsyncVisible}
                         title="异步确认"
                         onOk={() => new Promise<void>((resolve) => {
                             setTimeout(() => {
-                                modalAsyncVisible = false;
+                                modalAsyncVisible.value = false;
                                 resolve();
                             }, 1000);
                         })}
-                        onCancel={() => { modalAsyncVisible = false; }}
+                        onCancel={() => { modalAsyncVisible.value = false; }}
                         aria-label="异步 Modal"
                     >
                         <TypographyText>点击「确定」后按钮进入 loading 态，1 秒后自动关闭。</TypographyText>
@@ -2376,13 +2491,13 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">受控用法 + ESC 关闭 + centered</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalControlledVisible = true; }}>打开受控 Modal（居中，可按 ESC 关闭）</Button>
+                    <Button onClick={() => { modalControlledVisible.value = true; }}>打开受控 Modal（居中，可按 ESC 关闭）</Button>
                     <Modal
                         visible={modalControlledVisible}
                         title="受控 + 居中"
                         centered
-                        onOk={() => { modalControlledVisible = false; }}
-                        onCancel={() => { modalControlledVisible = false; }}
+                        onOk={() => { modalControlledVisible.value = false; }}
+                        onCancel={() => { modalControlledVisible.value = false; }}
                         aria-label="受控居中 Modal"
                     >
                         <TypographyText>centered 垂直居中，支持 ESC 关闭。</TypographyText>
@@ -2393,13 +2508,13 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">fullScreen 全屏模式</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalFullScreenVisible = true; }}>打开全屏 Modal</Button>
+                    <Button onClick={() => { modalFullScreenVisible.value = true; }}>打开全屏 Modal</Button>
                     <Modal
                         visible={modalFullScreenVisible}
                         title="全屏 Modal"
                         fullScreen
-                        onOk={() => { modalFullScreenVisible = false; }}
-                        onCancel={() => { modalFullScreenVisible = false; }}
+                        onOk={() => { modalFullScreenVisible.value = false; }}
+                        onCancel={() => { modalFullScreenVisible.value = false; }}
                         aria-label="全屏 Modal"
                     >
                         <TypographyText>fullScreen 模式下内容铺满视口。</TypographyText>
@@ -2410,15 +2525,15 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">size 预设对比（large + closable=false + maskClosable=false）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalNoMaskCloseVisible = true; }}>打开 large Modal（禁用遮罩点击关闭 &amp; 关闭按钮）</Button>
+                    <Button onClick={() => { modalNoMaskCloseVisible.value = true; }}>打开 large Modal（禁用遮罩点击关闭 &amp; 关闭按钮）</Button>
                     <Modal
                         visible={modalNoMaskCloseVisible}
                         title="large + 禁用遮罩关闭"
                         size="large"
                         closable={false}
                         maskClosable={false}
-                        onOk={() => { modalNoMaskCloseVisible = false; }}
-                        onCancel={() => { modalNoMaskCloseVisible = false; }}
+                        onOk={() => { modalNoMaskCloseVisible.value = false; }}
+                        onCancel={() => { modalNoMaskCloseVisible.value = false; }}
                         aria-label="large 无遮罩关闭 Modal"
                     >
                         <TypographyText>点击遮罩不会关闭，也没有右上角关闭按钮，只能通过底部按钮关闭。</TypographyText>
@@ -2429,15 +2544,15 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">icon / closeIcon / footerFill（对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalIconVisible = true; }}>打开 icon/closeIcon/footerFill Modal</Button>
+                    <Button onClick={() => { modalIconVisible.value = true; }}>打开 icon/closeIcon/footerFill Modal</Button>
                     <Modal
                         visible={modalIconVisible}
                         title="带图标 + 自定义关闭图标 + 底部按钮撑满"
                         icon={<span style={{ fontSize: '18px' }}>⚠️</span>}
                         closeIcon={<span>✕</span>}
                         footerFill
-                        onOk={() => { modalIconVisible = false; }}
-                        onCancel={() => { modalIconVisible = false; }}
+                        onOk={() => { modalIconVisible.value = false; }}
+                        onCancel={() => { modalIconVisible.value = false; }}
                         aria-label="icon closeIcon footerFill Modal"
                     >
                         <TypographyText>标题左侧有自定义 icon，右上角关闭按钮用自定义 closeIcon，底部两个按钮撑满宽度。</TypographyText>
@@ -2448,13 +2563,13 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">motion=false（关闭过渡动画，对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalNoMotionVisible = true; }}>打开 motion=false Modal</Button>
+                    <Button onClick={() => { modalNoMotionVisible.value = true; }}>打开 motion=false Modal</Button>
                     <Modal
                         visible={modalNoMotionVisible}
                         title="无过渡动画"
                         motion={false}
-                        onOk={() => { modalNoMotionVisible = false; }}
-                        onCancel={() => { modalNoMotionVisible = false; }}
+                        onOk={() => { modalNoMotionVisible.value = false; }}
+                        onCancel={() => { modalNoMotionVisible.value = false; }}
                         aria-label="motion=false Modal"
                     >
                         <TypographyText>展开/收起没有 fade+scale 过渡，立即出现/消失。</TypographyText>
@@ -2465,13 +2580,13 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">keepDOM + lazyRender（对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalKeepDomVisible = true; }}>打开 keepDOM Modal</Button>
+                    <Button onClick={() => { modalKeepDomVisible.value = true; }}>打开 keepDOM Modal</Button>
                     <Modal
                         visible={modalKeepDomVisible}
                         title="keepDOM 关闭后内容不卸载"
                         keepDOM
-                        onOk={() => { modalKeepDomVisible = false; }}
-                        onCancel={() => { modalKeepDomVisible = false; }}
+                        onOk={() => { modalKeepDomVisible.value = false; }}
+                        onCancel={() => { modalKeepDomVisible.value = false; }}
                         aria-label="keepDOM Modal"
                     >
                         <div aria-label="keepDOM Modal 内容标记">keepDOM 内容：关闭后这段内容仍在 DOM 中，只是隐藏。</div>
@@ -2483,16 +2598,16 @@ export function App() @{
                 <TypographyText type="secondary">getPopupContainer / maskFixed（对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
                     <div
-                        ref={modalPopupContainerNode}
+                        ref={modalPopupContainerNode.value}
                         style={{ position: 'relative', width: '320px', height: '160px', border: '1px dashed var(--lotus-color-border)', overflow: 'hidden' }}
                     >
-                        <Button onClick={() => { modalPopupContainerVisible = true; }}>打开挂载到虚线容器的 Modal</Button>
+                        <Button onClick={() => { modalPopupContainerVisible.value = true; }}>打开挂载到虚线容器的 Modal</Button>
                         <Modal
                             visible={modalPopupContainerVisible}
                             title="挂载到自定义容器"
-                            getPopupContainer={() => modalPopupContainerNode as HTMLElement}
-                            onOk={() => { modalPopupContainerVisible = false; }}
-                            onCancel={() => { modalPopupContainerVisible = false; }}
+                            getPopupContainer={() => modalPopupContainerNode.value as HTMLElement}
+                            onOk={() => { modalPopupContainerVisible.value = false; }}
+                            onCancel={() => { modalPopupContainerVisible.value = false; }}
                             aria-label="getPopupContainer Modal"
                         >
                             <TypographyText>遮罩与内容都应挂载在虚线容器内部（position:absolute 相对定位）。</TypographyText>
@@ -2504,14 +2619,14 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">cancelButtonProps / okButtonProps（对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { modalButtonPropsVisible = true; }}>打开自定义按钮 props 的 Modal</Button>
+                    <Button onClick={() => { modalButtonPropsVisible.value = true; }}>打开自定义按钮 props 的 Modal</Button>
                     <Modal
                         visible={modalButtonPropsVisible}
                         title="自定义按钮 props"
                         cancelButtonProps={{ type: 'warning' }}
                         okButtonProps={{ type: 'danger' }}
-                        onOk={() => { modalButtonPropsVisible = false; }}
-                        onCancel={() => { modalButtonPropsVisible = false; }}
+                        onOk={() => { modalButtonPropsVisible.value = false; }}
+                        onCancel={() => { modalButtonPropsVisible.value = false; }}
                         aria-label="cancelButtonProps okButtonProps Modal"
                     >
                         <TypographyText>取消按钮为 warning 类型，确认按钮为 danger 类型。</TypographyText>
@@ -2526,16 +2641,16 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">基础用法（placement=right，默认）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { sideSheetRightVisible = true; }}>打开右侧 SideSheet</Button>
+                    <Button onClick={() => { sideSheetRightVisible.value = true; }}>打开右侧 SideSheet</Button>
                     <SideSheet
                         visible={sideSheetRightVisible}
                         title="右侧 SideSheet"
-                        onCancel={() => { sideSheetRightVisible = false; }}
-                        afterVisibleChange={(v) => { sideSheetAfterVisibleChangeLog = `afterVisibleChange(${v}) 触发于 ${Date.now()}`; }}
+                        onCancel={() => { sideSheetRightVisible.value = false; }}
+                        afterVisibleChange={(v) => { sideSheetAfterVisibleChangeLog.value = `afterVisibleChange(${v}) 触发于 ${Date.now()}`; }}
                         footer={
                             <Space>
-                                <Button theme="light" type="tertiary" onClick={() => { sideSheetRightVisible = false; }}>取消</Button>
-                                <Button theme="solid" type="primary" onClick={() => { sideSheetRightVisible = false; }}>确定</Button>
+                                <Button theme="light" type="tertiary" onClick={() => { sideSheetRightVisible.value = false; }}>取消</Button>
+                                <Button theme="solid" type="primary" onClick={() => { sideSheetRightVisible.value = false; }}>确定</Button>
                             </Space>
                         }
                         aria-label="右侧 SideSheet"
@@ -2543,7 +2658,7 @@ export function App() @{
                         <TypographyText>这是 SideSheet 的内容区域。</TypographyText>
                     </SideSheet>
                     <div style={{ marginTop: '8px' }}>
-                        <TypographyText type="tertiary">{sideSheetAfterVisibleChangeLog}</TypographyText>
+                        <TypographyText type="tertiary">{sideSheetAfterVisibleChangeLog.value}</TypographyText>
                     </div>
                 </div>
             </div>
@@ -2551,12 +2666,12 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">placement=left</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { sideSheetLeftVisible = true; }}>打开左侧 SideSheet</Button>
+                    <Button onClick={() => { sideSheetLeftVisible.value = true; }}>打开左侧 SideSheet</Button>
                     <SideSheet
                         visible={sideSheetLeftVisible}
                         placement="left"
                         title="左侧 SideSheet"
-                        onCancel={() => { sideSheetLeftVisible = false; }}
+                        onCancel={() => { sideSheetLeftVisible.value = false; }}
                         aria-label="左侧 SideSheet"
                     >
                         <TypographyText>从左侧滑入。</TypographyText>
@@ -2568,15 +2683,15 @@ export function App() @{
                 <TypographyText type="secondary">placement=top / bottom</TypographyText>
                 <div style={{ marginTop: '8px' }}>
                     <Space>
-                        <Button onClick={() => { sideSheetTopVisible = true; }}>打开顶部 SideSheet</Button>
-                        <Button onClick={() => { sideSheetBottomVisible = true; }}>打开底部 SideSheet</Button>
+                        <Button onClick={() => { sideSheetTopVisible.value = true; }}>打开顶部 SideSheet</Button>
+                        <Button onClick={() => { sideSheetBottomVisible.value = true; }}>打开底部 SideSheet</Button>
                     </Space>
                     <SideSheet
                         visible={sideSheetTopVisible}
                         placement="top"
                         title="顶部 SideSheet"
                         height={200}
-                        onCancel={() => { sideSheetTopVisible = false; }}
+                        onCancel={() => { sideSheetTopVisible.value = false; }}
                         aria-label="顶部 SideSheet"
                     >
                         <TypographyText>从顶部滑入，height=200。</TypographyText>
@@ -2586,7 +2701,7 @@ export function App() @{
                         placement="bottom"
                         title="底部 SideSheet"
                         height={200}
-                        onCancel={() => { sideSheetBottomVisible = false; }}
+                        onCancel={() => { sideSheetBottomVisible.value = false; }}
                         aria-label="底部 SideSheet"
                     >
                         <TypographyText>从底部滑入，height=200。</TypographyText>
@@ -2597,12 +2712,12 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">keepDOM：关闭后内容不卸载，仅 CSS 隐藏</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { sideSheetKeepDomVisible = true; }}>打开 keepDOM SideSheet</Button>
+                    <Button onClick={() => { sideSheetKeepDomVisible.value = true; }}>打开 keepDOM SideSheet</Button>
                     <SideSheet
                         visible={sideSheetKeepDomVisible}
                         keepDOM
                         title="keepDOM SideSheet"
-                        onCancel={() => { sideSheetKeepDomVisible = false; }}
+                        onCancel={() => { sideSheetKeepDomVisible.value = false; }}
                         aria-label="keepDOM SideSheet"
                     >
                         <TypographyText>关闭后这段内容仍在 DOM 中，只是被 display:none 隐藏。</TypographyText>
@@ -2613,14 +2728,14 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">size=large + closable=false + maskClosable=false</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { sideSheetNoMaskCloseVisible = true; }}>打开 large SideSheet（禁用遮罩点击关闭 &amp; 关闭按钮）</Button>
+                    <Button onClick={() => { sideSheetNoMaskCloseVisible.value = true; }}>打开 large SideSheet（禁用遮罩点击关闭 &amp; 关闭按钮）</Button>
                     <SideSheet
                         visible={sideSheetNoMaskCloseVisible}
                         title="large + 禁用遮罩关闭"
                         size="large"
                         closable={false}
                         maskClosable={false}
-                        footer={<Button theme="solid" type="primary" onClick={() => { sideSheetNoMaskCloseVisible = false; }}>关闭</Button>}
+                        footer={<Button theme="solid" type="primary" onClick={() => { sideSheetNoMaskCloseVisible.value = false; }}>关闭</Button>}
                         aria-label="large 无遮罩关闭 SideSheet"
                     >
                         <TypographyText>点击遮罩不会关闭，也没有右上角关闭按钮，只能通过底部按钮关闭。</TypographyText>
@@ -2631,13 +2746,13 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">closeIcon / motion=false（对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { sideSheetCloseIconVisible = true; }}>打开 closeIcon/motion=false SideSheet</Button>
+                    <Button onClick={() => { sideSheetCloseIconVisible.value = true; }}>打开 closeIcon/motion=false SideSheet</Button>
                     <SideSheet
                         visible={sideSheetCloseIconVisible}
                         title="自定义关闭图标 + 无过渡动画"
                         closeIcon={<span>✕</span>}
                         motion={false}
-                        onCancel={() => { sideSheetCloseIconVisible = false; }}
+                        onCancel={() => { sideSheetCloseIconVisible.value = false; }}
                         aria-label="closeIcon motion SideSheet"
                     >
                         <TypographyText>右上角关闭按钮用自定义 closeIcon，展开/收起没有过渡动画。</TypographyText>
@@ -2649,15 +2764,15 @@ export function App() @{
                 <TypographyText type="secondary">getPopupContainer（对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
                     <div
-                        ref={sideSheetPopupContainerNode}
+                        ref={sideSheetPopupContainerNode.value}
                         style={{ position: 'relative', width: '320px', height: '200px', border: '1px dashed var(--lotus-color-border)', overflow: 'hidden' }}
                     >
-                        <Button onClick={() => { sideSheetPopupContainerVisible = true; }}>打开挂载到虚线容器的 SideSheet</Button>
+                        <Button onClick={() => { sideSheetPopupContainerVisible.value = true; }}>打开挂载到虚线容器的 SideSheet</Button>
                         <SideSheet
                             visible={sideSheetPopupContainerVisible}
                             title="挂载到自定义容器"
-                            getPopupContainer={() => sideSheetPopupContainerNode as HTMLElement}
-                            onCancel={() => { sideSheetPopupContainerVisible = false; }}
+                            getPopupContainer={() => sideSheetPopupContainerNode.value as HTMLElement}
+                            onCancel={() => { sideSheetPopupContainerVisible.value = false; }}
                             aria-label="getPopupContainer SideSheet"
                         >
                             <TypographyText>遮罩与内容都挂载在虚线容器内部。</TypographyText>
@@ -2669,14 +2784,14 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">canVerticalSetWidth：top/bottom 放置下允许设置固定宽度（对齐 Semi，此前 lotus 完全没有实现）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button onClick={() => { sideSheetVerticalWidthVisible = true; }}>打开固定宽度的顶部 SideSheet</Button>
+                    <Button onClick={() => { sideSheetVerticalWidthVisible.value = true; }}>打开固定宽度的顶部 SideSheet</Button>
                     <SideSheet
                         visible={sideSheetVerticalWidthVisible}
                         title="top 放置 + canVerticalSetWidth + width"
                         placement="top"
                         canVerticalSetWidth
                         width={400}
-                        onCancel={() => { sideSheetVerticalWidthVisible = false; }}
+                        onCancel={() => { sideSheetVerticalWidthVisible.value = false; }}
                         aria-label="canVerticalSetWidth SideSheet"
                     >
                         <TypographyText>默认 top/bottom 放置宽度铺满 100%，canVerticalSetWidth 开启后可用 width 指定固定宽度（居左，不会自动居中）。</TypographyText>
@@ -2696,7 +2811,7 @@ export function App() @{
                         displayValue={calendarWeekAnchor}
                         height={480}
                         markWeekend
-                        onClick={(_e, value) => { calendarClickLog = `点击了 ${value.toLocaleString()}`; }}
+                        onClick={(_e, value) => { calendarClickLog.value = `点击了 ${value.toLocaleString()}`; }}
                         events={[
                             { key: 'e1', start: new Date(2026, 0, 12, 9), end: new Date(2026, 0, 12, 10, 30) },
                             { key: 'e2', start: new Date(2026, 0, 12, 9), end: new Date(2026, 0, 12, 10, 30), children: <TypographyText style={{ color: 'inherit' }}>并排会议</TypographyText> },
@@ -2707,7 +2822,7 @@ export function App() @{
                         aria-label="week Calendar"
                     />
                     <div style={{ marginTop: '8px' }}>
-                        <TypographyText type="tertiary">{calendarClickLog}</TypographyText>
+                        <TypographyText type="tertiary">{calendarClickLog.value}</TypographyText>
                     </div>
                 </div>
             </div>
@@ -2720,9 +2835,9 @@ export function App() @{
                         displayValue={calendarMonthAnchor}
                         height={480}
                         markWeekend
-                        onClick={(_e, value) => { calendarClickLog = `点击了 ${value.toLocaleString()}`; }}
-                        onMoreClick={(_e, date, remaining) => { calendarMoreClickLog = `${date.getDate()} 日还有 ${remaining} 项未显示`; }}
-                        onClose={() => { calendarCloseLog = '事件详情卡片已关闭'; }}
+                        onClick={(_e, value) => { calendarClickLog.value = `点击了 ${value.toLocaleString()}`; }}
+                        onMoreClick={(_e, date, remaining) => { calendarMoreClickLog.value = `${date.getDate()} 日还有 ${remaining} 项未显示`; }}
+                        onClose={() => { calendarCloseLog.value = '事件详情卡片已关闭'; }}
                         events={[
                             { key: 'm1', start: new Date(2026, 0, 5), end: new Date(2026, 0, 8), children: <TypographyText style={{ color: 'inherit', fontSize: '12px' }}>项目排期 A</TypographyText> },
                             { key: 'm2', start: new Date(2026, 0, 7), end: new Date(2026, 0, 10), children: <TypographyText style={{ color: 'inherit', fontSize: '12px' }}>项目排期 B（与 A 重叠，自动分行）</TypographyText> },
@@ -2734,8 +2849,8 @@ export function App() @{
                         aria-label="month Calendar"
                     />
                     <div style={{ marginTop: '8px' }}>
-                        <TypographyText type="tertiary" aria-label="Calendar 更多点击日志">{calendarMoreClickLog}</TypographyText>
-                        <TypographyText type="tertiary" aria-label="Calendar 关闭日志">{calendarCloseLog}</TypographyText>
+                        <TypographyText type="tertiary" aria-label="Calendar 更多点击日志">{calendarMoreClickLog.value}</TypographyText>
+                        <TypographyText type="tertiary" aria-label="Calendar 关闭日志">{calendarCloseLog.value}</TypographyText>
                     </div>
                 </div>
             </div>
@@ -2829,6 +2944,19 @@ export function App() @{
                     />
                 </div>
             </div>
+
+            <div style={{ width: '100%' }}>
+                <TypographyText type="secondary">renderMode=scroll：横向滚动，两侧显示被滚出视野的数量</TypographyText>
+                <div style={{ marginTop: '8px', width: '300px', border: '1px dashed var(--lotus-color-border)', padding: '8px' }}>
+                    <OverflowList
+                        renderMode="scroll"
+                        items={['alarm', 'bookmark', 'camera', 'duration', 'edit', 'folder', 'gift', 'home'].map((key) => ({ key }))}
+                        visibleItemRenderer={(item) => <Tag color="blue" style={{ marginRight: '8px' }}>{item.key}</Tag>}
+                        overflowRenderer={(pair: any[][]) => pair.map((list, side) => <Tag class={side === 0 ? 'overflow-scroll-start' : 'overflow-scroll-end'} style={{ margin: '0 8px', flex: '0 0 auto' }}>{`+${list.length}`}</Tag>)}
+                        aria-label="scroll 模式 OverflowList"
+                    />
+                </div>
+            </div>
         </Space>
 
         <Divider>ScrollList</Divider>
@@ -2842,18 +2970,18 @@ export function App() @{
                             list={Array.from({ length: 24 }, (_, i) => ({ value: i, text: String(i).padStart(2, '0') }))}
                             cycled
                             selectedIndex={scrollHourIndex}
-                            onSelect={(data) => { scrollHourIndex = data.index; }}
+                            onSelect={(data) => { scrollHourIndex.value = data.index; }}
                             aria-label="小时选择"
                         />
                         <ScrollItem
                             list={Array.from({ length: 60 }, (_, i) => ({ value: i, text: String(i).padStart(2, '0') }))}
                             selectedIndex={scrollMinuteIndex}
-                            onSelect={(data) => { scrollMinuteIndex = data.index; }}
+                            onSelect={(data) => { scrollMinuteIndex.value = data.index; }}
                             aria-label="分钟选择"
                         />
                     </ScrollList>
                     <div style={{ marginTop: '8px' }}>
-                        <TypographyText type="tertiary">{`已选：${String(scrollHourIndex).padStart(2, '0')}:${String(scrollMinuteIndex).padStart(2, '0')}`}</TypographyText>
+                        <TypographyText type="tertiary">{`已选：${String(scrollHourIndex.value).padStart(2, '0')}:${String(scrollMinuteIndex.value).padStart(2, '0')}`}</TypographyText>
                     </div>
                 </div>
             </div>
@@ -2891,15 +3019,15 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">受控用法：外部按钮驱动 selectedIndex</TypographyText>
                 <Space style={{ marginBottom: '8px' }}>
-                    <Button onClick={() => { scrollControlledIndex = 0; }}>跳到第一项</Button>
-                    <Button onClick={() => { scrollControlledIndex = 4; }}>跳到第五项</Button>
+                    <Button onClick={() => { scrollControlledIndex.value = 0; }}>跳到第一项</Button>
+                    <Button onClick={() => { scrollControlledIndex.value = 4; }}>跳到第五项</Button>
                 </Space>
                 <div style={{ width: '120px' }}>
                     <ScrollList bodyHeight={150}>
                         <ScrollItem
                             list={['A', 'B', 'C', 'D', 'E'].map((v) => ({ value: v, text: v }))}
                             selectedIndex={scrollControlledIndex}
-                            onSelect={(data) => { scrollControlledIndex = data.index; }}
+                            onSelect={(data) => { scrollControlledIndex.value = data.index; }}
                             aria-label="受控选择"
                         />
                     </ScrollList>
@@ -2984,7 +3112,7 @@ export function App() @{
                         src={CROPPER_DEMO_SRC}
                         style={{ width: '100%', height: '100%' }}
                         aria-label="基础 Cropper"
-                        onCrop={(canvas: HTMLCanvasElement) => { cropperResultUrl = canvas.toDataURL(); }}
+                        onCrop={(canvas: HTMLCanvasElement) => { cropperResultUrl.value = canvas.toDataURL(); }}
                     />
                 </div>
             </div>
@@ -2992,8 +3120,8 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">导出预览（裁切框/缩放/旋转变化后 onCrop 实时回调）</TypographyText>
                 <div style={{ marginTop: '8px', width: '200px', height: '150px', border: '1px solid var(--lotus-color-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                    @if (cropperResultUrl) {
-                        <img src={cropperResultUrl} aria-label="Cropper 导出预览" style={{ maxWidth: '100%', maxHeight: '100%' }} />
+                    @if (cropperResultUrl.value) {
+                        <img src={cropperResultUrl.value} aria-label="Cropper 导出预览" style={{ maxWidth: '100%', maxHeight: '100%' }} />
                     }
                 </div>
             </div>
@@ -3012,20 +3140,38 @@ export function App() @{
             </div>
 
             <div>
+                <TypographyText type="secondary">实时预览 preview + cropperBoxCls/cropperBoxStyle</TypographyText>
+                <div style={{ display: 'flex', gap: '12px' }}>
+                    <div style={{ width: '300px', height: '200px' }}>
+                        <Cropper
+                            src={CROPPER_DEMO_SRC}
+                            preview={() => document.querySelector('.demo-cropper-preview') as HTMLElement}
+                            cropperBoxCls="demo-cropper-box-custom"
+                            cropperBoxStyle={{ outline: '2px dashed rgb(255, 0, 0)' }}
+                            imgProps={{ 'data-demo': 'cropper-main-img' }}
+                            style={{ width: '100%', height: '100%' }}
+                            aria-label="预览 Cropper"
+                        />
+                    </div>
+                    <div class="demo-cropper-preview" style={{ width: '120px', height: '120px', background: 'var(--lotus-color-fill-1)' }} />
+                </div>
+            </div>
+
+            <div>
                 <TypographyText type="secondary">受控 zoom + rotate（外部按钮驱动）</TypographyText>
                 <div style={{ marginTop: '8px' }}>
                     <Space style={{ marginBottom: '8px' }}>
-                        <Button size="small" onClick={() => { cropperZoom = Math.min(3, Number((cropperZoom + 0.2).toFixed(2))); }}>放大</Button>
-                        <Button size="small" onClick={() => { cropperZoom = Math.max(0.1, Number((cropperZoom - 0.2).toFixed(2))); }}>缩小</Button>
-                        <Button size="small" onClick={() => { cropperRotate = (cropperRotate + 90) % 360; }}>旋转 90°</Button>
-                        <TypographyText aria-label="Cropper zoom 值">zoom: {cropperZoom.toFixed(2)} / rotate: {cropperRotate}</TypographyText>
+                        <Button size="small" onClick={() => { cropperZoom.value = Math.min(3, Number((cropperZoom.value + 0.2).toFixed(2))); }}>放大</Button>
+                        <Button size="small" onClick={() => { cropperZoom.value = Math.max(0.1, Number((cropperZoom.value - 0.2).toFixed(2))); }}>缩小</Button>
+                        <Button size="small" onClick={() => { cropperRotate.value = (cropperRotate.value + 90) % 360; }}>旋转 90°</Button>
+                        <TypographyText aria-label="Cropper zoom 值">zoom: {cropperZoom.value.toFixed(2)} / rotate: {cropperRotate.value}</TypographyText>
                     </Space>
                     <div style={{ width: '400px', height: '300px' }}>
                         <Cropper
                             src={CROPPER_DEMO_SRC}
                             zoom={cropperZoom}
                             rotate={cropperRotate}
-                            onZoomChange={(z: number) => { cropperZoom = z; }}
+                            onZoomChange={(z: number) => { cropperZoom.value = z; }}
                             style={{ width: '100%', height: '100%' }}
                             aria-label="受控 Cropper"
                         />
@@ -3041,7 +3187,7 @@ export function App() @{
                             size="small"
                             onClick={() => {
                                 const canvas = cropperApiRef?.getCropperCanvas();
-                                if (canvas) cropperApiResultUrl = canvas.toDataURL();
+                                if (canvas) cropperApiResultUrl.value = canvas.toDataURL();
                             }}
                         >
                             获取裁切结果
@@ -3056,8 +3202,8 @@ export function App() @{
                         />
                     </div>
                     <div style={{ marginTop: '8px', width: '200px', height: '150px', border: '1px solid var(--lotus-color-border)', display: 'flex', alignItems: 'center', justifyContent: 'center', overflow: 'hidden' }}>
-                        @if (cropperApiResultUrl) {
-                            <img src={cropperApiResultUrl} aria-label="命令式 Cropper 导出预览" style={{ maxWidth: '100%', maxHeight: '100%' }} />
+                        @if (cropperApiResultUrl.value) {
+                            <img src={cropperApiResultUrl.value} aria-label="命令式 Cropper 导出预览" style={{ maxWidth: '100%', maxHeight: '100%' }} />
                         }
                     </div>
                 </div>
@@ -3071,8 +3217,8 @@ export function App() @{
                 <TypographyText type="secondary">popup 模式：依次高亮下方三个按钮，支持上一步/下一步/跳过，ESC 跳过，方向键切换</TypographyText>
                 <div style={{ marginTop: '8px' }}>
                     <Space style={{ marginBottom: '16px' }}>
-                        <Button size="small" onClick={() => { userGuideVisible = true; }}>开始引导</Button>
-                        <TypographyText aria-label="UserGuide 事件日志">{userGuideLog}</TypographyText>
+                        <Button size="small" onClick={() => { userGuideVisible.value = true; }}>开始引导</Button>
+                        <TypographyText aria-label="UserGuide 事件日志">{userGuideLog.value}</TypographyText>
                     </Space>
                     <Space style={{ gap: '24px' }}>
                         <span ref={(node: HTMLElement) => { userGuideStepAEl = node; }}><Button theme="light">步骤一目标</Button></span>
@@ -3087,11 +3233,11 @@ export function App() @{
                             { target: () => userGuideStepBEl ?? null, title: '第二步', description: '这是第二个目标元素的说明文案，spotlightPadding 覆盖为 0。', position: 'bottom', spotlightPadding: 0 },
                             { target: () => userGuideStepCEl ?? null, title: '第三步', description: '最后一步，点击完成结束引导。', position: 'top', theme: 'primary' },
                         ]}
-                        onChange={(current: number) => { userGuideCurrent = current; userGuideLog = `onChange: ${current}`; }}
-                        onNext={(current: number) => { userGuideLog = `onNext -> ${current}`; }}
-                        onPrev={(current: number) => { userGuideLog = `onPrev -> ${current}`; }}
-                        onSkip={() => { userGuideLog = 'onSkip'; userGuideVisible = false; userGuideCurrent = 0; }}
-                        onFinish={() => { userGuideLog = 'onFinish'; userGuideVisible = false; userGuideCurrent = 0; }}
+                        onChange={(current: number) => { userGuideCurrent.value = current; userGuideLog.value = `onChange: ${current}`; }}
+                        onNext={(current: number) => { userGuideLog.value = `onNext -> ${current}`; }}
+                        onPrev={(current: number) => { userGuideLog.value = `onPrev -> ${current}`; }}
+                        onSkip={() => { userGuideLog.value = 'onSkip'; userGuideVisible.value = false; userGuideCurrent.value = 0; }}
+                        onFinish={() => { userGuideLog.value = 'onFinish'; userGuideVisible.value = false; userGuideCurrent.value = 0; }}
                         aria-label="popup UserGuide"
                     />
                 </div>
@@ -3100,7 +3246,7 @@ export function App() @{
             <div>
                 <TypographyText type="secondary">modal 模式：居中弹窗轮播式介绍，无目标元素高亮</TypographyText>
                 <div style={{ marginTop: '8px' }}>
-                    <Button size="small" onClick={() => { userGuideModalVisible = true; }}>打开 modal 引导</Button>
+                    <Button size="small" onClick={() => { userGuideModalVisible.value = true; }}>打开 modal 引导</Button>
                     <UserGuide
                         mode="modal"
                         visible={userGuideModalVisible}
@@ -3109,8 +3255,8 @@ export function App() @{
                             { cover: <div style={{ height: '80px', background: 'var(--lotus-color-fill-0)' }} />, title: '功能强大', description: '涵盖基础、导航、数据录入、数据展示等多个分类的组件。' },
                             { cover: <div style={{ height: '80px', background: 'var(--lotus-color-fill-0)' }} />, title: '开始使用', description: '点击完成关闭本引导，开始探索吧。' },
                         ]}
-                        onFinish={() => { userGuideModalVisible = false; }}
-                        onSkip={() => { userGuideModalVisible = false; }}
+                        onFinish={() => { userGuideModalVisible.value = false; }}
+                        onSkip={() => { userGuideModalVisible.value = false; }}
                         aria-label="modal UserGuide"
                     />
                 </div>
@@ -3277,6 +3423,40 @@ export function App() @{
             </Tooltip>
         </Space>
 
+        <Divider>Tooltip：交互细节（对齐 Semi）</Divider>
+
+        <Space wrap>
+            <Tooltip content={<a href="#tooltip-hover-link">浮层内链接</a>}>
+                <Button aria-label="Tooltip hover 浮层示例触发器">移入浮层保持打开</Button>
+            </Tooltip>
+            <Tooltip content="clickTriggerToHide 浮层" trigger="click" clickTriggerToHide>
+                <Button aria-label="Tooltip clickTriggerToHide 示例触发器">clickTriggerToHide</Button>
+            </Tooltip>
+            <Tooltip content="clickToHide 浮层" trigger="click" clickToHide>
+                <Button aria-label="Tooltip clickToHide 示例触发器">clickToHide</Button>
+            </Tooltip>
+            <Tooltip
+                content={<Button size="small">浮层按钮</Button>}
+                trigger="click"
+                closeOnEsc
+                returnFocusOnClose
+                onEscKeyDown={() => { tooltipEscCount.value++; }}
+                afterClose={() => { tooltipAfterCloseCount.value++; }}
+            >
+                <Button aria-label="Tooltip closeOnEsc 示例触发器">closeOnEsc</Button>
+            </Tooltip>
+            <span data-testid="tooltip-esc-count">{`esc:${tooltipEscCount.value} afterClose:${tooltipAfterCloseCount.value}`}</span>
+            <Tooltip content="禁用按钮上的提示">
+                <Button disabled aria-label="Tooltip wrapWhenSpecial 示例触发器">disabled 按钮</Button>
+            </Tooltip>
+            <Tooltip content="自定义 role 与 id" role="dialog" wrapperId="tooltip-custom-id" wrapperClassName="tooltip-custom-wrapper" trigger="click">
+                <Button aria-label="Tooltip role 示例触发器">role=dialog</Button>
+            </Tooltip>
+            <Tooltip content="自定义箭头" trigger="click" showArrow={<span class="tooltip-custom-arrow">▼</span>}>
+                <Button aria-label="Tooltip 自定义箭头示例触发器">自定义箭头</Button>
+            </Tooltip>
+        </Space>
+
         <Divider>Popover：任意 JSX 内容 + click 触发</Divider>
 
         <Space>
@@ -3332,6 +3512,28 @@ export function App() @{
             <Popover trigger="click" motion={false} content="motion 关闭" aria-label="Popover motion 关闭示例">
                 <Button aria-label="Popover motion 关闭示例触发器">motion=false</Button>
             </Popover>
+        </Space>
+
+        <Divider>Popover：交互细节（对齐 Semi）</Divider>
+
+        <Space>
+            <Popover content={<a href="#popover-hover-link">Popover 浮层内链接</a>}>
+                <Button aria-label="Popover hover 浮层示例触发器">移入浮层保持打开</Button>
+            </Popover>
+            <Popover trigger="click" clickTriggerToHide content="clickTriggerToHide 卡片">
+                <Button aria-label="Popover clickTriggerToHide 示例触发器">clickTriggerToHide</Button>
+            </Popover>
+            <Popover
+                trigger="click"
+                showArrow
+                contentClassName="popover-custom-content"
+                arrowStyle={{ backgroundColor: 'rgb(255, 0, 0)', borderColor: 'rgb(0, 0, 255)' }}
+                afterClose={() => { popoverAfterCloseCount.value++; }}
+                content={<Button size="small">Popover 浮层按钮</Button>}
+            >
+                <Button aria-label="Popover afterClose 示例触发器">afterClose/arrowStyle</Button>
+            </Popover>
+            <span data-testid="popover-after-close-count">{`afterClose:${popoverAfterCloseCount.value}`}</span>
         </Space>
 
         <Divider>Breadcrumb：基础 + 图标 + 自定义分隔符</Divider>
@@ -3476,6 +3678,24 @@ export function App() @{
             <Button theme="outline" type="tertiary">点击展开菜单</Button>
         </Dropdown>
 
+        <Divider>Dropdown：menu 数组配置 + showTick + contentClassName</Divider>
+
+        <Dropdown
+            trigger="click"
+            showTick
+            contentClassName="dropdown-menu-demo"
+            menu={[
+                { node: 'title', name: '排序方式' },
+                { node: 'item', name: '按时间', active: true, onClick: () => { dropdownMenuClicked.value = '按时间'; } },
+                { node: 'item', name: '按热度', onClick: () => { dropdownMenuClicked.value = '按热度'; } },
+                { node: 'divider' },
+                { node: 'item', name: '不可用', disabled: true },
+            ]}
+        >
+            <Button aria-label="Dropdown menu 数组示例触发器">menu 数组</Button>
+        </Dropdown>
+        <span data-testid="dropdown-menu-clicked">{dropdownMenuClicked.value}</span>
+
         <Divider>Nav：JSX 写法（children 组合）</Divider>
 
         <div style={{ width: '260px', border: '1px solid var(--lotus-color-border)' }}>
@@ -3604,8 +3824,8 @@ export function App() @{
                 <Input size="default" placeholder="default" />
                 <Input size="small" placeholder="small" />
             </Space>
-            <Input disabled defaultValue="禁用状态" />
-            <Input borderless defaultValue="无边框模式" />
+            <Input disabled defaultValue="禁用状态" aria-label="禁用 Input" />
+            <Input borderless defaultValue="无边框模式" aria-label="无边框 Input" />
         </Space>
 
         <Divider>Input：前后缀 / 前后置标签 / 清除 / 密码</Divider>
@@ -3613,23 +3833,23 @@ export function App() @{
         <Space vertical align="start">
             <Input prefix="￥" suffix="RMB" placeholder="金额" />
             <Input addonBefore="https://" addonAfter=".com" placeholder="example" />
-            <Input showClear defaultValue="hover 或 focus 时可清除" />
-            <Input mode="password" defaultValue="secret123" />
+            <Input showClear defaultValue="hover 或 focus 时可清除" aria-label="可清除 Input" />
+            <Input mode="password" defaultValue="secret123" aria-label="密码 Input" />
         </Space>
 
         <Divider>Input：校验状态 / 受控组件</Divider>
 
         <Space vertical align="start">
-            <Input validateStatus="warning" defaultValue="警示状态" />
-            <Input validateStatus="error" defaultValue="错误状态" />
-            <Input value={inputControlledValue} onChange={(v: string) => { inputControlledValue = v; }} placeholder="受控组件" />
+            <Input validateStatus="warning" defaultValue="警示状态" aria-label="警示状态 Input" />
+            <Input validateStatus="error" defaultValue="错误状态" aria-label="错误状态 Input" />
+            <Input value={inputControlledValue} onChange={(v: string) => { inputControlledValue.value = v; }} placeholder="受控组件" />
         </Space>
 
         <Divider>Input：受控（外部按钮驱动，非本组件自身交互触发）</Divider>
 
         <Space>
-            <Input value={inputExternalControlledValue} onChange={(v: string) => { inputExternalControlledValue = v; }} placeholder="外部按钮驱动" aria-label="Input 外部受控示例" />
-            <Button onClick={() => { inputExternalControlledValue = inputExternalControlledValue + '!'; }}>追加感叹号</Button>
+            <Input value={inputExternalControlledValue} onChange={(v: string) => { inputExternalControlledValue.value = v; }} placeholder="外部按钮驱动" aria-label="Input 外部受控示例" />
+            <Button onClick={() => { inputExternalControlledValue.value = inputExternalControlledValue.value + '!'; }}>追加感叹号</Button>
         </Space>
 
         <Divider>Input：aria-* / clearIcon / getValueLength / getInputApi（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -3663,7 +3883,7 @@ export function App() @{
 
         <Space vertical align="start">
             <div style={{ width: '360px' }}>
-                <TextArea defaultValue="默认多行文本内容" rows={4} onChange={(v: string) => console.log('textarea changed', v)} />
+                <TextArea defaultValue="默认多行文本内容" rows={4} aria-label="默认 TextArea" onChange={(v: string) => console.log('textarea changed', v)} />
             </div>
             <div style={{ width: '360px' }}>
                 <TextArea placeholder="自动扩展高度" autosize={{ minRows: 2, maxRows: 6 }} />
@@ -3677,9 +3897,9 @@ export function App() @{
 
         <Space vertical align="start">
             <div style={{ width: '360px' }}>
-                <TextArea value={textAreaControlledValue} onChange={(v: string) => { textAreaControlledValue = v; }} rows={3} aria-label="TextArea 外部受控示例" />
+                <TextArea value={textAreaControlledValue} onChange={(v: string) => { textAreaControlledValue.value = v; }} rows={3} aria-label="TextArea 外部受控示例" />
             </div>
-            <Button onClick={() => { textAreaControlledValue = textAreaControlledValue + '\n新增一行'; }}>追加一行</Button>
+            <Button onClick={() => { textAreaControlledValue.value = textAreaControlledValue.value + '\n新增一行'; }}>追加一行</Button>
         </Space>
 
         <Divider>TextArea：aria-* / getValueLength / getTextAreaApi（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -3768,11 +3988,11 @@ export function App() @{
         <Space>
             <Checkbox
                 checked={checkboxControlledChecked}
-                onChange={(c: boolean) => { checkboxControlledChecked = c; }}
+                onChange={(c: boolean) => { checkboxControlledChecked.value = c; }}
             >
                 受控示例
             </Checkbox>
-            <Button onClick={() => { checkboxControlledChecked = !checkboxControlledChecked; }}>切换</Button>
+            <Button onClick={() => { checkboxControlledChecked.value = !checkboxControlledChecked.value; }}>切换</Button>
         </Space>
 
         <Divider>Checkbox：addonId/extraId/getCheckboxApi（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -3791,13 +4011,13 @@ export function App() @{
         <Space>
             <Checkbox id="checkbox-id-demo" aria-label="Checkbox id 示例">带 id 的示例</Checkbox>
             <Checkbox
-                onMouseEnter={() => { checkboxHoverLog = 'onMouseEnter'; }}
-                onMouseLeave={() => { checkboxHoverLog = 'onMouseLeave'; }}
+                onMouseEnter={() => { checkboxHoverLog.value = 'onMouseEnter'; }}
+                onMouseLeave={() => { checkboxHoverLog.value = 'onMouseLeave'; }}
                 aria-label="Checkbox hover 示例"
             >
                 hover 我
             </Checkbox>
-            <TypographyText type="secondary" aria-label="Checkbox hover 日志">{checkboxHoverLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Checkbox hover 日志">{checkboxHoverLog.value}</TypographyText>
             <Checkbox role="button" tabIndex={0} aria-label="Checkbox role/tabIndex 示例">
                 外层容器可回车触发
             </Checkbox>
@@ -3823,7 +4043,7 @@ export function App() @{
         <CheckboxGroup
             direction="horizontal"
             value={checkboxGroupControlledValue}
-            onChange={(v: Array<string | number>) => { checkboxGroupControlledValue = v; }}
+            onChange={(v: Array<string | number>) => { checkboxGroupControlledValue.value = v; }}
             aria-label="CheckboxGroup JSX 方式示例"
             children={
                 <>
@@ -3883,11 +4103,11 @@ export function App() @{
             <Radio
                 name="radio-controlled"
                 checked={radioControlledChecked}
-                onChange={(c: boolean) => { radioControlledChecked = c; }}
+                onChange={(c: boolean) => { radioControlledChecked.value = c; }}
             >
                 Radio 受控示例
             </Radio>
-            <Button onClick={() => { radioControlledChecked = !radioControlledChecked; }}>切换 Radio</Button>
+            <Button onClick={() => { radioControlledChecked.value = !radioControlledChecked.value; }}>切换 Radio</Button>
         </Space>
 
         <Divider>RadioGroup：数组方式 / 垂直</Divider>
@@ -3909,7 +4129,7 @@ export function App() @{
         <RadioGroup
             direction="horizontal"
             value={radioGroupControlledValue}
-            onChange={(v: string | number) => { radioGroupControlledValue = v; }}
+            onChange={(v: string | number) => { radioGroupControlledValue.value = v; }}
             name="radio-group-jsx"
             aria-label="RadioGroup JSX 方式示例"
             children={
@@ -4023,11 +4243,11 @@ export function App() @{
             <div style={{ width: '200px' }}>
                 <InputNumber
                     value={inputNumberControlledValue}
-                    onChange={(v: number | undefined) => { if (v !== undefined) inputNumberControlledValue = v; }}
+                    onChange={(v: number | undefined) => { if (v !== undefined) inputNumberControlledValue.value = v; }}
                     aria-label="InputNumber 受控示例"
                 />
             </div>
-            <Button onClick={() => { inputNumberControlledValue = inputNumberControlledValue + 10; }}>加 10</Button>
+            <Button onClick={() => { inputNumberControlledValue.value = inputNumberControlledValue.value + 10; }}>加 10</Button>
         </Space>
 
         <Divider>InputNumber：formatter/parser / precision / shiftStep / innerButtons / 长按连续 / 科学计数法 / 货币 / 命令式（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -4072,12 +4292,12 @@ export function App() @{
             <div style={{ width: '200px' }}>
                 <InputNumber
                     defaultValue={0}
-                    onKeyDown={(e) => { inputNumberEventLog = `onKeyDown: ${e.key}`; }}
-                    onUpClick={(value) => { inputNumberEventLog = `onUpClick: ${value}`; }}
-                    onDownClick={(value) => { inputNumberEventLog = `onDownClick: ${value}`; }}
+                    onKeyDown={(e) => { inputNumberEventLog.value = `onKeyDown: ${e.key}`; }}
+                    onUpClick={(value) => { inputNumberEventLog.value = `onUpClick: ${value}`; }}
+                    onDownClick={(value) => { inputNumberEventLog.value = `onDownClick: ${value}`; }}
                     aria-label="InputNumber onKeyDown/onUpClick/onDownClick 示例"
                 />
-                <TypographyText type="secondary" aria-label="InputNumber 事件日志">{inputNumberEventLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="InputNumber 事件日志">{inputNumberEventLog.value}</TypographyText>
             </div>
             <Space>
                 <div style={{ width: '200px' }}>
@@ -4186,11 +4406,11 @@ export function App() @{
                 <Select
                     optionList={businessLineOptions}
                     value={selectControlledValue}
-                    onChange={(v) => { if (typeof v === 'string') selectControlledValue = v; }}
+                    onChange={(v) => { if (typeof v === 'string') selectControlledValue.value = v; }}
                     aria-label="Select 受控示例"
                 />
             </div>
-            <Button onClick={() => { selectControlledValue = selectControlledValue === 'douyin' ? 'xigua' : 'douyin'; }}>切换 Select</Button>
+            <Button onClick={() => { selectControlledValue.value = selectControlledValue.value === 'douyin' ? 'xigua' : 'douyin'; }}>切换 Select</Button>
         </Space>
 
         <Divider>Select：分组（optionList 数据驱动方式，对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -4223,10 +4443,10 @@ export function App() @{
                     multiple
                     max={3}
                     value={selectMultipleMaxValue}
-                    onChange={(v) => { if (Array.isArray(v)) selectMultipleMaxValue = v as typeof selectMultipleMaxValue; }}
-                    onSelect={(v) => { selectEventLog = `onSelect: ${v}`; }}
-                    onDeselect={(v) => { selectEventLog = `onDeselect: ${v}`; }}
-                    onExceed={() => { selectEventLog = 'onExceed: 已达上限 3 项'; }}
+                    onChange={(v) => { if (Array.isArray(v)) selectMultipleMaxValue.value = v as typeof selectMultipleMaxValue.value; }}
+                    onSelect={(v) => { selectEventLog.value = `onSelect: ${v}`; }}
+                    onDeselect={(v) => { selectEventLog.value = `onDeselect: ${v}`; }}
+                    onExceed={() => { selectEventLog.value = 'onExceed: 已达上限 3 项'; }}
                     placeholder="最多选 3 项"
                     aria-label="Select max 示例"
                 />
@@ -4241,7 +4461,7 @@ export function App() @{
                     aria-label="Select maxTagCount 示例"
                 />
             </div>
-            <span>{selectEventLog}</span>
+            <span>{selectEventLog.value}</span>
         </Space>
 
         <Divider>Select：loading / emptyContent（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -4250,7 +4470,7 @@ export function App() @{
             <div style={{ width: '200px' }}>
                 <Select optionList={businessLineOptions} loading={selectLoading} placeholder="请选择" aria-label="Select loading 示例" />
             </div>
-            <Button onClick={() => { selectLoading = !selectLoading; }}>切换 loading</Button>
+            <Button onClick={() => { selectLoading.value = !selectLoading.value; }}>切换 loading</Button>
             <div style={{ width: '200px' }}>
                 <Select optionList={[]} emptyContent="暂无可选业务线" aria-label="Select emptyContent 示例" />
             </div>
@@ -4263,11 +4483,11 @@ export function App() @{
                 <Select
                     optionList={businessLineOptions}
                     onChangeWithObject
-                    onChange={(v) => { selectChangeWithObjectLog = `onChangeWithObject: ${JSON.stringify(v)}`; }}
+                    onChange={(v) => { selectChangeWithObjectLog.value = `onChangeWithObject: ${JSON.stringify(v)}`; }}
                     defaultValue={{ value: 'douyin', label: '抖音' }}
                     aria-label="Select onChangeWithObject 示例"
                 />
-                <TypographyText type="secondary" aria-label="Select onChangeWithObject 日志">{selectChangeWithObjectLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="Select onChangeWithObject 日志">{selectChangeWithObjectLog.value}</TypographyText>
             </div>
             <div style={{ width: '200px' }}>
                 <Select optionList={businessLineOptions} showArrow={false} aria-label="Select showArrow false 示例" />
@@ -4290,11 +4510,11 @@ export function App() @{
                 <Cascader
                     treeData={cascaderRegionData}
                     placeholder="请选择省市区"
-                    onChange={(v) => { cascaderChangeLog = `单选 onChange: ${JSON.stringify(v)}`; }}
+                    onChange={(v) => { cascaderChangeLog.value = `单选 onChange: ${JSON.stringify(v)}`; }}
                     aria-label="Cascader 单选"
                 />
             </div>
-            <TypographyText type="secondary" aria-label="Cascader 单选事件日志">{cascaderChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Cascader 单选事件日志">{cascaderChangeLog.value}</TypographyText>
         </Space>
 
         <Divider>Cascader：多选（三态级联 + tag 折叠展示）</Divider>
@@ -4305,7 +4525,7 @@ export function App() @{
                 multiple
                 showClear
                 placeholder="请选择多个地区"
-                onChange={(v) => { cascaderChangeLog = `多选 onChange: ${JSON.stringify(v)}`; }}
+                onChange={(v) => { cascaderChangeLog.value = `多选 onChange: ${JSON.stringify(v)}`; }}
                 aria-label="Cascader 多选"
             />
         </div>
@@ -4342,13 +4562,13 @@ export function App() @{
                 <Cascader
                     treeData={cascaderRegionData}
                     value={cascaderControlledValue}
-                    onChange={(v) => { if (Array.isArray(v) && typeof v[0] !== 'object') cascaderControlledValue = v as Array<string | number>; }}
+                    onChange={(v) => { if (Array.isArray(v) && typeof v[0] !== 'object') cascaderControlledValue.value = v as Array<string | number>; }}
                     aria-label="Cascader 受控示例"
                 />
             </div>
             <Button
                 onClick={() => {
-                    cascaderControlledValue = cascaderControlledValue[0] === 'zhejiang'
+                    cascaderControlledValue.value = cascaderControlledValue.value[0] === 'zhejiang'
                         ? ['jiangsu', 'suzhou', 'gusu']
                         : ['zhejiang', 'hangzhou', 'xihu'];
                 }}
@@ -4378,7 +4598,7 @@ export function App() @{
                 loadData={(entity) => {
                     return new Promise((resolve) => {
                         setTimeout(() => {
-                            cascaderLazyTreeData = cascaderLazyTreeData.map((node) => {
+                            cascaderLazyTreeData.value = cascaderLazyTreeData.value.map((node) => {
                                 if (node.value !== entity.value) return node;
                                 const children = entity.value === 'fruit'
                                     ? [{ value: 'apple', label: '苹果' }, { value: 'banana', label: '香蕉' }]
@@ -4414,8 +4634,8 @@ export function App() @{
                     clickToSelect
                     max={2}
                     value={cascaderMaxValue}
-                    onChange={(v) => { if (Array.isArray(v) && (v.length === 0 || Array.isArray(v[0]))) cascaderMaxValue = v as Array<Array<string | number>>; }}
-                    onExceed={() => { cascaderExceedLog = 'onExceed: 已达上限 2 项'; }}
+                    onChange={(v) => { if (Array.isArray(v) && (v.length === 0 || Array.isArray(v[0]))) cascaderMaxValue.value = v as Array<Array<string | number>>; }}
+                    onExceed={() => { cascaderExceedLog.value = 'onExceed: 已达上限 2 项'; }}
                     placeholder="最多选 2 个叶子节点"
                     leafOnly
                     aria-label="Cascader max 示例"
@@ -4432,7 +4652,7 @@ export function App() @{
                     aria-label="Cascader maxTagCount 示例"
                 />
             </div>
-            <span>{cascaderExceedLog}</span>
+            <span>{cascaderExceedLog.value}</span>
         </Space>
 
         <Divider>Cascader：disableStrictly（已勾选节点不可取消勾选，对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -4488,11 +4708,11 @@ export function App() @{
                     <TreeSelect
                         treeData={treeDemoData}
                         placeholder="请选择员工"
-                        onChange={(v) => { treeSelectChangeLog = `单选 onChange: ${JSON.stringify(v)}`; }}
+                        onChange={(v) => { treeSelectChangeLog.value = `单选 onChange: ${JSON.stringify(v)}`; }}
                         aria-label="TreeSelect 单选"
                     />
                 </div>
-                <TypographyText type="secondary" aria-label="TreeSelect 事件日志">{treeSelectChangeLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="TreeSelect 事件日志">{treeSelectChangeLog.value}</TypographyText>
             </div>
         </Space>
 
@@ -4555,13 +4775,13 @@ export function App() @{
                 <TreeSelect
                     treeData={treeDemoData}
                     value={treeSelectControlledValue}
-                    onChange={(v) => { if (typeof v === 'string') treeSelectControlledValue = v; }}
+                    onChange={(v) => { if (typeof v === 'string') treeSelectControlledValue.value = v; }}
                     aria-label="TreeSelect 受控示例"
                 />
             </div>
             <Button
                 onClick={() => {
-                    treeSelectControlledValue = treeSelectControlledValue === 'dept-1-1-1' ? 'dept-2-1' : 'dept-1-1-1';
+                    treeSelectControlledValue.value = treeSelectControlledValue.value === 'dept-1-1-1' ? 'dept-2-1' : 'dept-1-1-1';
                 }}
             >
                 切换 TreeSelect
@@ -4686,11 +4906,11 @@ export function App() @{
         <div style={{ width: '280px' }}>
             <TreeSelect
                 treeData={treeDemoData}
-                onFocus={() => { treeSelectFocusBlurLog = '聚焦'; }}
-                onBlur={() => { treeSelectFocusBlurLog = '失焦'; }}
+                onFocus={() => { treeSelectFocusBlurLog.value = '聚焦'; }}
+                onBlur={() => { treeSelectFocusBlurLog.value = '失焦'; }}
                 aria-label="TreeSelect onFocus-onBlur 示例"
             />
-            <TypographyText type="secondary" aria-label="TreeSelect focus/blur 日志">{treeSelectFocusBlurLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TreeSelect focus/blur 日志">{treeSelectFocusBlurLog.value}</TypographyText>
         </div>
 
         <Divider>TreeSelect：keyMaps（自定义字段名映射，对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -4714,15 +4934,15 @@ export function App() @{
                         showClear
                         onSearch={(v) => {
                             const input = String(v);
-                            autoCompleteSearchResult = input
+                            autoCompleteSearchResult.value = input
                                 ? autoCompleteAllCities.filter((c) => c.includes(input))
                                 : autoCompleteAllCities;
                         }}
-                        onChange={(v) => { autoCompleteChangeLog = `onChange: ${JSON.stringify(v)}`; }}
+                        onChange={(v) => { autoCompleteChangeLog.value = `onChange: ${JSON.stringify(v)}`; }}
                         aria-label="AutoComplete 基础"
                     />
                 </div>
-                <TypographyText type="secondary" aria-label="AutoComplete 事件日志">{autoCompleteChangeLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="AutoComplete 事件日志">{autoCompleteChangeLog.value}</TypographyText>
             </div>
         </Space>
 
@@ -4744,13 +4964,13 @@ export function App() @{
                 <AutoComplete
                     data={autoCompleteAllCities}
                     value={autoCompleteControlledValue}
-                    onChange={(v) => { autoCompleteControlledValue = String(v); }}
+                    onChange={(v) => { autoCompleteControlledValue.value = String(v); }}
                     aria-label="AutoComplete 受控示例"
                 />
             </div>
             <Button
                 onClick={() => {
-                    autoCompleteControlledValue = autoCompleteControlledValue === '北京' ? '上海' : '北京';
+                    autoCompleteControlledValue.value = autoCompleteControlledValue.value === '北京' ? '上海' : '北京';
                 }}
             >
                 切换 AutoComplete
@@ -4766,11 +4986,11 @@ export function App() @{
                 placeholder="模拟远程搜索"
                 onSearch={(v) => {
                     const input = String(v);
-                    if (!input) { autoCompleteLoadingResult = []; autoCompleteLoading = false; return; }
-                    autoCompleteLoading = true;
+                    if (!input) { autoCompleteLoadingResult.value = []; autoCompleteLoading.value = false; return; }
+                    autoCompleteLoading.value = true;
                     setTimeout(() => {
-                        autoCompleteLoadingResult = autoCompleteAllCities.filter((c) => c.includes(input));
-                        autoCompleteLoading = false;
+                        autoCompleteLoadingResult.value = autoCompleteAllCities.filter((c) => c.includes(input));
+                        autoCompleteLoading.value = false;
                     }, 500);
                 }}
                 aria-label="AutoComplete loading"
@@ -4785,11 +5005,11 @@ export function App() @{
                 dropdownMatchSelectWidth
                 renderSelectedItem={(option) => `已选：${option.label}`}
                 onSelectWithObject
-                onSelect={(option) => { autoCompleteAdvancedLog = `onSelect: ${JSON.stringify(option)}`; }}
+                onSelect={(option) => { autoCompleteAdvancedLog.value = `onSelect: ${JSON.stringify(option)}`; }}
                 placeholder="窄输入框，面板应等宽"
                 aria-label="AutoComplete 高级示例"
             />
-            <TypographyText type="secondary" aria-label="AutoComplete 高级事件日志">{autoCompleteAdvancedLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="AutoComplete 高级事件日志">{autoCompleteAdvancedLog.value}</TypographyText>
         </div>
 
         <div style={{ width: '280px', marginTop: '8px' }}>
@@ -4800,7 +5020,7 @@ export function App() @{
                         {(inputValue as string) || '点击选择城市'}（{open ? '展开' : '收起'}）
                     </Button>
                 )}
-                onSelect={(v) => { autoCompleteAdvancedLog = `triggerRender onSelect: ${JSON.stringify(v)}`; }}
+                onSelect={(v) => { autoCompleteAdvancedLog.value = `triggerRender onSelect: ${JSON.stringify(v)}`; }}
             />
         </div>
 
@@ -4808,10 +5028,10 @@ export function App() @{
 
         <div style={{ width: '240px' }}>
             <TimePicker
-                onChange={(v) => { timePickerChangeLog = `变化：${v ? (v as Date).toLocaleTimeString() : 'null'}`; }}
+                onChange={(v) => { timePickerChangeLog.value = `变化：${v ? (v as Date).toLocaleTimeString() : 'null'}`; }}
                 aria-label="TimePicker 基础"
             />
-            <TypographyText type="secondary" aria-label="TimePicker 事件日志">{timePickerChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TimePicker 事件日志">{timePickerChangeLog.value}</TypographyText>
         </div>
 
         <Divider>TimePicker：12 小时制 + 秒步进</Divider>
@@ -4827,11 +5047,11 @@ export function App() @{
                 type="timeRange"
                 onChange={(v) => {
                     const pair = v as [Date | null, Date | null];
-                    timePickerRangeChangeLog = `变化：${pair[0]?.toLocaleTimeString() ?? 'null'} ~ ${pair[1]?.toLocaleTimeString() ?? 'null'}`;
+                    timePickerRangeChangeLog.value = `变化：${pair[0]?.toLocaleTimeString() ?? 'null'} ~ ${pair[1]?.toLocaleTimeString() ?? 'null'}`;
                 }}
                 aria-label="TimePicker 范围"
             />
-            <TypographyText type="secondary" aria-label="TimePicker 范围事件日志">{timePickerRangeChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TimePicker 范围事件日志">{timePickerRangeChangeLog.value}</TypographyText>
         </div>
 
         <Divider>TimePicker：禁用小时/分钟 + 隐藏禁用项</Divider>
@@ -4850,14 +5070,14 @@ export function App() @{
         <div style={{ width: '240px' }}>
             <TimePicker
                 value={timePickerControlledValue}
-                onChange={(v) => { timePickerControlledValue = v as Date | null; }}
+                onChange={(v) => { timePickerControlledValue.value = v as Date | null; }}
                 aria-label="TimePicker 受控示例"
             />
             <Button
                 onClick={() => {
                     const d = new Date();
                     d.setHours(14, 30, 0, 0);
-                    timePickerControlledValue = timePickerControlledValue ? null : d;
+                    timePickerControlledValue.value = timePickerControlledValue.value ? null : d;
                 }}
             >
                 切换 TimePicker
@@ -4890,13 +5110,13 @@ export function App() @{
 
         <div style={{ width: '240px' }}>
             <TimePicker
-                onFocus={() => { timePickerFocusBlurLog = '聚焦'; }}
-                onBlur={() => { timePickerFocusBlurLog = '失焦'; }}
+                onFocus={() => { timePickerFocusBlurLog.value = '聚焦'; }}
+                onBlur={() => { timePickerFocusBlurLog.value = '失焦'; }}
                 zIndex={2000}
                 stopPropagation
                 aria-label="TimePicker 事件+浮层配置示例"
             />
-            <TypographyText type="secondary" aria-label="TimePicker focus/blur 日志">{timePickerFocusBlurLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TimePicker focus/blur 日志">{timePickerFocusBlurLog.value}</TypographyText>
         </div>
 
         <Divider>TimePicker：focusOnOpen（挂载后自动聚焦输入框，对齐 Semi）</Divider>
@@ -4918,10 +5138,10 @@ export function App() @{
             <TimePicker
                 defaultValue={new Date('2026-01-01T12:00:00.000Z')}
                 timeZone="+09:00"
-                onChange={(v) => { timePickerTimeZoneLog = `timeZone onChange：${v ? (v as Date).toISOString() : 'null'}`; }}
+                onChange={(v) => { timePickerTimeZoneLog.value = `timeZone onChange：${v ? (v as Date).toISOString() : 'null'}`; }}
                 aria-label="TimePicker timeZone 示例"
             />
-            <TypographyText type="secondary" aria-label="TimePicker timeZone 事件日志">{timePickerTimeZoneLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TimePicker timeZone 事件日志">{timePickerTimeZoneLog.value}</TypographyText>
         </div>
 
         <Divider>TimePicker：panelHeader/panelFooter + popupClassName/popupStyle + inputStyle/insetLabelId + onChangeWithDateFirst + motion=false（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -4937,20 +5157,20 @@ export function App() @{
                 insetLabelId="time-picker-inset-label-demo"
                 motion={false}
                 onChangeWithDateFirst
-                onChange={(a, b) => { timePickerDateFirstLog = `onChangeWithDateFirst：a=${JSON.stringify(a)} b=${b instanceof Date ? b.toTimeString().slice(0, 8) : b}`; }}
+                onChange={(a, b) => { timePickerDateFirstLog.value = `onChangeWithDateFirst：a=${JSON.stringify(a)} b=${b instanceof Date ? b.toTimeString().slice(0, 8) : b}`; }}
                 aria-label="TimePicker panelHeader 示例"
             />
-            <TypographyText type="secondary" aria-label="TimePicker panelHeader 事件日志">{timePickerDateFirstLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TimePicker panelHeader 事件日志">{timePickerDateFirstLog.value}</TypographyText>
         </div>
 
         <Divider>DatePicker：基础用法（type=date）</Divider>
 
         <div style={{ width: '260px' }}>
             <DatePicker
-                onChange={(v) => { datePickerChangeLog = `变化：${v ? (v as Date).toDateString() : 'null'}`; }}
+                onChange={(v) => { datePickerChangeLog.value = `变化：${v ? (v as Date).toDateString() : 'null'}`; }}
                 aria-label="DatePicker 基础"
             />
-            <TypographyText type="secondary" aria-label="DatePicker 事件日志">{datePickerChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="DatePicker 事件日志">{datePickerChangeLog.value}</TypographyText>
         </div>
 
         <Divider>DatePicker：dateRange（范围选择，双面板）</Divider>
@@ -4960,11 +5180,11 @@ export function App() @{
                 type="dateRange"
                 onChange={(v) => {
                     const pair = v as [Date | null, Date | null];
-                    datePickerRangeChangeLog = `变化：${pair?.[0]?.toDateString() ?? 'null'} ~ ${pair?.[1]?.toDateString() ?? 'null'}`;
+                    datePickerRangeChangeLog.value = `变化：${pair?.[0]?.toDateString() ?? 'null'} ~ ${pair?.[1]?.toDateString() ?? 'null'}`;
                 }}
                 aria-label="DatePicker 范围"
             />
-            <TypographyText type="secondary" aria-label="DatePicker 范围事件日志">{datePickerRangeChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="DatePicker 范围事件日志">{datePickerRangeChangeLog.value}</TypographyText>
         </div>
 
         <Divider>DatePicker：禁用日期（周末不可选）</Divider>
@@ -5010,12 +5230,12 @@ export function App() @{
         <div style={{ width: '260px' }}>
             <DatePicker
                 value={datePickerControlledValue}
-                onChange={(v) => { datePickerControlledValue = v as Date | null; }}
+                onChange={(v) => { datePickerControlledValue.value = v as Date | null; }}
                 aria-label="DatePicker 受控示例"
             />
             <Button
                 onClick={() => {
-                    datePickerControlledValue = datePickerControlledValue ? null : new Date(2024, 2, 5);
+                    datePickerControlledValue.value = datePickerControlledValue.value ? null : new Date(2024, 2, 5);
                 }}
             >
                 切换 DatePicker
@@ -5079,12 +5299,12 @@ export function App() @{
                 <DatePicker
                     type="dateTime"
                     needConfirm
-                    onCancel={() => { datePickerConfirmLog = 'onCancel 触发'; }}
-                    onConfirm={(v) => { datePickerConfirmLog = `onConfirm 触发：${v ? (v as Date).toDateString() : 'null'}`; }}
+                    onCancel={() => { datePickerConfirmLog.value = 'onCancel 触发'; }}
+                    onConfirm={(v) => { datePickerConfirmLog.value = `onConfirm 触发：${v ? (v as Date).toDateString() : 'null'}`; }}
                     aria-label="DatePicker needConfirm 示例"
                 />
             </div>
-            <span>{datePickerConfirmLog}</span>
+            <span>{datePickerConfirmLog.value}</span>
         </Space>
 
         <Divider>DatePicker：triggerRender（完全自定义触发器，对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -5123,7 +5343,7 @@ export function App() @{
                 <DatePicker
                     defaultValue={new Date(2024, 2, 5)}
                     defaultPickerValue={new Date(2024, 2, 5)}
-                    onChange={(v) => { datePickerAutoSwitchLog = `autoSwitchDate 变化：${v ? (v as Date).toDateString() : 'null'}`; }}
+                    onChange={(v) => { datePickerAutoSwitchLog.value = `autoSwitchDate 变化：${v ? (v as Date).toDateString() : 'null'}`; }}
                     aria-label="DatePicker autoSwitchDate 示例"
                 />
             </div>
@@ -5135,7 +5355,7 @@ export function App() @{
                     aria-label="DatePicker autoSwitchDate=false 示例"
                 />
             </div>
-            <span>{datePickerAutoSwitchLog}</span>
+            <span>{datePickerAutoSwitchLog.value}</span>
         </Space>
 
         <Divider>DatePicker：dropdownStyle / dropdownClassName / dropdownMargin（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -5171,10 +5391,10 @@ export function App() @{
                 type="dateTime"
                 defaultValue={new Date('2026-01-01T12:00:00.000Z')}
                 timeZone="+09:00"
-                onChange={(v) => { datePickerTimeZoneLog = `timeZone onChange：${v ? (v as Date).toISOString() : 'null'}`; }}
+                onChange={(v) => { datePickerTimeZoneLog.value = `timeZone onChange：${v ? (v as Date).toISOString() : 'null'}`; }}
                 aria-label="DatePicker timeZone 示例"
             />
-            <TypographyText type="secondary" aria-label="DatePicker timeZone 事件日志">{datePickerTimeZoneLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="DatePicker timeZone 事件日志">{datePickerTimeZoneLog.value}</TypographyText>
         </div>
 
         <Divider>DatePicker：startDateOffset / endDateOffset（周选择场景，点一天自动选中所在周，对齐 Semi，此前 lotus 完全没有接线）</Divider>
@@ -5184,10 +5404,10 @@ export function App() @{
                 type="dateRange"
                 startDateOffset={(d) => { const r = new Date(d); r.setDate(r.getDate() - r.getDay()); return r; }}
                 endDateOffset={(d) => { const r = new Date(d); r.setDate(r.getDate() + (6 - r.getDay())); return r; }}
-                onChange={(v) => { datePickerOffsetLog = `onChange：${Array.isArray(v) ? v.map((d) => d ? (d as Date).toDateString() : 'null').join(' ~ ') : ''}`; }}
+                onChange={(v) => { datePickerOffsetLog.value = `onChange：${Array.isArray(v) ? v.map((d) => d ? (d as Date).toDateString() : 'null').join(' ~ ') : ''}`; }}
                 aria-label="DatePicker startDateOffset 示例"
             />
-            <TypographyText type="secondary" aria-label="DatePicker startDateOffset 事件日志">{datePickerOffsetLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="DatePicker startDateOffset 事件日志">{datePickerOffsetLog.value}</TypographyText>
         </div>
 
         <Divider>DatePicker：onChangeWithDateFirst / inputReadOnly / spacing / onFocus / onBlur / onClickOutSide（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -5196,22 +5416,22 @@ export function App() @{
             <div style={{ width: '260px' }}>
                 <DatePicker
                     onChangeWithDateFirst
-                    onChange={(a, b) => { datePickerDateFirstLog = `onChangeWithDateFirst：a=${JSON.stringify(a)} b=${b instanceof Date ? b.toDateString() : b}`; }}
+                    onChange={(a, b) => { datePickerDateFirstLog.value = `onChangeWithDateFirst：a=${JSON.stringify(a)} b=${b instanceof Date ? b.toDateString() : b}`; }}
                     aria-label="DatePicker onChangeWithDateFirst 示例"
                 />
-                <TypographyText type="secondary" aria-label="DatePicker onChangeWithDateFirst 事件日志">{datePickerDateFirstLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="DatePicker onChangeWithDateFirst 事件日志">{datePickerDateFirstLog.value}</TypographyText>
             </div>
             <div style={{ width: '260px' }}>
                 <DatePicker inputReadOnly defaultValue={new Date('2026-01-01')} aria-label="DatePicker inputReadOnly 示例" />
             </div>
             <div style={{ width: '260px' }}>
                 <DatePicker
-                    onFocus={(_e, rangeType) => { datePickerFocusLog = `onFocus rangeType=${rangeType}`; }}
-                    onBlur={() => { datePickerFocusLog = 'onBlur'; }}
-                    onClickOutSide={() => { datePickerFocusLog = 'onClickOutSide'; }}
+                    onFocus={(_e, rangeType) => { datePickerFocusLog.value = `onFocus rangeType=${rangeType}`; }}
+                    onBlur={() => { datePickerFocusLog.value = 'onBlur'; }}
+                    onClickOutSide={() => { datePickerFocusLog.value = 'onClickOutSide'; }}
                     aria-label="DatePicker onFocus onBlur 示例"
                 />
-                <TypographyText type="secondary" aria-label="DatePicker onFocus onBlur 日志">{datePickerFocusLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="DatePicker onFocus onBlur 日志">{datePickerFocusLog.value}</TypographyText>
             </div>
         </Space>
 
@@ -5219,10 +5439,10 @@ export function App() @{
 
         <div style={{ width: '320px' }}>
             <Slider
-                onChange={(v) => { sliderChangeLog = `变化：${v}`; }}
+                onChange={(v) => { sliderChangeLog.value = `变化：${v}`; }}
                 aria-label="Slider 基础"
             />
-            <TypographyText type="secondary" aria-label="Slider 事件日志">{sliderChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Slider 事件日志">{sliderChangeLog.value}</TypographyText>
         </div>
 
         <Divider>Slider：range 双滑块</Divider>
@@ -5231,10 +5451,10 @@ export function App() @{
             <Slider
                 range
                 defaultValue={[20, 80]}
-                onChange={(v) => { sliderRangeChangeLog = `变化：${JSON.stringify(v)}`; }}
+                onChange={(v) => { sliderRangeChangeLog.value = `变化：${JSON.stringify(v)}`; }}
                 aria-label="Slider 范围"
             />
-            <TypographyText type="secondary" aria-label="Slider 范围事件日志">{sliderRangeChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Slider 范围事件日志">{sliderRangeChangeLog.value}</TypographyText>
         </div>
 
         <Divider>Slider：marks 刻度标记 + step=10</Divider>
@@ -5264,10 +5484,10 @@ export function App() @{
         <div style={{ width: '320px' }}>
             <Slider
                 value={sliderControlledValue}
-                onChange={(v) => { sliderControlledValue = v as number; }}
+                onChange={(v) => { sliderControlledValue.value = v as number; }}
                 aria-label="Slider 受控示例"
             />
-            <Button onClick={() => { sliderControlledValue = sliderControlledValue === 30 ? 70 : 30; }}>
+            <Button onClick={() => { sliderControlledValue.value = sliderControlledValue.value === 30 ? 70 : 30; }}>
                 切换 Slider
             </Button>
         </div>
@@ -5303,10 +5523,10 @@ export function App() @{
 
         <div style={{ width: '260px' }}>
             <Rating
-                onChange={(v) => { ratingChangeLog = `变化：${v}`; }}
+                onChange={(v) => { ratingChangeLog.value = `变化：${v}`; }}
                 aria-label="Rating 基础"
             />
-            <TypographyText type="secondary" aria-label="Rating 事件日志">{ratingChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Rating 事件日志">{ratingChangeLog.value}</TypographyText>
         </div>
 
         <Divider>Rating：allowHalf 半星 + 自定义 count</Divider>
@@ -5316,10 +5536,10 @@ export function App() @{
                 allowHalf
                 count={10}
                 defaultValue={3.5}
-                onChange={(v) => { ratingHalfChangeLog = `变化：${v}`; }}
+                onChange={(v) => { ratingHalfChangeLog.value = `变化：${v}`; }}
                 aria-label="Rating 半星"
             />
-            <TypographyText type="secondary" aria-label="Rating 半星事件日志">{ratingHalfChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Rating 半星事件日志">{ratingHalfChangeLog.value}</TypographyText>
         </div>
 
         <Divider>Rating：allowClear=false（点击已选值不清零）</Divider>
@@ -5340,10 +5560,10 @@ export function App() @{
         <div style={{ width: '260px' }}>
             <Rating
                 value={ratingControlledValue}
-                onChange={(v) => { ratingControlledValue = v; }}
+                onChange={(v) => { ratingControlledValue.value = v; }}
                 aria-label="Rating 受控示例"
             />
-            <Button onClick={() => { ratingControlledValue = ratingControlledValue === 3 ? 5 : 3; }}>
+            <Button onClick={() => { ratingControlledValue.value = ratingControlledValue.value === 3 ? 5 : 3; }}>
                 切换 Rating
             </Button>
         </div>
@@ -5368,13 +5588,13 @@ export function App() @{
         <div>
             <Rating
                 getRatingApi={(api) => { ratingApiRef = api; }}
-                onFocus={() => { ratingFocusLog = 'focus'; }}
-                onBlur={() => { ratingFocusLog = 'blur'; }}
+                onFocus={() => { ratingFocusLog.value = 'focus'; }}
+                onBlur={() => { ratingFocusLog.value = 'blur'; }}
                 aria-label="Rating 命令式聚焦示例"
             />
             <Button onClick={() => ratingApiRef?.focus()}>聚焦 Rating</Button>
             <Button onClick={() => ratingApiRef?.blur()}>失焦 Rating</Button>
-            <TypographyText type="secondary" aria-label="Rating 聚焦日志">{ratingFocusLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Rating 聚焦日志">{ratingFocusLog.value}</TypographyText>
         </div>
 
         <Divider>Rating：onClick / onKeyDown / tabIndex / id（对齐 Semi，此前 lotus 完全没有实现）</Divider>
@@ -5383,21 +5603,21 @@ export function App() @{
             <Rating
                 id="rating-key-maps-demo"
                 tabIndex={-1}
-                onClick={(_e, index) => { ratingClickLog = `onClick index=${index}`; }}
-                onKeyDown={(e) => { ratingClickLog = `onKeyDown key=${e.key}`; }}
+                onClick={(_e, index) => { ratingClickLog.value = `onClick index=${index}`; }}
+                onKeyDown={(e) => { ratingClickLog.value = `onKeyDown key=${e.key}`; }}
                 aria-label="Rating onClick/onKeyDown 示例"
             />
-            <TypographyText type="secondary" aria-label="Rating onClick 日志">{ratingClickLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Rating onClick 日志">{ratingClickLog.value}</TypographyText>
         </div>
 
         <Divider>ColorPicker：基础用法（直接展开面板）</Divider>
 
         <div>
             <ColorPicker
-                onChange={(v) => { colorPickerChangeLog = `变化：${v.hex}`; }}
+                onChange={(v) => { colorPickerChangeLog.value = `变化：${v.hex}`; }}
                 aria-label="ColorPicker 基础"
             />
-            <TypographyText type="secondary" aria-label="ColorPicker 事件日志">{colorPickerChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="ColorPicker 事件日志">{colorPickerChangeLog.value}</TypographyText>
         </div>
 
         <Divider>ColorPicker：usePopover + 自定义触发器</Divider>
@@ -5414,7 +5634,7 @@ export function App() @{
             <ColorPicker
                 alpha={false}
                 value={colorPickerNoAlphaValue}
-                onChange={(v) => { colorPickerNoAlphaValue = v; }}
+                onChange={(v) => { colorPickerNoAlphaValue.value = v; }}
                 aria-label="ColorPicker 无透明度"
             />
         </div>
@@ -5453,7 +5673,7 @@ export function App() @{
             <Transfer
                 dataSource={transferListData}
                 value={transferValue}
-                onChange={(v) => { transferValue = v; }}
+                onChange={(v) => { transferValue.value = v; }}
                 aria-label="Transfer 基础"
             />
         </div>
@@ -5465,7 +5685,7 @@ export function App() @{
                 type="groupList"
                 dataSource={transferGroupData}
                 value={transferGroupValue}
-                onChange={(v) => { transferGroupValue = v; }}
+                onChange={(v) => { transferGroupValue.value = v; }}
                 aria-label="Transfer 分组"
             />
         </div>
@@ -5477,7 +5697,7 @@ export function App() @{
                 type="treeList"
                 dataSource={treeDemoData as TransferDataSource}
                 value={transferTreeValue}
-                onChange={(v) => { transferTreeValue = v; }}
+                onChange={(v) => { transferTreeValue.value = v; }}
                 aria-label="Transfer 树形"
             />
         </div>
@@ -5519,10 +5739,10 @@ export function App() @{
             <Transfer
                 dataSource={transferControlledData}
                 value={transferControlledValue}
-                onChange={(v) => { transferControlledValue = v; }}
+                onChange={(v) => { transferControlledValue.value = v; }}
                 aria-label="Transfer 受控示例"
             />
-            <Button onClick={() => { transferControlledValue = transferControlledValue.length > 0 ? [] : ['c1', 'c2']; }}>
+            <Button onClick={() => { transferControlledValue.value = transferControlledValue.value.length > 0 ? [] : ['c1', 'c2']; }}>
                 切换 Transfer 选中值
             </Button>
         </div>
@@ -5638,10 +5858,27 @@ export function App() @{
                 action="https://example.com/upload"
                 customRequest={mockUploadRequest}
                 fileList={uploadFileList}
-                onChange={(list) => { uploadFileList = list; uploadChangeLog = `变化：${list.length} 个文件`; }}
+                onChange={(list) => { uploadFileList.value = list; uploadChangeLog.value = `变化：${list.length} 个文件`; }}
                 aria-label="Upload 基础"
             />
-            <TypographyText type="secondary" aria-label="Upload 事件日志">{uploadChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Upload 事件日志">{uploadChangeLog.value}</TypographyText>
+        </div>
+
+        <Divider>Upload：getUploadApi 命令式插入 + uploadTrigger=custom 手动上传</Divider>
+
+        <div class="demo-upload-api">
+            <Upload
+                action="https://example.com/upload"
+                customRequest={mockUploadRequest}
+                uploadTrigger="custom"
+                defaultFileList={[{ uid: 'seed', name: 'seed.txt', status: 'success', size: 1024, percent: 100 }]}
+                getUploadApi={(api: UploadApi) => { demoUploadApi = api; }}
+                aria-label="Upload 命令式 API"
+            />
+            <Space>
+                <Button onClick={() => demoUploadApi?.insert([new File(['a'], 'inserted-first.txt', { type: 'text/plain' })], 0)}>插入到开头</Button>
+                <Button onClick={() => demoUploadApi?.upload()}>开始上传</Button>
+            </Space>
         </div>
 
         <Divider>Upload：draggable 拖拽上传区域</Divider>
@@ -5652,7 +5889,7 @@ export function App() @{
                 customRequest={mockUploadRequest}
                 draggable
                 fileList={uploadDragFileList}
-                onChange={(list) => { uploadDragFileList = list; }}
+                onChange={(list) => { uploadDragFileList.value = list; }}
                 aria-label="Upload 拖拽"
             />
         </div>
@@ -5667,7 +5904,7 @@ export function App() @{
                 multiple
                 accept="image/*"
                 fileList={uploadPictureFileList}
-                onChange={(list) => { uploadPictureFileList = list; }}
+                onChange={(list) => { uploadPictureFileList.value = list; }}
                 aria-label="Upload 图片墙"
             />
         </div>
@@ -5681,7 +5918,7 @@ export function App() @{
                 multiple
                 limit={2}
                 maxSize={5000}
-                onExceed={() => { uploadChangeLog = '超出数量限制'; }}
+                onExceed={() => { uploadChangeLog.value = '超出数量限制'; }}
                 aria-label="Upload 限制"
             />
         </div>
@@ -5723,15 +5960,15 @@ export function App() @{
                 prompt="支持 jpg/png，单个文件不超过 5MB"
                 promptPosition="bottom"
                 fileList={uploadAdvancedFileList}
-                onChange={(list) => { uploadAdvancedFileList = list; }}
-                beforeRemove={(file) => { uploadAdvancedLog = `尝试移除：${file.name}`; return true; }}
-                beforeClear={() => { uploadAdvancedLog = '尝试清空'; return true; }}
-                onClear={() => { uploadAdvancedLog = '已清空'; }}
-                onSizeError={(file) => { uploadAdvancedLog = `文件过大：${file.name}`; }}
-                onPreviewClick={(file) => { uploadAdvancedLog = `预览：${file.name}`; }}
+                onChange={(list) => { uploadAdvancedFileList.value = list; }}
+                beforeRemove={(file) => { uploadAdvancedLog.value = `尝试移除：${file.name}`; return true; }}
+                beforeClear={() => { uploadAdvancedLog.value = '尝试清空'; return true; }}
+                onClear={() => { uploadAdvancedLog.value = '已清空'; }}
+                onSizeError={(file) => { uploadAdvancedLog.value = `文件过大：${file.name}`; }}
+                onPreviewClick={(file) => { uploadAdvancedLog.value = `预览：${file.name}`; }}
                 aria-label="Upload beforeRemove 示例"
             />
-            <TypographyText type="secondary" aria-label="Upload 高级事件日志">{uploadAdvancedLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Upload 高级事件日志">{uploadAdvancedLog.value}</TypographyText>
         </div>
 
         <Divider>Upload：renderFileItem 自定义文件项渲染</Divider>
@@ -5741,7 +5978,7 @@ export function App() @{
                 action="https://example.com/upload"
                 customRequest={mockUploadRequest}
                 fileList={uploadCustomFileList}
-                onChange={(list) => { uploadCustomFileList = list; }}
+                onChange={(list) => { uploadCustomFileList.value = list; }}
                 renderFileItem={(props) => (
                     <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', border: '1px dashed var(--lotus-color-primary)' }}>
                         <span>★ {props.name}（{props.status}）</span>
@@ -5760,7 +5997,7 @@ export function App() @{
                 customRequest={mockUploadRequest}
                 listType="picture"
                 fileList={uploadPicRenderFileList}
-                onChange={(list) => { uploadPicRenderFileList = list; }}
+                onChange={(list) => { uploadPicRenderFileList.value = list; }}
                 showPicInfo
                 fileListTitle="自定义标题文案"
                 renderThumbnail={() => <div style={{ width: '100%', height: '100%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--lotus-color-fill-1)' }}>🖼️</div>}
@@ -5782,11 +6019,11 @@ export function App() @{
                 listType="picture"
                 crop
                 fileList={uploadCropFileList}
-                onChange={(list) => { uploadCropFileList = list; uploadCropLog = `文件数：${list.length}`; }}
-                onCropError={(error) => { uploadCropLog = `裁剪出错：${error.message}`; }}
+                onChange={(list) => { uploadCropFileList.value = list; uploadCropLog.value = `文件数：${list.length}`; }}
+                onCropError={(error) => { uploadCropLog.value = `裁剪出错：${error.message}`; }}
                 aria-label="Upload crop 示例"
             />
-            <TypographyText type="secondary" aria-label="Upload crop 事件日志">{uploadCropLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Upload crop 事件日志">{uploadCropLog.value}</TypographyText>
         </div>
 
         <Divider>TagInput：基础用法（Enter/逗号新增，Backspace 删除最后一个）</Divider>
@@ -5794,11 +6031,11 @@ export function App() @{
         <div style={{ width: '360px' }}>
             <TagInput
                 value={tagInputValue}
-                onChange={(v) => { tagInputValue = v; tagInputChangeLog = `变化：${v.join(',')}`; }}
+                onChange={(v) => { tagInputValue.value = v; tagInputChangeLog.value = `变化：${v.join(',')}`; }}
                 placeholder="输入后按 Enter 或逗号添加"
                 aria-label="TagInput 基础"
             />
-            <TypographyText type="secondary" aria-label="TagInput 事件日志">{tagInputChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TagInput 事件日志">{tagInputChangeLog.value}</TypographyText>
         </div>
 
         <Divider>TagInput：maxTagCount 折叠 + showRestTagsPopover</Divider>
@@ -5806,7 +6043,7 @@ export function App() @{
         <div style={{ width: '260px' }}>
             <TagInput
                 value={tagInputFoldValue}
-                onChange={(v) => { tagInputFoldValue = v; }}
+                onChange={(v) => { tagInputFoldValue.value = v; }}
                 maxTagCount={3}
                 aria-label="TagInput 折叠"
             />
@@ -5817,7 +6054,7 @@ export function App() @{
         <div style={{ width: '360px' }}>
             <TagInput
                 value={tagInputDragValue}
-                onChange={(v) => { tagInputDragValue = v; }}
+                onChange={(v) => { tagInputDragValue.value = v; }}
                 draggable
                 aria-label="TagInput 拖拽"
             />
@@ -5857,10 +6094,10 @@ export function App() @{
         <div style={{ width: '360px' }}>
             <TagInput
                 value={tagInputControlledValue}
-                onChange={(v) => { tagInputControlledValue = v; }}
+                onChange={(v) => { tagInputControlledValue.value = v; }}
                 aria-label="TagInput 受控示例"
             />
-            <Button onClick={() => { tagInputControlledValue = tagInputControlledValue.length > 0 ? [] : ['a', 'b']; }}>
+            <Button onClick={() => { tagInputControlledValue.value = tagInputControlledValue.value.length > 0 ? [] : ['a', 'b']; }}>
                 切换 TagInput 选中值
             </Button>
         </div>
@@ -5880,10 +6117,10 @@ export function App() @{
         <div style={{ width: '360px' }}>
             <TagInput
                 maxLength={4}
-                onInputExceed={(v) => { tagInputMaxLengthExceedLog = `超限：${v}`; }}
+                onInputExceed={(v) => { tagInputMaxLengthExceedLog.value = `超限：${v}`; }}
                 aria-label="TagInput maxLength 示例"
             />
-            <TypographyText type="secondary" aria-label="TagInput maxLength 超限日志">{tagInputMaxLengthExceedLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TagInput maxLength 超限日志">{tagInputMaxLengthExceedLog.value}</TypographyText>
         </div>
 
         <Divider>TagInput：renderTagItem 自定义标签渲染</Divider>
@@ -5915,13 +6152,13 @@ export function App() @{
                 defaultValue={['x', 'y']}
                 showClear
                 clearIcon={<IconClose />}
-                onKeyDown={(e) => { tagInputKeyDownLog = `按键：${e.key}`; }}
-                onFocus={() => { tagInputFocusBlurLog = '聚焦'; }}
-                onBlur={() => { tagInputFocusBlurLog = '失焦'; }}
+                onKeyDown={(e) => { tagInputKeyDownLog.value = `按键：${e.key}`; }}
+                onFocus={() => { tagInputFocusBlurLog.value = '聚焦'; }}
+                onBlur={() => { tagInputFocusBlurLog.value = '失焦'; }}
                 aria-label="TagInput clearIcon 与事件透传示例"
             />
-            <TypographyText type="secondary" aria-label="TagInput keydown 日志">{tagInputKeyDownLog}</TypographyText>
-            <TypographyText type="secondary" aria-label="TagInput focus/blur 日志">{tagInputFocusBlurLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="TagInput keydown 日志">{tagInputKeyDownLog.value}</TypographyText>
+            <TypographyText type="secondary" aria-label="TagInput focus/blur 日志">{tagInputFocusBlurLog.value}</TypographyText>
         </div>
 
         <Divider>TagInput：split 自定义拆分函数（按空格拆分，覆盖默认 separator 逻辑）</Divider>
@@ -5949,13 +6186,13 @@ export function App() @{
 
         <div>
             <PinCode
-                onChange={(v) => { pinCodeChangeLog = `变化：${v}`; }}
-                onComplete={(v) => { pinCodeCompleteLog = `完成：${v}`; }}
+                onChange={(v) => { pinCodeChangeLog.value = `变化：${v}`; }}
+                onComplete={(v) => { pinCodeCompleteLog.value = `完成：${v}`; }}
                 autoFocus={false}
                 aria-label="PinCode 基础"
             />
-            <TypographyText type="secondary" aria-label="PinCode 事件日志">{pinCodeChangeLog}</TypographyText>
-            <TypographyText type="secondary" aria-label="PinCode 完成日志">{pinCodeCompleteLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="PinCode 事件日志">{pinCodeChangeLog.value}</TypographyText>
+            <TypographyText type="secondary" aria-label="PinCode 完成日志">{pinCodeCompleteLog.value}</TypographyText>
         </div>
 
         <Divider>PinCode：format=mixed，count=4</Divider>
@@ -5981,12 +6218,12 @@ export function App() @{
         <div>
             <PinCode
                 value={pinCodeControlledValue}
-                onChange={(v) => { pinCodeControlledValue = v; }}
+                onChange={(v) => { pinCodeControlledValue.value = v; }}
                 count={4}
                 autoFocus={false}
                 aria-label="PinCode 受控示例"
             />
-            <Button onClick={() => { pinCodeControlledValue = pinCodeControlledValue === '' ? '9876' : ''; }}>
+            <Button onClick={() => { pinCodeControlledValue.value = pinCodeControlledValue.value === '' ? '9876' : ''; }}>
                 切换 PinCode 值
             </Button>
         </div>
@@ -6000,8 +6237,8 @@ export function App() @{
                 autoFocus={false}
                 aria-label="PinCode format 动态切换示例"
             />
-            <Button onClick={() => { pinCodeDynamicFormat = pinCodeDynamicFormat === 'number' ? 'mixed' : 'number'; }}>
-                切换 PinCode format（当前：{pinCodeDynamicFormat}）
+            <Button onClick={() => { pinCodeDynamicFormat.value = pinCodeDynamicFormat.value === 'number' ? 'mixed' : 'number'; }}>
+                切换 PinCode format（当前：{pinCodeDynamicFormat.value}）
             </Button>
         </div>
 
@@ -6025,10 +6262,10 @@ export function App() @{
                 columns={tableBasicColumns}
                 dataSource={tableBasicData}
                 pagination={false}
-                onChange={(info) => { tableChangeLog = `sort=${JSON.stringify(info.sortState)} filter=${JSON.stringify(info.filterState)}`; }}
+                onChange={(info) => { tableChangeLog.value = `sort=${JSON.stringify(info.sortState)} filter=${JSON.stringify(info.filterState)}`; }}
                 aria-label="Table 基础"
             />
-            <TypographyText type="secondary" aria-label="Table 变化日志">{tableChangeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Table 变化日志">{tableChangeLog.value}</TypographyText>
         </div>
 
         <Divider>Table：行选择（checkbox 多选 + 全选）</Divider>
@@ -6038,13 +6275,13 @@ export function App() @{
                 columns={tableBasicColumns}
                 dataSource={tableBasicData}
                 pagination={false}
-                rowSelection={{
-                    selectedRowKeys: tableSelectedKeys,
-                    onChange: (keys) => { tableSelectedKeys = keys; },
-                }}
+                rowSelection={track(() => ({
+                    selectedRowKeys: tableSelectedKeys.value,
+                    onChange: (keys) => { tableSelectedKeys.value = keys; },
+                }))}
                 aria-label="Table 行选择"
             />
-            <TypographyText type="secondary" aria-label="Table 选中日志">{`已选：${tableSelectedKeys.join(',')}`}</TypographyText>
+            <TypographyText type="secondary" aria-label="Table 选中日志">{`已选：${tableSelectedKeys.value.join(',')}`}</TypographyText>
         </div>
 
         <Divider>Table：内置分页</Divider>
@@ -6095,6 +6332,21 @@ export function App() @{
             />
         </div>
 
+        <Divider>Table：选择列/展开列固定（rowSelection.fixed + expandCellFixed，临时验证用）</Divider>
+
+        <div style={{ width: '400px' }}>
+            <Table
+                columns={tableFixedColumns}
+                dataSource={tableBasicData}
+                pagination={false}
+                scroll={{ x: 900 }}
+                rowSelection={{ fixed: true, clickRow: true }}
+                expandedRowRender={(record) => <span>{record.name}</span>}
+                expandCellFixed="right"
+                aria-label="Table 选择/展开列固定验证"
+            />
+        </div>
+
         <Divider>Table：virtualize（1万行数据 + scroll.y 固定高度虚拟滚动，对齐 Select/Cascader/TreeSelect 已验证的实现模式；叠加行选择验证勾选态不受虚拟化裁剪影响）</Divider>
 
         <div>
@@ -6104,15 +6356,32 @@ export function App() @{
                 pagination={false}
                 scroll={{ y: 240 }}
                 virtualize={{ itemSize: 44 }}
-                rowSelection={{
-                    selectedRowKeys: tableVirtualizeSelectedKeys,
-                    onChange: (keys) => { tableVirtualizeSelectedKeys = keys; },
-                }}
+                rowSelection={track(() => ({
+                    selectedRowKeys: tableVirtualizeSelectedKeys.value,
+                    onChange: (keys) => { tableVirtualizeSelectedKeys.value = keys; },
+                }))}
                 getVirtualizedListRef={(ref) => { tableVirtualListRef = ref; }}
                 aria-label="Table 虚拟滚动示例"
             />
-            <TypographyText type="secondary" aria-label="Table 虚拟滚动选中日志">{`已选：${tableVirtualizeSelectedKeys.length} 条`}</TypographyText>
+            <TypographyText type="secondary" aria-label="Table 虚拟滚动选中日志">{`已选：${tableVirtualizeSelectedKeys.value.length} 条`}</TypographyText>
             <Button aria-label="Table 滚动到第5000行" onClick={() => tableVirtualListRef?.scrollToItem(5000, 'start')}>滚动到第 5000 行</Button>
+        </div>
+
+        <Divider>Table：virtualize.itemSize 函数形式（可变行高，临时验证用——偶数行 32px，奇数行 64px） + onScroll</Divider>
+
+        <div>
+            <Table
+                columns={tableBasicColumns}
+                dataSource={tableVirtualizeData}
+                pagination={false}
+                scroll={{ y: 240 }}
+                virtualize={{
+                    itemSize: (index) => (index % 2 === 0 ? 32 : 64),
+                    onScroll: (args) => { tableVirtualizeOnScrollLog.value = JSON.stringify(args); },
+                }}
+                aria-label="Table 可变行高虚拟滚动示例"
+            />
+            <TypographyText type="secondary" aria-label="Table onScroll 日志">{tableVirtualizeOnScrollLog.value}</TypographyText>
         </div>
 
         <Divider>Table：loading / bordered / size</Divider>
@@ -6132,17 +6401,17 @@ export function App() @{
                 dataSource={tableBasicData}
                 pagination={false}
                 resizable={{
-                    onResize: (col) => { tableResizeLog = `resize: ${col.title} -> ${col.width}px`; },
-                    onResizeStop: (col) => { tableResizeLog = `resizeStop: ${col.title} -> ${col.width}px`; },
+                    onResize: (col) => { tableResizeLog.value = `resize: ${col.title} -> ${col.width}px`; },
+                    onResizeStop: (col) => { tableResizeLog.value = `resizeStop: ${col.title} -> ${col.width}px`; },
                 }}
                 aria-label="Table resizable"
             />
-            <TypographyText type="secondary" aria-label="Table resize 日志">{tableResizeLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="Table resize 日志">{tableResizeLog.value}</TypographyText>
         </div>
 
         <Divider>Table：sticky（页面级吸顶表头，top 偏移 60px）+ showHeader/indentSize</Divider>
 
-        <div style={{ height: '200px', overflow: 'auto', border: '1px solid var(--lotus-color-border)' }}>
+        <div tabIndex={0} style={{ height: '200px', overflow: 'auto', border: '1px solid var(--lotus-color-border)' }}>
             <div style={{ height: '80px' }}>滚动这个容器，观察表头吸顶</div>
             <Table columns={tableStickyColumns} dataSource={tableStickyData} pagination={false} sticky={{ top: 0 }} aria-label="Table sticky" />
         </div>
@@ -6236,8 +6505,8 @@ export function App() @{
             <Form
                 initValues={{ username: '', age: undefined, businessLine: undefined, agree: false }}
                 getFormApi={(api) => { formApiRef = api; }}
-                onSubmit={(values) => { formSubmitResult = `提交成功：${JSON.stringify(values)}`; }}
-                onSubmitFail={(errors) => { formSubmitResult = `提交失败：${JSON.stringify(errors)}`; }}
+                onSubmit={(values) => { formSubmitResult.value = `提交成功：${JSON.stringify(values)}`; }}
+                onSubmitFail={(errors) => { formSubmitResult.value = `提交失败：${JSON.stringify(errors)}`; }}
             >
                 <Field
                     field="username"
@@ -6277,8 +6546,8 @@ export function App() @{
                     <Button onClick={() => formApiRef?.setValue('username', '预填用户名')}>外部设置用户名</Button>
                 </Space>
             </Form>
-            @if (formSubmitResult) {
-                <div style={{ marginTop: '12px' }}>{formSubmitResult}</div>
+            @if (formSubmitResult.value) {
+                <div style={{ marginTop: '12px' }}>{formSubmitResult.value}</div>
             }
         </div>
 
@@ -6301,13 +6570,13 @@ export function App() @{
             <Form
                 initValues={{ contacts: ['张三'] }}
                 getFormApi={(api) => { arrayFieldFormApiRef = api; }}
-                onSubmit={(values) => { arrayFieldSubmitResult = `提交成功：${JSON.stringify(values)}`; }}
+                onSubmit={(values) => { arrayFieldSubmitResult.value = `提交成功：${JSON.stringify(values)}`; }}
             >
                 <ArrayField field="contacts" Comp={FormContactsArrayFieldContent} />
                 <Button htmlType="submit">提交联系人</Button>
             </Form>
-            @if (arrayFieldSubmitResult) {
-                <div style={{ marginTop: '12px' }}>{arrayFieldSubmitResult}</div>
+            @if (arrayFieldSubmitResult.value) {
+                <div style={{ marginTop: '12px' }}>{arrayFieldSubmitResult.value}</div>
             }
         </div>
 
@@ -6365,16 +6634,16 @@ export function App() @{
 
         <Divider>ConfigProvider：切换 locale 后文案实时更新（不重新挂载）</Divider>
 
-        <ConfigProvider locale={localeIsEnglish ? enUS : zhCN}>
+        <ConfigProvider locale={track(() => localeIsEnglish.value ? enUS : zhCN)}>
             <div style={{ width: '360px' }}>
                 <Space style={{ marginBottom: '12px' }}>
-                    <Button onClick={() => { localeIsEnglish = !localeIsEnglish; }}>
-                        {localeIsEnglish ? 'Switch to 中文' : '切换到 English'}
+                    <Button onClick={() => { localeIsEnglish.value = !localeIsEnglish.value; }}>
+                        {localeIsEnglish.value ? 'Switch to 中文' : '切换到 English'}
                     </Button>
                 </Space>
                 <Form
                     initValues={{ localeUsername: '' }}
-                    getFormApi={(api) => { localeFormApiRef = api; }}
+                    getFormApi={(api) => { localeFormApiRef.value = api; }}
                 >
                     <Field
                         field="localeUsername"
@@ -6395,6 +6664,12 @@ export function App() @{
                 <div style={{ width: '320px', marginTop: '12px' }}>
                     <Calendar mode="week" height={200} aria-label="ConfigProvider Calendar 示例" />
                 </div>
+                <div style={{ marginTop: '12px' }}>
+                    <Button onClick={() => { localeModalVisible.value = true; }}>ConfigProvider Modal 示例</Button>
+                    <Modal title="locale Modal" visible={localeModalVisible} onCancel={() => { localeModalVisible.value = false; }} onOk={() => { localeModalVisible.value = false; }}>
+                        <p>关闭按钮的 aria-label 跟随 locale</p>
+                    </Modal>
+                </div>
             </div>
         </ConfigProvider>
 
@@ -6403,8 +6678,8 @@ export function App() @{
         <ConfigProvider mode={configProviderThemeMode}>
             <div style={{ padding: '16px', border: '1px solid var(--lotus-color-border)', borderRadius: 'var(--lotus-border-radius-medium)' }}>
                 <Space style={{ marginBottom: '12px' }}>
-                    <Button onClick={() => { configProviderThemeMode = configProviderThemeMode === 'dark' ? 'light' : 'dark'; }}>
-                        {configProviderThemeMode === 'dark' ? '切换到 light' : '切换到 dark'}
+                    <Button onClick={() => { configProviderThemeMode.value = configProviderThemeMode.value === 'dark' ? 'light' : 'dark'; }}>
+                        {configProviderThemeMode.value === 'dark' ? '切换到 light' : '切换到 dark'}
                     </Button>
                 </Space>
                 <Space>
@@ -6416,13 +6691,13 @@ export function App() @{
                         placeholder="Select"
                         aria-label="ConfigProvider mode 示例 Select"
                     />
-                    <Button onClick={() => { configProviderModalVisible = true; }}>打开 mode 示例 Modal</Button>
+                    <Button onClick={() => { configProviderModalVisible.value = true; }}>打开 mode 示例 Modal</Button>
                 </Space>
                 <Modal
                     visible={configProviderModalVisible}
                     title="mode 示例 Modal"
-                    onOk={() => { configProviderModalVisible = false; }}
-                    onCancel={() => { configProviderModalVisible = false; }}
+                    onOk={() => { configProviderModalVisible.value = false; }}
+                    onCancel={() => { configProviderModalVisible.value = false; }}
                     aria-label="ConfigProvider mode 示例 Modal"
                 >
                     这个 Modal 也会跟随 mode 切换
@@ -6445,17 +6720,17 @@ export function App() @{
         <ConfigProvider direction={configProviderDirection}>
             <div style={{ padding: '16px', border: '1px solid var(--lotus-color-border)', borderRadius: 'var(--lotus-border-radius-medium)' }}>
                 <Space style={{ marginBottom: '12px' }}>
-                    <Button onClick={() => { configProviderDirection = configProviderDirection === 'rtl' ? 'ltr' : 'rtl'; }}>
-                        {configProviderDirection === 'rtl' ? '切换到 ltr' : '切换到 rtl'}
+                    <Button onClick={() => { configProviderDirection.value = configProviderDirection.value === 'rtl' ? 'ltr' : 'rtl'; }}>
+                        {configProviderDirection.value === 'rtl' ? '切换到 ltr' : '切换到 rtl'}
                     </Button>
-                    <Button onClick={() => { rtlSidebarVisible = true; }}>打开 RTL 示例 Sidebar</Button>
-                    <Button onClick={() => { rtlModalVisible = true; }}>打开 RTL 示例 Modal</Button>
-                    <Button onClick={() => { rtlSideSheetVisible = true; }}>打开 RTL 示例 SideSheet</Button>
+                    <Button onClick={() => { rtlSidebarVisible.value = true; }}>打开 RTL 示例 Sidebar</Button>
+                    <Button onClick={() => { rtlModalVisible.value = true; }}>打开 RTL 示例 Modal</Button>
+                    <Button onClick={() => { rtlSideSheetVisible.value = true; }}>打开 RTL 示例 SideSheet</Button>
                 </Space>
                 <SideSheet
                     visible={rtlSideSheetVisible}
                     title="RTL 示例 SideSheet"
-                    onCancel={() => { rtlSideSheetVisible = false; }}
+                    onCancel={() => { rtlSideSheetVisible.value = false; }}
                     aria-label="ConfigProvider direction 示例 SideSheet"
                 >
                     标题文字应右对齐。
@@ -6464,14 +6739,19 @@ export function App() @{
                     visible={rtlModalVisible}
                     title="RTL 示例 Modal"
                     icon={<span style={{ fontSize: '18px' }}>⚠️</span>}
-                    onOk={() => { rtlModalVisible = false; }}
-                    onCancel={() => { rtlModalVisible = false; }}
+                    onOk={() => { rtlModalVisible.value = false; }}
+                    onCancel={() => { rtlModalVisible.value = false; }}
                     aria-label="ConfigProvider direction 示例 Modal"
                 >
                     关闭按钮应贴左上角，图标应贴右上角，底部确认/取消按钮应靠左排列。
                 </Modal>
                 <div style={{ marginBottom: '12px' }}>
                     <Tag closable aria-label="ConfigProvider direction 示例 Tag">RTL 示例标签</Tag>
+                    <span style={{ marginInlineStart: '24px' }}>
+                        <Badge count={5} aria-label="ConfigProvider direction 示例 Badge">
+                            <Avatar size="small">L</Avatar>
+                        </Badge>
+                    </span>
                 </div>
                 <div style={{ width: '320px' }}>
                     <Slider defaultValue={30} aria-label="ConfigProvider direction 示例 Slider" />
@@ -6510,13 +6790,13 @@ export function App() @{
                     mode={rtlSidebarMode}
                     renderMainContent={() => (
                         <div style={{ padding: '12px' }}>
-                            <Button onClick={() => { rtlSidebarMode = 'code'; }}>进入 RTL 详情视图</Button>
+                            <Button onClick={() => { rtlSidebarMode.value = 'code'; }}>进入 RTL 详情视图</Button>
                             <div style={{ marginTop: '8px' }}>RTL 模式下应贴视口左侧，resize 手柄在其右边缘。</div>
                         </div>
                     )}
                     renderDetailContent={() => <div style={{ padding: '12px' }}>RTL 详情视图：返回箭头应指向右侧。</div>}
-                    onBackWard={() => { rtlSidebarMode = 'main'; }}
-                    onCancel={() => { rtlSidebarVisible = false; rtlSidebarMode = 'main'; }}
+                    onBackWard={() => { rtlSidebarMode.value = 'main'; }}
+                    onCancel={() => { rtlSidebarVisible.value = false; rtlSidebarMode.value = 'main'; }}
                     resizable
                     aria-label="ConfigProvider direction 示例 Sidebar"
                 />
@@ -6525,9 +6805,9 @@ export function App() @{
 
         <Divider>ConfigProvider：getPopupContainer（全局默认浮层挂载容器，对齐 Semi，此前 lotus 完全没有实现）</Divider>
 
-        <ConfigProvider getPopupContainer={() => configProviderPopupContainerNode}>
+        <ConfigProvider getPopupContainer={() => configProviderPopupContainerNode.value}>
             <div
-                ref={configProviderPopupContainerNode}
+                ref={configProviderPopupContainerNode.value}
                 style={{ position: 'relative', padding: '16px', border: '1px dashed var(--lotus-color-border)', borderRadius: 'var(--lotus-border-radius-medium)', width: '320px' }}
             >
                 <TypographyText type="secondary">下拉浮层应挂载在这个虚线容器内部。</TypographyText>
@@ -6550,10 +6830,10 @@ export function App() @{
             <div style={{ width: '260px' }}>
                 <TimePicker
                     defaultValue={new Date('2026-01-01T12:00:00.000Z')}
-                    onChange={(v) => { configProviderTimeZoneLog = `ConfigProvider timeZone onChange：${v ? (v as Date).toISOString() : 'null'}`; }}
+                    onChange={(v) => { configProviderTimeZoneLog.value = `ConfigProvider timeZone onChange：${v ? (v as Date).toISOString() : 'null'}`; }}
                     aria-label="ConfigProvider timeZone 示例"
                 />
-                <TypographyText type="secondary" aria-label="ConfigProvider timeZone 事件日志">{configProviderTimeZoneLog}</TypographyText>
+                <TypographyText type="secondary" aria-label="ConfigProvider timeZone 事件日志">{configProviderTimeZoneLog.value}</TypographyText>
             </div>
         </ConfigProvider>
 
@@ -6590,7 +6870,15 @@ export function App() @{
         <div style={{ maxWidth: '640px' }}>
             <MarkdownRender
                 class="demo-markdown-render"
-                raw={`# 标题一\n\n段落文本，包含 **加粗** 和 *斜体*，以及 [链接](https://example.com)。\n\n- 列表项一\n- 列表项二\n\n| 姓名 | 年龄 |\n| --- | --- |\n| 张三 | 20 |\n| 李四 | 25 |\n\n\`\`\`ts\nfunction greet(name: string): string {\n  return \`Hello, \${name}!\`;\n}\n\`\`\`\n\n行内代码 \`const a = 1\` 示例。\n\n![示例图片](https://example.com/image.png)\n\n<script>alert('xss')<\/script>\n\n> 引用文本示例。\n`}
+                raw={`# 标题一\n\n段落文本，包含 **加粗** 和 *斜体*，以及 [链接](https://example.com)。\n\n- 列表项一\n- 列表项二\n\n| 姓名 | 年龄 |\n| --- | --- |\n| 张三 | 20 |\n| 李四 | 25 |\n\n\`\`\`ts\nfunction greet(name: string): string {\n  return \`Hello, \${name}!\`;\n}\n\`\`\`\n\n行内代码 \`const a = 1\` 示例。\n\n![示例图片](/images/markdown-example.svg)\n\n<script>alert('xss')<\/script>\n\n> 引用文本示例。\n`}
+            />
+        </div>
+
+        <div style={{ maxWidth: '640px', marginTop: '12px' }}>
+            <MarkdownRender
+                class="demo-markdown-components"
+                components={{ a: DemoMdLink, code: DemoMdCode }}
+                raw={`自定义 [链接](https://example.com/x) 与 \`inline\`。\n\n\`\`\`js\nconst x = 1;\n\`\`\`\n`}
             />
         </div>
 
@@ -6634,7 +6922,7 @@ export function App() @{
                     aria-label="JsonViewer editable"
                     editable
                     value={jsonViewerEditableValue}
-                    onChange={(next) => { jsonViewerEditableValue = next; }}
+                    onChange={(next) => { jsonViewerEditableValue.value = next; }}
                     defaultExpandDepth={Infinity}
                 />
             </div>
@@ -6656,20 +6944,32 @@ export function App() @{
             </div>
         </div>
 
-        <Divider>Chat：聊天组件（基础版）</Divider>
+        <Divider>Chat：聊天组件</Divider>
 
-        <div class="demo-chat" style={{ width: '480px', height: '420px', border: '1px solid var(--lotus-color-border)', borderRadius: 'var(--lotus-border-radius-medium)' }}>
+        <div class="demo-chat" style={{ width: '520px', height: '520px', border: '1px solid var(--lotus-color-border)', borderRadius: 'var(--lotus-border-radius-medium)' }}>
             <Chat
                 chats={chatMessages}
                 roleConfig={{
-                    user: { name: '我' },
-                    assistant: { name: 'lotus 助手' },
+                    user: { name: '我', avatar: svgImage(48, 48, '#94a3b8', '我') },
+                    assistant: { name: 'lotus 助手', avatar: svgImage(48, 48, '#3b82f6', 'L') },
                 }}
-                hints={['介绍一下组件库', '如何开始使用']}
-                onChatsChange={(next) => { chatMessages = next; }}
-                onMessageSend={(content) => console.log('chat send:', content)}
+                hints={chatHints}
+                showStopGenerate={true}
+                showClearContext={true}
+                uploadProps={{ action: 'https://example.com/upload', customRequest: mockUploadRequest }}
+                getChatApi={(api: ChatApi) => { chatApi = api; }}
+                onChatsChange={(next) => { chatMessages.value = next; }}
+                onHintClick={() => { chatHints.value = []; }}
+                onMessageSend={(content) => { chatSendLog.value = `发送：${content}`; simulateChatReply(); }}
+                onMessageReset={() => simulateChatReply(true)}
+                onStopGenerator={() => { stopChatReply(); }}
+                onClear={() => { chatSendLog.value = '已清空上下文'; }}
             />
         </div>
+        <Space>
+            <TypographyText type="secondary" aria-label="Chat 事件日志">{chatSendLog.value}</TypographyText>
+            <Button onClick={() => chatApi?.sendMessage('通过 API 发送')}>API 发送</Button>
+        </Space>
 
         <Divider>AudioPlayer：音频播放器</Divider>
 
@@ -6691,20 +6991,20 @@ export function App() @{
         <Divider>VideoPlayer：视频播放器</Divider>
 
         <div style={{ marginBottom: '8px' }}>
-            <Button onClick={() => { videoPlayerMounted = !videoPlayerMounted; }}>
-                {videoPlayerMounted ? '卸载 VideoPlayer（验证定时器/监听器清理）' : '重新挂载 VideoPlayer'}
+            <Button onClick={() => { videoPlayerMounted.value = !videoPlayerMounted.value; }}>
+                {videoPlayerMounted.value ? '卸载 VideoPlayer（验证定时器/监听器清理）' : '重新挂载 VideoPlayer'}
             </Button>
         </div>
-        @if (videoPlayerMounted) {
+        @if (videoPlayerMounted.value) {
             <div class="demo-video-player" style={{ width: '480px' }}>
-                <VideoPlayer src="/demo-video.mp4" width="100%" height="270px" />
+                <VideoPlayer src="/demo-video.mp4" width="100%" height={270} />
             </div>
         }
 
         <Divider>Lottie：动画</Divider>
 
         <div class="demo-lottie-wrap" style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>
-            @if (lottieMounted) {
+            @if (lottieMounted.value) {
                 <div class="demo-lottie" style={{ width: '160px', height: '160px', border: '1px solid var(--lotus-color-border)' }}>
                     <Lottie
                         params={{ path: '/demo-lottie.json' }}
@@ -6714,13 +7014,26 @@ export function App() @{
                     />
                 </div>
             }
+<div class="demo-lottie-tracked" data-loads="0" style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <Lottie
+                    params={lottieParams}
+                    width="80px"
+                    height="80px"
+                    data-demo="lottie-tracked"
+                    getAnimationInstance={(instance) => {
+                        const el = document.querySelector('.demo-lottie-tracked') as HTMLElement | null;
+                        if (el && instance) { el.dataset.loads = String(Number(el.dataset.loads) + 1); el.dataset.name = String(instance.name); }
+                    }}
+                />
+                <Button onClick={() => { lottieParams.value = { path: '/demo-lottie.json', name: 'second' }; }}>切换 params（track 传入）</Button>
+            </div>
             <Space>
                 <Button onClick={() => lottieInstance?.play()}>播放</Button>
                 <Button onClick={() => lottieInstance?.pause()}>暂停</Button>
                 <Button onClick={() => lottieInstance?.stop()}>停止</Button>
                 <Button onClick={() => lottieInstance?.setSpeed(2)}>2 倍速</Button>
-                <Button onClick={() => { lottieMounted = !lottieMounted; }}>
-                    {lottieMounted ? '卸载 Lottie（验证 destroy 清理）' : '重新挂载 Lottie'}
+                <Button onClick={() => { lottieMounted.value = !lottieMounted.value; }}>
+                    {lottieMounted.value ? '卸载 Lottie（验证 destroy 清理）' : '重新挂载 Lottie'}
                 </Button>
             </Space>
         </div>
@@ -6745,6 +7058,24 @@ export function App() @{
             </DragMove>
         </div>
 
+        <div class="demo-drag-move-styled-box" style={{ position: 'relative', width: '400px', height: '160px', marginTop: '12px', border: '1px solid var(--lotus-color-border)' }}>
+            <DragMove
+                class="demo-drag-move-styled"
+                style={{ top: '20px', left: '20px' }}
+                onMouseMove={() => { const el = document.querySelector('.demo-drag-move-styled') as HTMLElement; el.dataset.moves = String(Number(el.dataset.moves ?? 0) + 1); }}
+            >
+                <div style={{ width: '60px', height: '60px', background: 'var(--lotus-color-success)', userSelect: 'none' }}>style.top</div>
+            </DragMove>
+        </div>
+        <div class="demo-drag-move-custom-box" style={{ position: 'relative', width: '400px', height: '120px', marginTop: '12px', border: '1px solid var(--lotus-color-border)' }}>
+            <DragMove
+                class="demo-drag-move-custom"
+                customMove={(el: HTMLElement, top: number, left: number) => { el.style.transform = `translate(${left}px, ${top}px)`; }}
+            >
+                <div style={{ width: '60px', height: '60px', background: 'var(--lotus-color-warning)', userSelect: 'none' }}>custom</div>
+            </DragMove>
+        </div>
+
         <Divider>HotKeys：快捷键</Divider>
 
         <div class="demo-hotkeys" style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
@@ -6752,9 +7083,9 @@ export function App() @{
             <HotKeys
                 hotKeys={['control', 's']}
                 preventDefault={true}
-                onHotKey={() => { hotKeyTriggerCount = hotKeyTriggerCount + 1; }}
+                onHotKey={() => { hotKeyTriggerCount.value = hotKeyTriggerCount.value + 1; }}
             />
-            <span class="demo-hotkeys-count">触发次数：{hotKeyTriggerCount}</span>
+            <span class="demo-hotkeys-count">触发次数：{hotKeyTriggerCount.value}</span>
         </div>
 
         <Divider>HotKeys：onClick 可点击提示徽标（回归防护：键盘用户应能用 Enter/Space 等效触发点击，Class C 补齐键盘无障碍）</Divider>
@@ -6763,26 +7094,48 @@ export function App() @{
             <HotKeys
                 hotKeys={['control', 'k']}
                 aria-label="HotKeys 可点击示例"
-                onClick={() => { hotKeyClickLog = '点击生效'; }}
+                onClick={() => { hotKeyClickLog.value = '点击生效'; }}
             />
-            <TypographyText type="secondary" aria-label="HotKeys 点击日志">{hotKeyClickLog}</TypographyText>
+            <TypographyText type="secondary" aria-label="HotKeys 点击日志">{hotKeyClickLog.value}</TypographyText>
+        </div>
+
+        <Divider>控制流首行插值回归（Steps icon / HotKeys render / NavFooter children / Table rowSelection.title）</Divider>
+
+        <div class="demo-first-line-expr">
+            <Steps
+                current={0}
+                items={[{ title: '自定义', icon: <IconSetting aria-label="步骤自定义图标" /> }, { title: '默认' }]}
+                aria-label="自定义图标步骤条"
+            />
+            <HotKeys hotKeys={['control', 'j']} render={() => <span class="demo-hotkeys-render">自定义快捷键渲染</span>} />
+            <Nav style={{ width: '220px' }}>
+                <NavItem itemKey="a" text="一项" />
+                <NavFooter><span class="demo-nav-footer-child">底部自定义内容</span></NavFooter>
+            </Nav>
+            <Table
+                columns={tableTreeColumns}
+                dataSource={tableTreeData}
+                pagination={false}
+                rowSelection={{ title: <span class="demo-row-selection-title">选择</span> }}
+                aria-label="Table 自定义选择列标题"
+            />
         </div>
 
         <Divider>Sidebar：AI 侧边信息栏</Divider>
 
         <div class="demo-sidebar">
             <Space>
-                <Button onClick={() => { sidebarMode = 'main'; sidebarVisible = true; }}>打开主视图</Button>
-                <Button onClick={() => { sidebarMode = 'code'; sidebarVisible = true; }}>打开代码详情</Button>
-                <Button onClick={() => { sidebarMode = 'file'; sidebarVisible = true; }}>打开文件详情</Button>
+                <Button onClick={() => { sidebarMode.value = 'main'; sidebarVisible.value = true; }}>打开主视图</Button>
+                <Button onClick={() => { sidebarMode.value = 'code'; sidebarVisible.value = true; }}>打开代码详情</Button>
+                <Button onClick={() => { sidebarMode.value = 'file'; sidebarVisible.value = true; }}>打开文件详情</Button>
             </Space>
-            <div class="demo-sidebar-backward-log">{sidebarBackWardLog}</div>
+            <div class="demo-sidebar-backward-log">{sidebarBackWardLog.value}</div>
 
             <Sidebar
                 visible={sidebarVisible}
                 mode={sidebarMode}
                 title="AI 助手"
-                detailContent={sidebarMode === 'code' ? sidebarCodeDetail : sidebarMode === 'file' ? sidebarFileDetail : undefined}
+                detailContent={track(() => sidebarMode.value === 'code' ? sidebarCodeDetail : sidebarMode.value === 'file' ? sidebarFileDetail : undefined)}
                 options={[
                     { key: 'mcp', name: 'MCP 工具配置' },
                     { key: 'annotation', name: '引用溯源' },
@@ -6809,10 +7162,10 @@ export function App() @{
                         />
                     </div>
                 )}
-                onCancel={() => { sidebarVisible = false; }}
+                onCancel={() => { sidebarVisible.value = false; }}
                 onBackWard={() => {
-                    sidebarBackWardLog = `返回触发：${sidebarMode}`;
-                    sidebarMode = 'main';
+                    sidebarBackWardLog.value = `返回触发：${sidebarMode.value}`;
+                    sidebarMode.value = 'main';
                 }}
             />
         </div>
@@ -6825,7 +7178,7 @@ export function App() @{
                 roleConfig={{ user: { name: '我' }, assistant: { name: 'Lotus AI' } }}
                 hints={['介绍一下 lotus 组件库', '帮我写一段 TypeScript 代码']}
                 showReset={true}
-                onChatsChange={(next: AiDialogueMessage[]) => { aiDialogueMessages = next; }}
+                onChatsChange={(next: AiDialogueMessage[]) => { aiDialogueMessages.value = next; }}
                 onMessageGoodFeedback={() => console.log('good feedback')}
                 onMessageBadFeedback={() => console.log('bad feedback')}
                 getAiChatDialogueApi={(api: AiChatDialogueApi) => { aiDialogueApi = api; }}
@@ -6842,8 +7195,8 @@ export function App() @{
                     aiStreamState = result?.nextState ?? null;
                     const message = result?.message;
                     if (message) {
-                        aiDialogueMessages = [...aiDialogueMessages, { ...message, id: 'ai-stream-demo' }];
-                        aiStreamingLog = '流式消息已开始';
+                        aiDialogueMessages.value = [...aiDialogueMessages.value, { ...message, id: 'ai-stream-demo' }];
+                        aiStreamingLog.value = '流式消息已开始';
                     }
                 }}
             >模拟流式回复开始</Button>
@@ -6854,8 +7207,8 @@ export function App() @{
                     aiStreamState = result?.nextState ?? null;
                     const message = result?.message;
                     if (message) {
-                        aiDialogueMessages = aiDialogueMessages.map((m) => (m.id === 'ai-stream-demo' ? { ...message, id: 'ai-stream-demo' } : m));
-                        aiStreamingLog = '流式消息已追加增量';
+                        aiDialogueMessages.value = aiDialogueMessages.value.map((m) => (m.id === 'ai-stream-demo' ? { ...message, id: 'ai-stream-demo' } : m));
+                        aiStreamingLog.value = '流式消息已追加增量';
                     }
                 }}
             >追加流式增量</Button>
@@ -6866,14 +7219,14 @@ export function App() @{
                     aiStreamState = result?.nextState ?? null;
                     const message = result?.message;
                     if (message) {
-                        aiDialogueMessages = aiDialogueMessages.map((m) => (m.id === 'ai-stream-demo' ? { ...message, id: 'ai-stream-demo' } : m));
-                        aiStreamingLog = '流式消息已完成（回归防护：aria-live 应从生成期间的 off 恢复为 polite，详见 specs 踩坑记录）';
+                        aiDialogueMessages.value = aiDialogueMessages.value.map((m) => (m.id === 'ai-stream-demo' ? { ...message, id: 'ai-stream-demo' } : m));
+                        aiStreamingLog.value = '流式消息已完成（回归防护：aria-live 应从生成期间的 off 恢复为 polite，详见 specs 踩坑记录）';
                     }
                 }}
             >标记流式完成</Button>
             <Button onClick={() => aiDialogueApi?.scrollToTop()}>滚动到顶部</Button>
             <Button onClick={() => aiDialogueApi?.scrollToBottom()}>滚动到底部</Button>
-            <span class="demo-ai-streaming-log">{aiStreamingLog}</span>
+            <span class="demo-ai-streaming-log">{aiStreamingLog.value}</span>
         </div>
 
         <Divider>AiChatInput：AI 输入框</Divider>
@@ -6889,7 +7242,7 @@ export function App() @{
                 suggestions={['介绍一下 lotus 组件库', '帮我写一段 TypeScript 代码']}
                 onSuggestClick={(s) => aiInputApi?.setContent(typeof s === 'string' ? s : s.content)}
                 references={aiInputReferences}
-                onReferenceDelete={(r) => { aiInputReferences = aiInputReferences.filter((x) => x.id !== r.id); }}
+                onReferenceDelete={(r) => { aiInputReferences.value = aiInputReferences.value.filter((x) => x.id !== r.id); }}
                 showTemplateButton={true}
                 renderTemplate={(skill, onTemplateClick) => (
                     <div style={{ padding: '8px' }}>
@@ -6904,14 +7257,14 @@ export function App() @{
                 onMcpConfigureClick={() => console.log('mcp configure clicked')}
                 uploadProps={{ action: '/api/upload' }}
                 generating={aiInputGenerating}
-                onStopGenerate={() => { aiInputGenerating = false; }}
+                onStopGenerate={() => { aiInputGenerating.value = false; }}
                 onMessageSend={(message: AiInputMessageContent) => {
-                    aiInputSentLog = JSON.stringify(message);
-                    aiInputGenerating = true;
+                    aiInputSentLog.value = JSON.stringify(message);
+                    aiInputGenerating.value = true;
                 }}
                 getAiChatInputApi={(api: AiChatInputApi) => { aiInputApi = api; }}
             />
-            <div class="demo-ai-input-sent-log" style={{ marginTop: '8px', fontSize: '12px', color: 'var(--lotus-color-text-2)', wordBreak: 'break-all' }}>{aiInputSentLog}</div>
+            <div class="demo-ai-input-sent-log" style={{ marginTop: '8px', fontSize: '12px', color: 'var(--lotus-color-text-2)', wordBreak: 'break-all' }}>{aiInputSentLog.value}</div>
         </div>
 
         <Divider>Chart：图表（柱状/折线/面积/饼图/漏斗/雷达）</Divider>
@@ -6989,11 +7342,11 @@ export function App() @{
                 width="100%"
                 height="100%"
                 aria-label="Chart 事件回调示例"
-                onClick={({ datum }) => { chartEventLog = `点击：${JSON.stringify(datum)}`; }}
-                onHover={({ datum }) => { chartEventLog = `悬浮：${JSON.stringify(datum)}`; }}
+                onClick={({ datum }) => { chartEventLog.value = `点击：${JSON.stringify(datum)}`; }}
+                onHover={({ datum }) => { chartEventLog.value = `悬浮：${JSON.stringify(datum)}`; }}
             />
         </div>
-        <TypographyText type="secondary" aria-label="Chart 事件日志">{chartEventLog}</TypographyText>
+        <TypographyText type="secondary" aria-label="Chart 事件日志">{chartEventLog.value}</TypographyText>
 
         <Divider>Chart：导出图片按钮</Divider>
 
@@ -7007,10 +7360,10 @@ export function App() @{
                 aria-label="Chart 导出图片示例"
                 showExportButton
                 exportFileName="lotus-chart-demo"
-                onExport={() => { chartExportLog = '已触发导出'; }}
+                onExport={() => { chartExportLog.value = '已触发导出'; }}
             />
         </div>
-        <TypographyText type="secondary" aria-label="Chart 导出日志">{chartExportLog}</TypographyText>
+        <TypographyText type="secondary" aria-label="Chart 导出日志">{chartExportLog.value}</TypographyText>
 
         <Divider>Chart：loading / 空数据态</Divider>
 
@@ -7036,7 +7389,7 @@ export function App() @{
                     aria-label="Chart 空数据示例"
                 />
             </div>
-            <Button onClick={() => { chartLoading = !chartLoading; }}>切换 Chart 加载态</Button>
+            <Button onClick={() => { chartLoading.value = !chartLoading.value; }}>切换 Chart 加载态</Button>
         </Space>
     </div>
     <BackTop visibilityHeight={200} aria-label="回到顶部（playground 演示）" onClick={() => console.log('back-top clicked')} />

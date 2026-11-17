@@ -26,7 +26,7 @@ function handleItemClick(event: MouseEvent, item: AnnotationItem, onClick?: (eve
  * CodeContent 同一容器模式）。video 类型叠加播放图标+`formatVideoTime`
  * 时长角标（跨组件复用 VideoPlayer 已验证的时间格式化纯函数）。
  */
-export function Annotation(&{ info, activeKey, onChange, onClick, renderItem, class: className, style }: AnnotationProps) @{
+export function Annotation({ info, activeKey, onChange, onClick, renderItem, class: className, style }: AnnotationProps) @{
     function handleChange(keys: string[]) {
         onChange?.(keys);
     }

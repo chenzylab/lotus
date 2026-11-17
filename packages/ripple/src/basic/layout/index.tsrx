@@ -11,19 +11,21 @@ export interface LayoutProps {
      * 这是在 Ripple 约束下的诚实设计取舍，不是简化阉割。
      */
     hasSider?: boolean;
+    /** 渲染的 HTML 标签，默认 section。 */
+    tagName?: keyof HTMLElementTagNameMap;
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
     role?: string;
 }
 
-export function Layout(&{ children, hasSider = false, style, class: className, 'aria-label': ariaLabel, role }: LayoutProps) @{
+export function Layout({ children, hasSider = false, tagName = 'section', style, class: className, 'aria-label': ariaLabel, role }: LayoutProps) @{
     const classes = ['lotus-layout', hasSider ? 'lotus-layout-has-sider' : '', className ?? ''].filter(Boolean).join(' ');
 
     <>
-        <section class={classes} style={style} aria-label={ariaLabel} role={role}>
+        <{tagName} class={classes} style={style} aria-label={ariaLabel} role={role}>
             {children}
-        </section>
+        </{tagName}>
 
         <style>
             .lotus-layout {
@@ -43,16 +45,18 @@ export function Layout(&{ children, hasSider = false, style, class: className, '
 
 export interface LayoutSectionProps {
     children?: any;
+    /** 渲染的 HTML 标签，Header/Footer/Content 默认分别为 header/footer/main。 */
+    tagName?: keyof HTMLElementTagNameMap;
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
     role?: string;
 }
 
-export function Header(&{ children, style, class: className, 'aria-label': ariaLabel, role }: LayoutSectionProps) @{
+export function Header({ children, tagName = 'header', style, class: className, 'aria-label': ariaLabel, role }: LayoutSectionProps) @{
     const classes = ['lotus-layout-header', className ?? ''].filter(Boolean).join(' ');
     <>
-        <header class={classes} style={style} aria-label={ariaLabel} role={role}>{children}</header>
+        <{tagName} class={classes} style={style} aria-label={ariaLabel} role={role}>{children}</{tagName}>
         <style>
             .lotus-layout-header {
                 box-sizing: border-box;
@@ -62,10 +66,10 @@ export function Header(&{ children, style, class: className, 'aria-label': ariaL
     </>
 }
 
-export function Footer(&{ children, style, class: className, 'aria-label': ariaLabel, role }: LayoutSectionProps) @{
+export function Footer({ children, tagName = 'footer', style, class: className, 'aria-label': ariaLabel, role }: LayoutSectionProps) @{
     const classes = ['lotus-layout-footer', className ?? ''].filter(Boolean).join(' ');
     <>
-        <footer class={classes} style={style} aria-label={ariaLabel} role={role}>{children}</footer>
+        <{tagName} class={classes} style={style} aria-label={ariaLabel} role={role}>{children}</{tagName}>
         <style>
             .lotus-layout-footer {
                 box-sizing: border-box;
@@ -75,10 +79,10 @@ export function Footer(&{ children, style, class: className, 'aria-label': ariaL
     </>
 }
 
-export function Content(&{ children, style, class: className, 'aria-label': ariaLabel, role }: LayoutSectionProps) @{
+export function Content({ children, tagName = 'main', style, class: className, 'aria-label': ariaLabel, role }: LayoutSectionProps) @{
     const classes = ['lotus-layout-content', className ?? ''].filter(Boolean).join(' ');
     <>
-        <main class={classes} style={style} aria-label={ariaLabel} role={role}>{children}</main>
+        <{tagName} class={classes} style={style} aria-label={ariaLabel} role={role}>{children}</{tagName}>
         <style>
             .lotus-layout-content {
                 box-sizing: border-box;
@@ -101,7 +105,7 @@ export interface SiderProps {
     role?: string;
 }
 
-export function Sider(&{ children, breakpoint, onBreakpoint, style, class: className, 'aria-label': ariaLabel, role }: SiderProps) @{
+export function Sider({ children, breakpoint, onBreakpoint, style, class: className, 'aria-label': ariaLabel, role }: SiderProps) @{
     // 只在挂载时注册一次断点订阅、卸载时清理，不依赖任何响应式 state（同 Grid Row 的
     // untrack 范式，详见 specs/cross-cutting/foundation-adapter-pattern.md 踩坑记录）。
     effect(() => {

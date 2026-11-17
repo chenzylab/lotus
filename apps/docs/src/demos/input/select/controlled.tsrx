@@ -8,15 +8,15 @@ const options: SelectOptionData[] = [
 ];
 
 export function SelectControlledDemo() @{
-    let &[value] = track<string>('douyin');
+    const value = track<string>('douyin');
 
     <Space>
         <Select
             optionList={options}
             value={value}
-            onChange={(next) => { if (typeof next === 'string') value = next; }}
+            onChange={(next) => { if (typeof next === 'string') value.value = next; }}
             aria-label="受控示例"
         />
-        <Button onClick={() => { value = value === 'douyin' ? 'xigua' : 'douyin'; }}>切换</Button>
+        <Button onClick={() => { value.value = value.value === 'douyin' ? 'xigua' : 'douyin'; }}>切换</Button>
     </Space>
 }

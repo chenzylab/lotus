@@ -16,7 +16,7 @@ function mockUploadRequest(args: CustomRequestArgs) {
 }
 
 export function PictureUploadDemo() @{
-    let &[fileList] = track<FileItem[]>([]);
+    const fileList = track<FileItem[]>([]);
 
     <Upload
         action="https://example.com/upload"
@@ -25,7 +25,7 @@ export function PictureUploadDemo() @{
         multiple
         accept="image/*"
         fileList={fileList}
-        onChange={(list) => { fileList = list; }}
+        onChange={(list) => { fileList.value = list; }}
         aria-label="Upload 图片墙"
     />
 }

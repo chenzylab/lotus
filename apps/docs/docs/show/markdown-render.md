@@ -32,6 +32,7 @@ import { MarkdownRender } from '@lotus/ripple';
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | class | 类名 | string | 无 |
+| components | 按标签名覆盖渲染，组件收到元素属性 + `className` + `children`（`code` 为纯文本）+ 原始 hast `node`；覆盖 `code` 时代码块不再包外层 `pre` | `Record<string, Component>` | 无 |
 | raw | Markdown 原文 | string | `''` |
 | rehypePlugins | 额外的 rehype 插件（hast 阶段） | `UnifiedPluginEntry[]` | 无 |
 | remarkGfm | 是否启用 GFM 扩展语法 | boolean | `true` |

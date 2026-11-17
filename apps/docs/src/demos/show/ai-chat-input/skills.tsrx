@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { AiChatInput, TypographyText } from '@lotus/ripple';
 
 export function SkillsAiChatInputDemo() @{
-    let &[skillLog] = track<string>('');
+    const skillLog = track<string>('');
 
     <div style={{ maxWidth: '480px' }}>
         <AiChatInput
@@ -12,8 +12,8 @@ export function SkillsAiChatInputDemo() @{
                 { value: 'translate', label: '翻译' },
                 { value: 'summarize', label: '总结' },
             ]}
-            onSkillChange={(skill) => { skillLog = `已选择技能：${skill.label}`; }}
+            onSkillChange={(skill) => { skillLog.value = `已选择技能：${skill.label}`; }}
         />
-        <TypographyText type="secondary">{skillLog}</TypographyText>
+        <TypographyText type="secondary">{skillLog.value}</TypographyText>
     </div>
 }

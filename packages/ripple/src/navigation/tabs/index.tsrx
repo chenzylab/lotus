@@ -8,6 +8,7 @@ import { IconChevronLeft, IconChevronRight } from '@lotus/icons';
 import { TabsContext, type TabsRegisteredPane } from './tabs-context.js';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export { TabPane } from './pane.tsrx';
 export type { TabPaneProps } from './pane.tsrx';
@@ -36,9 +37,9 @@ export interface TabsMoreConfig {
 export interface TabsProps {
     /** 声明式 tab 数组写法；也可以省略此项，改用嵌套的 `<TabPane>` 子组件声明式
      * 写法（二选一，对齐 Radio 既支持 options 也支持 children 的先例）。 */
-    tabList?: TabItem[];
+    tabList?: MaybeTracked<TabItem[]>;
     children?: any;
-    activeKey?: string;
+    activeKey?: MaybeTracked<string>;
     defaultActiveKey?: string;
     type?: TabsType;
     tabPosition?: TabsPosition;
@@ -84,7 +85,7 @@ function panesFromTabList(tabList: TabItem[]): TabItemMeta[] {
 
 interface TabButtonProps {
     pane: TabItemMeta;
-    displayActiveKey: string;
+    displayActiveKey: MaybeTracked<string>;
     closeTabLabel: string;
     onTabClick: (itemKey: string, event: MouseEvent) => void;
     onTabClose: (itemKey: string, event: MouseEvent) => void;
@@ -93,19 +94,20 @@ interface TabButtonProps {
 
 /** 单个 tab 按钮渲染，抽成独立组件供 OverflowList 的 visibleItemRenderer/
  * 直接渲染两条路径共用（对齐 Select/Cascader 已验证的同一模式）。 */
-function TabButton(&{ pane, displayActiveKey, closeTabLabel, onTabClick, onTabClose, onKeyDownTab }: TabButtonProps) @{
+function TabButton({ pane, displayActiveKey: displayActiveKeyProp, closeTabLabel, onTabClick, onTabClose, onKeyDownTab }: TabButtonProps) @{
+    const displayActiveKey = track(() => resolveProp(displayActiveKeyProp));
     <div
         id={`lotus-tab-${pane.itemKey}`}
         class={[
             'lotus-tabs-tab',
-            displayActiveKey === pane.itemKey ? 'lotus-tabs-tab-active' : '',
+            displayActiveKey.value === pane.itemKey ? 'lotus-tabs-tab-active' : '',
             pane.disabled ? 'lotus-tabs-tab-disabled' : '',
         ].filter(Boolean).join(' ')}
         role="tab"
-        aria-selected={displayActiveKey === pane.itemKey}
+        aria-selected={displayActiveKey.value === pane.itemKey}
         aria-disabled={!!pane.disabled}
         aria-controls={`lotus-tabpanel-${pane.itemKey}`}
-        tabIndex={displayActiveKey === pane.itemKey ? 0 : -1}
+        tabIndex={displayActiveKey.value === pane.itemKey ? 0 : -1}
         onClick={(event: MouseEvent) => !pane.disabled && onTabClick(pane.itemKey, event)}
         onKeyDown={(event: KeyboardEvent) => !pane.disabled && onKeyDownTab(pane.itemKey, event)}
     >
@@ -126,7 +128,7 @@ function TabButton(&{ pane, displayActiveKey, closeTabLabel, onTabClick, onTabCl
 }
 
 interface OverflowRestMenuProps {
-    overflowPanes: TabItemMeta[];
+    overflowPanes: MaybeTracked<TabItemMeta[]>;
     showRestInDropdown: boolean;
     more?: number | TabsMoreConfig;
     dropdownProps?: Record<string, any>;
@@ -136,7 +138,8 @@ interface OverflowRestMenuProps {
 
 /** 被滚动隐藏的 tab 集合的下拉菜单入口，对齐 Semi showRestInDropdown 语义：
  * 滚动隐藏不等于不可达，仍可通过下拉菜单直接跳转，不强制用户来回点箭头。 */
-function OverflowRestMenu(&{ overflowPanes, showRestInDropdown, more, dropdownProps, closeTabLabel, onTabClick }: OverflowRestMenuProps) @{
+function OverflowRestMenu({ overflowPanes: overflowPanesProp, showRestInDropdown, more, dropdownProps, closeTabLabel, onTabClick }: OverflowRestMenuProps) @{
+    const overflowPanes = track(() => resolveProp(overflowPanesProp));
     <>
         @if (showRestInDropdown) {
             <Dropdown
@@ -145,7 +148,7 @@ function OverflowRestMenu(&{ overflowPanes, showRestInDropdown, more, dropdownPr
                 {...(dropdownProps ?? {})}
                 render={
                     <DropdownMenu>
-                        @for (const pane of overflowPanes; key pane.itemKey) {
+                        @for (const pane of overflowPanes.value; key pane.itemKey) {
                             <DropdownItem disabled={pane.disabled} onClick={(event: MouseEvent) => onTabClick(pane.itemKey, event)}>
                                 {pane.tab}
                             </DropdownItem>
@@ -167,15 +170,17 @@ function OverflowRestMenu(&{ overflowPanes, showRestInDropdown, more, dropdownPr
 
 interface TabsArrowButtonProps {
     direction: 'start' | 'end';
-    disabled: boolean;
+    disabled: MaybeTracked<boolean>;
     onClick: () => void;
+    label: MaybeTracked<string>;
     renderArrow?: (direction: 'start' | 'end', onClick: () => void) => any;
 }
 
 /** 滚动箭头按钮：点击把隐藏在对应方向的最近一项滚动进视口（对齐 Semi
  * TabBar handleArrowClick 的 scrollIntoView 语义，不是把项摘出来隐藏）。
  * 没有内容可滚时禁用但仍占位显示（对齐 Semi renderCollapse 空列表分支）。 */
-function TabsArrowButton(&{ direction, disabled, onClick, renderArrow }: TabsArrowButtonProps) @{
+function TabsArrowButton({ direction, disabled: disabledProp, onClick, label, renderArrow }: TabsArrowButtonProps) @{
+    const disabled = track(() => !!resolveProp(disabledProp));
     <>
         @if (renderArrow) {
             <span style="display:contents">{renderArrow(direction, onClick)}</span>
@@ -183,7 +188,8 @@ function TabsArrowButton(&{ direction, disabled, onClick, renderArrow }: TabsArr
             <button
                 type="button"
                 class={['lotus-tabs-arrow', `lotus-tabs-arrow-${direction}`].join(' ')}
-                disabled={disabled}
+                disabled={disabled.value}
+                aria-label={resolveProp(label)}
                 onClick={onClick}
             >
                 @if (direction === 'start') {
@@ -196,8 +202,8 @@ function TabsArrowButton(&{ direction, disabled, onClick, renderArrow }: TabsArr
     </>
 }
 
-export function Tabs(&{
-    tabList,
+export function Tabs({
+    tabList: tabListProp,
     children,
     activeKey: activeKeyProp,
     defaultActiveKey,
@@ -226,64 +232,65 @@ export function Tabs(&{
     class: className,
     'aria-label': ariaLabel,
 }: TabsProps) @{
+    const tabList = track(() => resolveProp(tabListProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     // 声明式写法下 TabPane 注册进这个 Map；tabList 数组写法直接转换，
     // 不经过这个 Map（两条数据源互斥，tabList 存在时优先，同 Anchor 的
     // links/AnchorLink 二选一先例）。
-    let &[registeredPanes] = track<Map<string, TabsRegisteredPane>>(new Map());
+    const registeredPanes = track<Map<string, TabsRegisteredPane>>(new Map());
 
     function registerPane(pane: TabsRegisteredPane) {
-        const next = new Map(untrack(() => registeredPanes));
+        const next = new Map(untrack(() => registeredPanes.value));
         next.set(pane.itemKey, pane);
-        registeredPanes = next;
+        registeredPanes.value = next;
     }
 
     function unregisterPane(itemKey: string) {
-        const next = new Map(untrack(() => registeredPanes));
+        const next = new Map(untrack(() => registeredPanes.value));
         next.delete(itemKey);
-        registeredPanes = next;
+        registeredPanes.value = next;
     }
 
-    let &[panes] = track<TabItemMeta[]>(() => {
-        if (tabList) return panesFromTabList(tabList);
-        return [...registeredPanes.values()];
+    const panes = track<TabItemMeta[]>(() => {
+        if (tabList.value) return panesFromTabList(tabList.value);
+        return [...registeredPanes.value.values()];
     });
 
     const isControlled = activeKeyProp !== undefined;
     const initialActiveKey = isControlled
-        ? activeKeyProp!
-        : (defaultActiveKey ?? TabsFoundation.resolveDefaultActiveKey(untrack(() => panes)));
+        ? resolveProp(activeKeyProp)!
+        : (defaultActiveKey ?? TabsFoundation.resolveDefaultActiveKey(untrack(() => panes.value)));
 
-    let &[state] = track<TabsState>({ activeKey: initialActiveKey, panes: untrack(() => panes) });
+    const state = track<TabsState>({ activeKey: initialActiveKey, panes: untrack(() => panes.value) });
     // 曾经激活过的 itemKey 集合，用于 lazyRender：一旦渲染过就常驻，不随切换卸载
     // （对齐 Semi TabPane 的 `_active` 语义——懒挂载但挂载后不再卸载）。
-    let &[everActivated] = track<Set<string>>(new Set(initialActiveKey ? [initialActiveKey] : []));
+    const everActivated = track<Set<string>>(new Set(initialActiveKey ? [initialActiveKey] : []));
 
     const foundation = new TabsFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<TabsState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<TabsState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     // panes 数组变化（tabList prop 变化，或声明式 TabPane 增删）时同步进 state，
     // 供 Foundation 的 handleTabClick/resolveArrowNavigation 读取最新的 pane 列表。
     effect(() => {
-        state = { ...untrack(() => state), panes };
+        state.value = { ...untrack(() => state.value), panes: panes.value };
     });
 
     // 受控模式下，视觉激活项直接跟随外部传入的 activeKey，不依赖内部 state.activeKey
     // （同 Switch/Grid 已验证的受控模式范式：Foundation 受控分支不改写 state）。
-    let &[displayActiveKey] = track<string>(() => (isControlled ? activeKeyProp! : state.activeKey));
+    const displayActiveKey = track<string>(() => (isControlled ? resolveProp(activeKeyProp)! : state.value.activeKey));
 
-    let &[, tabsContextValue] = track(() => ({
-        activeKey: displayActiveKey,
+    const tabsContextValue = track(() => ({
+        activeKey: displayActiveKey.value,
         registerPane,
         unregisterPane,
     }));
     TabsContext.set(tabsContextValue);
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-tabs',
             `lotus-tabs-${type}`,
@@ -298,8 +305,8 @@ export function Tabs(&{
     const handleTabClick = (itemKey: string, event: MouseEvent) => {
         foundation.handleTabClick(itemKey, isControlled, onChange);
         onTabClick?.(itemKey, event);
-        if (!untrack(() => everActivated).has(itemKey)) {
-            everActivated = new Set(untrack(() => everActivated)).add(itemKey);
+        if (!untrack(() => everActivated.value).has(itemKey)) {
+            everActivated.value = new Set(untrack(() => everActivated.value)).add(itemKey);
         }
     };
 
@@ -333,26 +340,26 @@ export function Tabs(&{
 
     const shouldRenderPane = (itemKey: string): boolean => {
         if (!lazyRender) return true;
-        return untrack(() => everActivated).has(itemKey);
+        return untrack(() => everActivated.value).has(itemKey);
     };
 
     // ===================== 溢出滚动（collapsible + arrowPosition，对齐 Semi
     // TabBar renderMode="scroll" 语义：tab 栏本身可横向滚动，箭头把滚动位置
     // 移动到下一个隐藏项，不是把溢出项摘掉塞进下拉菜单隐藏） =====================
 
-    let &[shouldCollapseAuto] = track<boolean>(false);
-    let &[effectiveCollapsible] = track<boolean>(() => (collapsible === 'auto' ? shouldCollapseAuto : !!collapsible));
+    const shouldCollapseAuto = track<boolean>(false);
+    const effectiveCollapsible = track<boolean>(() => (collapsible === 'auto' ? shouldCollapseAuto.value : !!collapsible));
 
     let tabBarNode: HTMLElement | null = null;
-    let &[scrollLeft] = track<number>(0);
-    let &[viewportWidth] = track<number>(0);
-    let &[itemRects] = track<TabItemRect[]>([]);
+    const scrollLeft = track<number>(0);
+    const viewportWidth = track<number>(0);
+    const itemRects = track<TabItemRect[]>([]);
 
     function measureItemRects(): TabItemRect[] {
         if (!tabBarNode) return [];
         const scroller = tabBarNode.querySelector('.lotus-tabs-bar-scroller') as HTMLElement | null;
         if (!scroller) return [];
-        return panes.map((pane) => {
+        return panes.value.map((pane) => {
             // 测量对象是 [data-tab-key] 包裹 span 内部实际渲染的 .lotus-tabs-tab——
             // 包裹 span 是 display:contents（不生成盒子，offsetLeft/offsetWidth
             // 恒为 0，真机验证已确认此坑），必须测量真正参与布局的子元素。
@@ -364,10 +371,10 @@ export function Tabs(&{
 
     function remeasure() {
         untrack(() => {
-            itemRects = measureItemRects();
+            itemRects.value = measureItemRects();
             if (tabBarNode) {
-                viewportWidth = tabBarNode.clientWidth;
-                scrollLeft = tabBarNode.querySelector('.lotus-tabs-bar-scroller')?.scrollLeft ?? 0;
+                viewportWidth.value = tabBarNode.clientWidth;
+                scrollLeft.value = tabBarNode.querySelector('.lotus-tabs-bar-scroller')?.scrollLeft ?? 0;
             }
         });
     }
@@ -379,10 +386,10 @@ export function Tabs(&{
         if (typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver(() => {
             remeasure();
-            if (collapsible === 'auto' && !untrack(() => shouldCollapseAuto)) {
+            if (collapsible === 'auto' && !untrack(() => shouldCollapseAuto.value)) {
                 const scroller = node.querySelector('.lotus-tabs-bar-scroller') as HTMLElement | null;
                 if (scroller && scroller.scrollWidth > scroller.clientWidth + 1) {
-                    shouldCollapseAuto = true;
+                    shouldCollapseAuto.value = true;
                 }
             }
         });
@@ -397,57 +404,61 @@ export function Tabs(&{
         return () => node.removeEventListener('scroll', onScroll);
     }
 
-    let &[overflowState] = track(() => computeOverflowScrollState(itemRects, scrollLeft, viewportWidth));
+    const overflowState = track(() => computeOverflowScrollState(itemRects.value, scrollLeft.value, viewportWidth.value));
 
     function scrollToStart() {
         const scroller = tabBarNode?.querySelector('.lotus-tabs-bar-scroller') as HTMLElement | null;
-        const target = resolveScrollToStart(itemRects, overflowState.hiddenStart);
+        const target = resolveScrollToStart(itemRects.value, overflowState.value.hiddenStart);
         if (!scroller || target === null) return;
         scroller.scrollTo({ left: target, behavior: 'smooth' });
     }
 
     function scrollToEnd() {
         const scroller = tabBarNode?.querySelector('.lotus-tabs-bar-scroller') as HTMLElement | null;
-        const target = resolveScrollToEnd(itemRects, overflowState.hiddenEnd, viewportWidth);
+        const target = resolveScrollToEnd(itemRects.value, overflowState.value.hiddenEnd, viewportWidth.value);
         if (!scroller || target === null) return;
         scroller.scrollTo({ left: target, behavior: 'smooth' });
     }
 
-    let &[forcedOverflowCount] = track<number>(() => typeof more === 'number' ? more : (typeof more === 'object' ? more.count : 0));
+    const forcedOverflowCount = track<number>(() => typeof more === 'number' ? more : (typeof more === 'object' ? more.count : 0));
     // 显式指定 more 时，强制把末尾 forcedOverflowCount 个 tab 视为隐藏（不管实际
     // 滚动状态如何），对齐 Semi more 语义——常用于"固定只展示前 N 个，其余一律
     // 收进下拉菜单"的场景，与 collapsible 的按需折叠是两种独立触发路径。
-    let &[hiddenEndKeys] = track<string[]>(() => {
-        if (forcedOverflowCount > 0) return panes.slice(Math.max(0, panes.length - forcedOverflowCount)).map((p) => p.itemKey);
-        return overflowState.hiddenEnd;
+    const hiddenEndKeys = track<string[]>(() => {
+        if (forcedOverflowCount.value > 0) return panes.value.slice(Math.max(0, panes.value.length - forcedOverflowCount.value)).map((p) => p.itemKey);
+        return overflowState.value.hiddenEnd;
     });
 
     effect(() => {
-        const visible = new Set(panes.map((p) => p.itemKey).filter((k) => !overflowState.hiddenStart.includes(k) && !hiddenEndKeys.includes(k)));
+        const visible = new Set(panes.value.map((p) => p.itemKey).filter((k) => !overflowState.value.hiddenStart.includes(k) && !hiddenEndKeys.value.includes(k)));
         onVisibleTabsChange?.(visible);
     });
 
+    // tablist 只能包含 tab：滚动箭头/更多下拉/tabBarExtraContent 存在时，tablist 角色下沉到只装 tab 的内层容器
+    const orientation = tabPosition === 'left' ? 'vertical' : 'horizontal';
+    const tabBarIsTablist = track(() => !effectiveCollapsible.value && !tabBarExtraContent);
+
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
             <div
-                class={['lotus-tabs-bar', effectiveCollapsible ? 'lotus-tabs-bar-collapsible' : '', tabBarClassName ?? ''].filter(Boolean).join(' ')}
+                class={['lotus-tabs-bar', effectiveCollapsible.value ? 'lotus-tabs-bar-collapsible' : '', tabBarClassName ?? ''].filter(Boolean).join(' ')}
                 style={tabBarStyle}
-                role="tablist"
-                aria-orientation={tabPosition === 'left' ? 'vertical' : 'horizontal'}
+                role={tabBarIsTablist.value ? 'tablist' : undefined}
+                aria-orientation={tabBarIsTablist.value ? orientation : undefined}
                 ref={handleTabBarRef}
             >
-                @if (effectiveCollapsible) {
+                @if (effectiveCollapsible.value) {
                     <>
                     @if (arrowPosition === 'start' || arrowPosition === 'both') {
-                        <TabsArrowButton direction="start" renderArrow={renderArrow} disabled={overflowState.hiddenStart.length === 0} onClick={scrollToStart} />
+                        <TabsArrowButton direction="start" label={track(() => locale.value.Tabs.scrollPrev)} renderArrow={renderArrow} disabled={track(() => overflowState.value.hiddenStart.length === 0)} onClick={scrollToStart} />
                     }
-                    <div class="lotus-tabs-bar-scroller" ref={handleScrollerRef}>
-                        @for (const pane of panes; key pane.itemKey) {
+                    <div class="lotus-tabs-bar-scroller" role="tablist" aria-orientation={orientation} ref={handleScrollerRef}>
+                        @for (const pane of panes.value; key pane.itemKey) {
                             <span data-tab-key={pane.itemKey} style="display:contents">
                                 <TabButton
                                     pane={pane}
                                     displayActiveKey={displayActiveKey}
-                                    closeTabLabel={locale.Tabs.closeTab}
+                                    closeTabLabel={locale.value.Tabs.closeTab}
                                     onTabClick={handleTabClick}
                                     onTabClose={handleTabClose}
                                     onKeyDownTab={handleKeyDown}
@@ -456,30 +467,43 @@ export function Tabs(&{
                         }
                     </div>
                     @if (arrowPosition === 'end' || arrowPosition === 'both') {
-                        <TabsArrowButton direction="end" renderArrow={renderArrow} disabled={hiddenEndKeys.length === 0} onClick={scrollToEnd} />
+                        <TabsArrowButton direction="end" label={track(() => locale.value.Tabs.scrollNext)} renderArrow={renderArrow} disabled={track(() => hiddenEndKeys.value.length === 0)} onClick={scrollToEnd} />
                     }
-                    @if (showRestInDropdown && hiddenEndKeys.length > 0) {
+                    @if (showRestInDropdown && hiddenEndKeys.value.length > 0) {
                         <OverflowRestMenu
-                            overflowPanes={panes.filter((p) => hiddenEndKeys.includes(p.itemKey))}
+                            overflowPanes={track(() => panes.value.filter((p) => hiddenEndKeys.value.includes(p.itemKey)))}
                             showRestInDropdown={showRestInDropdown}
                             more={more}
                             dropdownProps={dropdownProps}
-                            closeTabLabel={locale.Tabs.closeTab}
+                            closeTabLabel={locale.value.Tabs.closeTab}
                             onTabClick={handleTabClick}
                         />
                     }
                     </>
-                } @else {
-                    @for (const pane of panes; key pane.itemKey) {
+                } @else if (tabBarIsTablist.value) {
+                    @for (const pane of panes.value; key pane.itemKey) {
                         <TabButton
                             pane={pane}
                             displayActiveKey={displayActiveKey}
-                            closeTabLabel={locale.Tabs.closeTab}
+                            closeTabLabel={locale.value.Tabs.closeTab}
                             onTabClick={handleTabClick}
                             onTabClose={handleTabClose}
                             onKeyDownTab={handleKeyDown}
                         />
                     }
+                } @else {
+                    <div class="lotus-tabs-bar-list" role="tablist" aria-orientation={orientation}>
+                        @for (const pane of panes.value; key pane.itemKey) {
+                            <TabButton
+                                pane={pane}
+                                displayActiveKey={displayActiveKey}
+                                closeTabLabel={locale.value.Tabs.closeTab}
+                                onTabClick={handleTabClick}
+                                onTabClose={handleTabClose}
+                                onKeyDownTab={handleKeyDown}
+                            />
+                        }
+                    </div>
                 }
                 @if (tabBarExtraContent) {
                     <div class="lotus-tabs-bar-extra">{tabBarExtraContent}</div>
@@ -487,22 +511,22 @@ export function Tabs(&{
             </div>
 
             <div class="lotus-tabs-content" style={contentStyle}>
-                @if (tabList) {
-                    @for (const item of tabList; key item.itemKey) {
+                @if (tabList.value) {
+                    @for (const item of tabList.value; key item.itemKey) {
                         @if (keepDOM) {
                             <div
                                 id={`lotus-tabpanel-${item.itemKey}`}
                                 class={['lotus-tabs-pane', tabPaneMotion ? 'lotus-tabs-pane-motion' : ''].filter(Boolean).join(' ')}
                                 role="tabpanel"
-                                aria-hidden={displayActiveKey !== item.itemKey}
-                                style={{ display: displayActiveKey === item.itemKey ? '' : 'none' }}
+                                aria-hidden={displayActiveKey.value !== item.itemKey}
+                                style={{ display: displayActiveKey.value === item.itemKey ? '' : 'none' }}
                             >
                                 @if (shouldRenderPane(item.itemKey)) {
                                     <{item.render} />
                                 }
                             </div>
                         } @else {
-                            @if (displayActiveKey === item.itemKey) {
+                            @if (displayActiveKey.value === item.itemKey) {
                                 <div id={`lotus-tabpanel-${item.itemKey}`} class="lotus-tabs-pane" role="tabpanel">
                                     <{item.render} />
                                 </div>
@@ -546,7 +570,7 @@ export function Tabs(&{
                 margin-inline-end: var(--lotus-spacing-base);
             }
 
-            .lotus-tabs-tab {
+            .lotus-tabs :global(.lotus-tabs-tab) {
                 display: inline-flex;
                 align-items: center;
                 gap: 4px;
@@ -559,56 +583,56 @@ export function Tabs(&{
                 white-space: nowrap;
             }
 
-            .lotus-tabs-small .lotus-tabs-tab {
+            .lotus-tabs-small :global(.lotus-tabs-tab) {
                 padding: var(--lotus-spacing-tight) var(--lotus-spacing-tight);
                 font-size: var(--lotus-font-label-size);
             }
 
-            .lotus-tabs-tab:hover:not(.lotus-tabs-tab-disabled) {
+            .lotus-tabs :global(.lotus-tabs-tab:hover:not(.lotus-tabs-tab-disabled)) {
                 color: var(--lotus-color-text-0);
             }
 
-            .lotus-tabs-tab-disabled {
+            .lotus-tabs :global(.lotus-tabs-tab-disabled) {
                 color: var(--lotus-color-disabled-text);
                 cursor: not-allowed;
             }
 
-            .lotus-tabs-line .lotus-tabs-tab-active {
+            .lotus-tabs-line :global(.lotus-tabs-tab-active) {
                 color: var(--lotus-color-primary);
                 font-weight: var(--lotus-font-weight-semibold);
             }
 
-            .lotus-tabs-line.lotus-tabs-top .lotus-tabs-tab-active {
+            .lotus-tabs-line.lotus-tabs-top :global(.lotus-tabs-tab-active) {
                 box-shadow: inset 0 -2px 0 0 var(--lotus-color-primary);
             }
 
-            .lotus-tabs-line.lotus-tabs-left .lotus-tabs-tab-active {
+            .lotus-tabs-line.lotus-tabs-left :global(.lotus-tabs-tab-active) {
                 box-shadow: inset 2px 0 0 0 var(--lotus-color-primary);
             }
 
-            .lotus-tabs-card .lotus-tabs-tab {
+            .lotus-tabs-card :global(.lotus-tabs-tab) {
                 border: 1px solid var(--lotus-color-border);
                 border-radius: var(--lotus-border-radius-small) var(--lotus-border-radius-small) 0 0;
                 background: var(--lotus-color-bg-2);
             }
 
-            .lotus-tabs-card .lotus-tabs-tab-active {
+            .lotus-tabs-card :global(.lotus-tabs-tab-active) {
                 background: var(--lotus-color-bg-1);
                 border-bottom-color: transparent;
                 color: var(--lotus-color-text-0);
             }
 
-            .lotus-tabs-button .lotus-tabs-tab {
+            .lotus-tabs-button :global(.lotus-tabs-tab) {
                 border-radius: var(--lotus-border-radius-full);
                 background: transparent;
             }
 
-            .lotus-tabs-button .lotus-tabs-tab-active {
+            .lotus-tabs-button :global(.lotus-tabs-tab-active) {
                 background: var(--lotus-color-fill-1);
                 color: var(--lotus-color-text-0);
             }
 
-            .lotus-tabs-tab-close {
+            .lotus-tabs :global(.lotus-tabs-tab-close) {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -617,7 +641,7 @@ export function Tabs(&{
                 line-height: 1;
             }
 
-            .lotus-tabs-tab-close:hover {
+            .lotus-tabs :global(.lotus-tabs-tab-close:hover) {
                 opacity: 1;
             }
 
@@ -635,6 +659,10 @@ export function Tabs(&{
                 overflow: hidden;
                 min-width: 0;
                 align-items: center;
+            }
+
+            .lotus-tabs-bar-list {
+                display: contents;
             }
 
             .lotus-tabs-bar-scroller {
@@ -662,7 +690,7 @@ export function Tabs(&{
                 overflow-y: auto;
             }
 
-            .lotus-tabs-arrow {
+            .lotus-tabs :global(.lotus-tabs-arrow) {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -676,16 +704,16 @@ export function Tabs(&{
                 flex-shrink: 0;
             }
 
-            .lotus-tabs-arrow:hover:not(:disabled) {
+            .lotus-tabs :global(.lotus-tabs-arrow:hover:not(:disabled)) {
                 color: var(--lotus-color-primary);
             }
 
-            .lotus-tabs-arrow:disabled {
+            .lotus-tabs :global(.lotus-tabs-arrow:disabled) {
                 color: var(--lotus-color-disabled-text);
                 cursor: not-allowed;
             }
 
-            .lotus-tabs-more-trigger {
+            .lotus-tabs :global(.lotus-tabs-more-trigger) {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -699,7 +727,7 @@ export function Tabs(&{
                 flex-shrink: 0;
             }
 
-            .lotus-tabs-more-trigger:hover {
+            .lotus-tabs :global(.lotus-tabs-more-trigger:hover) {
                 color: var(--lotus-color-text-0);
             }
 

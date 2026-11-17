@@ -1,6 +1,7 @@
 import { track } from 'ripple';
 import { resolveSteps, type StepItemInput, type StepStatus, type StepsDirection, type StepsSize } from '@lotus/foundation/navigation/steps';
 import { IconTickCircle, IconAlertCircle, IconAlertTriangle, IconChevronRight } from '@lotus/icons';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { StepStatus, StepsDirection, StepsSize, StepItemInput };
 export type StepsType = 'basic' | 'fill' | 'nav';
@@ -8,7 +9,7 @@ export type StepsType = 'basic' | 'fill' | 'nav';
 export interface StepsProps {
     items: StepItemInput[];
     type?: StepsType;
-    current?: number;
+    current?: MaybeTracked<number>;
     defaultCurrent?: number;
     initial?: number;
     status?: StepStatus;
@@ -21,11 +22,17 @@ export interface StepsProps {
     'aria-label'?: string;
 }
 
-function StatusIcon(&{ status, stepNumber }: { status: StepStatus; stepNumber: number }) {
-    if (status === 'error') return <IconAlertCircle />;
-    if (status === 'finish') return <IconTickCircle />;
-    if (status === 'warning') return <IconAlertTriangle />;
-    return <span class="lotus-steps-item-number">{stepNumber + 1}</span>;
+function StatusIcon({ status: statusProp, stepNumber }: { status: MaybeTracked<StepStatus>; stepNumber: number }) @{
+    const status = track(() => resolveProp(statusProp));
+    @if (status.value === 'error') {
+        <IconAlertCircle />
+    } @else if (status.value === 'finish') {
+        <IconTickCircle />
+    } @else if (status.value === 'warning') {
+        <IconAlertTriangle />
+    } @else {
+        <span class="lotus-steps-item-number">{stepNumber + 1}</span>
+    }
 }
 
 /**
@@ -38,7 +45,7 @@ function StatusIcon(&{ status, stepNumber }: { status: StepStatus; stepNumber: n
  * Ripple 无 React.cloneElement，用 items 数组 + 统一渲染取代 children
  * 组合（同 ButtonGroup 先例）。
  */
-export function Steps(&{
+export function Steps({
     items,
     type = 'fill',
     current: currentProp,
@@ -53,19 +60,20 @@ export function Steps(&{
     class: className,
     'aria-label': ariaLabel,
 }: StepsProps) @{
+    const current = track(() => resolveProp(currentProp));
     const isControlled = currentProp !== undefined;
-    let &[state] = track<number>(defaultCurrent);
-    let &[displayCurrent] = track<number>(() => (isControlled ? currentProp! : state));
+    const state = track<number>(defaultCurrent);
+    const displayCurrent = track<number>(() => (isControlled ? current.value! : state.value));
 
-    let &[resolved] = track(() => resolveSteps(items, displayCurrent, status, initial));
+    const resolved = track(() => resolveSteps(items, displayCurrent.value, status, initial));
 
     function handleClick(step: ReturnType<typeof resolveSteps>[number]) {
         if (step.disabled) return;
-        if (!isControlled) state = step.stepNumber;
+        if (!isControlled) state.value = step.stepNumber;
         onChange?.(step.stepNumber);
     }
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-steps',
             `lotus-steps-${type}`,
@@ -79,9 +87,9 @@ export function Steps(&{
     );
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} aria-label={ariaLabel}>
             @if (type === 'nav') {
-                @for (const step of resolved; index i; key step.stepNumber) {
+                @for (const step of resolved.value; index i; key step.stepNumber) {
                     <div
                         role="button"
                         tabIndex={step.disabled ? -1 : 0}
@@ -98,14 +106,14 @@ export function Steps(&{
                             <div class="lotus-steps-item-content">
                                 <div class="lotus-steps-item-title">{step.title}</div>
                             </div>
-                            @if (i !== resolved.length - 1) {
+                            @if (i !== resolved.value.length - 1) {
                                 <div class="lotus-steps-item-icon"><IconChevronRight /></div>
                             }
                         </div>
                     </div>
                 }
             } @else {
-            @for (const step of resolved; key step.stepNumber) {
+            @for (const step of resolved.value; key step.stepNumber) {
                 <div
                     class={[
                         'lotus-steps-item',
@@ -118,9 +126,9 @@ export function Steps(&{
                 >
                     <div class="lotus-steps-item-icon">
                         @if (step.icon) {
-                            {step.icon}
+                            <>{step.icon}</>
                         } @if (!step.icon) {
-                            <StatusIcon status={step.status} stepNumber={step.stepNumber} />
+                            <StatusIcon status={track(() => step.status)} stepNumber={step.stepNumber} />
                         }
                     </div>
                     <div class="lotus-steps-item-content">
@@ -214,7 +222,7 @@ export function Steps(&{
                 background: var(--lotus-color-bg-1);
             }
 
-            .lotus-steps-item-number {
+            .lotus-steps :global(.lotus-steps-item-number) {
                 line-height: 1;
             }
 

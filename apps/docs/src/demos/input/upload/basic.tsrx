@@ -20,17 +20,17 @@ function mockUploadRequest(args: CustomRequestArgs) {
 }
 
 export function BasicUploadDemo() @{
-    let &[fileList] = track<FileItem[]>([]);
-    let &[log] = track<string>('');
+    const fileList = track<FileItem[]>([]);
+    const log = track<string>('');
 
     <div>
         <Upload
             action="https://example.com/upload"
             customRequest={mockUploadRequest}
             fileList={fileList}
-            onChange={(list) => { fileList = list; log = `变化：${list.length} 个文件`; }}
+            onChange={(list) => { fileList.value = list; log.value = `变化：${list.length} 个文件`; }}
             aria-label="Upload 基础"
         />
-        <TypographyText type="secondary" aria-label="Upload 事件日志">{log}</TypographyText>
+        <TypographyText type="secondary" aria-label="Upload 事件日志">{log.value}</TypographyText>
     </div>
 }

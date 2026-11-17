@@ -75,4 +75,12 @@ test.describe('Card', () => {
     const gap = await group.evaluate((el) => getComputedStyle(el).gap);
     expect(gap).toContain('16px');
   });
+
+  test('其余属性透传到根节点：data-* 与 onClick 生效（对齐 Semi others 透传）', async ({ page }) => {
+    await page.goto('/');
+    const card = page.locator('[data-demo="card-basic"]');
+    await expect(card).toHaveClass(/lotus-card/);
+    await card.click();
+    await expect(card).toHaveAttribute('data-clicked', 'yes');
+  });
 });

@@ -254,4 +254,19 @@ test.describe('Upload', () => {
     await expect(modal).toHaveCount(0);
     await expect(root.locator('.lotus-upload-file-card')).toHaveCount(beforeCount);
   });
+
+  test('getUploadApi：insert(files, 0) 插到列表开头且按 custom 触发停在待上传，upload() 后开始上传并成功', async ({ page }) => {
+    await page.goto('/');
+    const root = page.locator('.demo-upload-api');
+    await root.getByRole('button', { name: '插入到开头' }).click();
+    const items = root.locator('.lotus-upload-file-card');
+    await expect(items).toHaveCount(2);
+    await expect(items.nth(0)).toContainText('inserted-first.txt');
+    await expect(items.nth(1)).toContainText('seed.txt');
+    // uploadTrigger=custom：插入后不自动上传
+    await page.waitForTimeout(300);
+    await expect(items.nth(0)).not.toHaveClass(/success/);
+    await root.getByRole('button', { name: '开始上传' }).click();
+    await expect(items.nth(0)).toHaveClass(/success/, { timeout: 5000 });
+  });
 });

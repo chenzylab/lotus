@@ -8,7 +8,7 @@
     "predev": "pnpm generate:tokens",
     "prebuild": "pnpm generate:tokens",
     "dev": "vite dev",
-    "build": "vite build",
+    "build": "vite build && node scripts/copy-doc-assets.mjs",
     "preview": "ripple-preview",
     "typecheck": "tsrx-tsc -p tsconfig.json --noEmit",
     "test": "vitest run"

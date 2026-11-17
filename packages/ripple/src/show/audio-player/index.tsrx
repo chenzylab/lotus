@@ -12,11 +12,12 @@ import { Popover } from '../popover/index.tsrx';
 import { AudioSlider } from './audio-slider.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { AudioUrl, PlaybackRate };
 
 export interface AudioPlayerProps {
-    audioUrl?: AudioUrl;
+    audioUrl?: MaybeTracked<AudioUrl>;
     autoPlay?: boolean;
     showToolbar?: boolean;
     skipDuration?: number;
@@ -25,8 +26,8 @@ export interface AudioPlayerProps {
     style?: Record<string, any>;
 }
 
-export function AudioPlayer(&{
-    audioUrl,
+export function AudioPlayer({
+    audioUrl: audioUrlProp,
     autoPlay = false,
     showToolbar = true,
     skipDuration = 10,
@@ -34,16 +35,17 @@ export function AudioPlayer(&{
     class: className,
     style,
 }: AudioPlayerProps) @{
+    const audioUrl = track(() => resolveProp(audioUrlProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     // 上一首/下一首箭头带阅读顺序语义，RTL 下需要镜像；快退/快进
     // （IconBackward/IconFastForward）是媒体控制的全球通用符号约定，
     // 核对 Semi 一手来源确认其 AudioPlayer 没有独立 rtl.scss、不做这两个
     // 图标的镜像处理，不属于本次要修的范围。
-    let &[rtlIconStyle] = track<Record<string, any> | undefined>(() => (locale.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
+    const rtlIconStyle = track<Record<string, any> | undefined>(() => (locale.value.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
 
-    let &[state] = track<AudioPlayerState>(() => ({
+    const state = track<AudioPlayerState>(() => ({
         isPlaying: autoPlay,
         currentTime: 0,
         totalTime: 0,
@@ -51,26 +53,26 @@ export function AudioPlayer(&{
         playbackRate: { label: '1.0x', value: 1 },
         currentTrackIndex: 0,
         isError: false,
-    }));
+    }), undefined, true);
 
     const foundation = new AudioPlayerFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<AudioPlayerState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<AudioPlayerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
-        { audioUrl, autoPlay, skipDuration },
+        { audioUrl: untrack(() => audioUrl.value), autoPlay, skipDuration },
     );
 
     let audioEl: HTMLAudioElement | null = null;
-    let &[showRateMenu] = track<boolean>(false);
+    const showRateMenu = track<boolean>(false);
 
     // audioUrl 变化时（外部 prop 变化）重新归一化曲目列表——用响应式 track()
     // 变量承载，好让下面 currentTrack/isMultiTrack 的 track() 计算体在它变化
     // 时也能重新求值。
-    let &[tracksList] = track(() => foundation.getTracks());
+    const tracksList = track(() => foundation.getTracks(), undefined, true);
     effect(() => {
-        foundation.setAudioUrl(audioUrl);
-        tracksList = foundation.getTracks();
+        foundation.setAudioUrl(audioUrl.value);
+        tracksList.value = foundation.getTracks();
     });
 
     // 关键：track() 计算体内必须直接读 state.currentTrackIndex（响应式变量
@@ -78,21 +80,21 @@ export function AudioPlayer(&{
     // this.getState()（Adapter 里用 untrack() 包裹）取值，会阻断这里的
     // track() 依赖收集，导致切曲后 currentTrack 永远不重新求值（响应式阻断
     // 踩坑 #74/#78/#85 系列的再次复现，AudioPlayer 组件排查发现）。
-    let &[currentTrack] = track(() => tracksList[state.currentTrackIndex]);
-    let &[isMultiTrack] = track<boolean>(() => tracksList.length > 1);
+    const currentTrack = track(() => tracksList.value[state.value.currentTrackIndex]);
+    const isMultiTrack = track<boolean>(() => tracksList.value.length > 1);
 
     // 曲目切换后同步真实 <audio> 元素的 src；playbackRate 跨 load() 不会自动
     // 保留，需要显式写回 1x（对齐 Foundation.changeTrack 已经把状态重置为
     // DEFAULT_RATE，这里只是让真实 DOM 属性跟上状态）。
     effect(() => {
-        const activeTrack = currentTrack;
+        const activeTrack = currentTrack.value;
         const el = untrack(() => audioEl);
         if (!el || !activeTrack) return;
         if (el.src === activeTrack.src) return;
         el.src = activeTrack.src;
         el.load();
         el.playbackRate = 1;
-        if (untrack(() => state).isPlaying) void el.play();
+        if (untrack(() => state.value).isPlaying) void el.play();
     });
 
     function handlePlayPause() {
@@ -123,7 +125,7 @@ export function AudioPlayer(&{
         const el = untrack(() => audioEl);
         foundation.changeSpeed(rate);
         if (el) el.playbackRate = rate.value;
-        showRateMenu = false;
+        showRateMenu.value = false;
     }
 
     function handleRefresh() {
@@ -170,53 +172,53 @@ export function AudioPlayer(&{
                 style={{ display: 'none' }}
             />
 
-            @if (currentTrack?.title) {
-                <div class="lotus-audio-player-title">{currentTrack.title}</div>
+            @if (currentTrack.value?.title) {
+                <div class="lotus-audio-player-title">{currentTrack.value.title}</div>
             }
 
-            @if (state.isError) {
-                <div class="lotus-audio-player-error" role="alert">{locale.AudioPlayer.loadError}</div>
+            @if (state.value.isError) {
+                <div class="lotus-audio-player-error" role="alert">{locale.value.AudioPlayer.loadError}</div>
             }
 
             <div class="lotus-audio-player-progress">
-                <span class="lotus-audio-player-time">{formatTime(state.currentTime)}</span>
-                <AudioSlider value={state.currentTime} max={state.totalTime} aria-label={locale.AudioPlayer.progress} onChange={handleSeek} />
-                <span class="lotus-audio-player-time">{formatTime(state.totalTime)}</span>
+                <span class="lotus-audio-player-time">{formatTime(state.value.currentTime)}</span>
+                <AudioSlider value={track(() => state.value.currentTime)} max={track(() => state.value.totalTime)} aria-label={locale.value.AudioPlayer.progress} onChange={handleSeek} />
+                <span class="lotus-audio-player-time">{formatTime(state.value.totalTime)}</span>
             </div>
 
             @if (showToolbar) {
                 <div class="lotus-audio-player-toolbar">
-                    @if (isMultiTrack) {
-                        <button type="button" class="lotus-audio-player-btn" aria-label={locale.AudioPlayer.prev} onClick={() => handleTrackChange('prev')}>
+                    @if (isMultiTrack.value) {
+                        <button type="button" class="lotus-audio-player-btn" aria-label={locale.value.AudioPlayer.prev} onClick={() => handleTrackChange('prev')}>
                             <IconChevronLeft style={rtlIconStyle} />
                         </button>
                     }
 
-                    <button type="button" class="lotus-audio-player-btn lotus-audio-player-btn-play" aria-label={state.isPlaying ? locale.AudioPlayer.pause : locale.AudioPlayer.play} onClick={handlePlayPause}>
-                        @if (state.isPlaying) {
+                    <button type="button" class="lotus-audio-player-btn lotus-audio-player-btn-play" aria-label={state.value.isPlaying ? locale.value.AudioPlayer.pause : locale.value.AudioPlayer.play} onClick={handlePlayPause}>
+                        @if (state.value.isPlaying) {
                             <IconPause />
                         } @else {
                             <IconPlay />
                         }
                     </button>
 
-                    @if (isMultiTrack) {
-                        <button type="button" class="lotus-audio-player-btn" aria-label={locale.AudioPlayer.next} onClick={() => handleTrackChange('next')}>
+                    @if (isMultiTrack.value) {
+                        <button type="button" class="lotus-audio-player-btn" aria-label={locale.value.AudioPlayer.next} onClick={() => handleTrackChange('next')}>
                             <IconChevronRight style={rtlIconStyle} />
                         </button>
                     }
 
-                    <button type="button" class="lotus-audio-player-btn" aria-label={locale.AudioPlayer.rewind} onClick={() => handleSkip(-1)}><IconBackward /></button>
-                    <button type="button" class="lotus-audio-player-btn" aria-label={locale.AudioPlayer.forward} onClick={() => handleSkip(1)}><IconFastForward /></button>
-                    <button type="button" class="lotus-audio-player-btn" aria-label={locale.AudioPlayer.replay} onClick={handleRefresh}>
+                    <button type="button" class="lotus-audio-player-btn" aria-label={locale.value.AudioPlayer.rewind} onClick={() => handleSkip(-1)}><IconBackward /></button>
+                    <button type="button" class="lotus-audio-player-btn" aria-label={locale.value.AudioPlayer.forward} onClick={() => handleSkip(1)}><IconFastForward /></button>
+                    <button type="button" class="lotus-audio-player-btn" aria-label={locale.value.AudioPlayer.replay} onClick={handleRefresh}>
                         <IconRefresh />
                     </button>
 
                     <div class="lotus-audio-player-rate-wrap">
-                        <button type="button" class="lotus-audio-player-btn lotus-audio-player-rate-btn" aria-label={locale.AudioPlayer.rate} onClick={() => { showRateMenu = !showRateMenu; }}>
-                            {state.playbackRate.label}
+                        <button type="button" class="lotus-audio-player-btn lotus-audio-player-rate-btn" aria-label={locale.value.AudioPlayer.rate} onClick={() => { showRateMenu.value = !showRateMenu.value; }}>
+                            {state.value.playbackRate.label}
                         </button>
-                        @if (showRateMenu) {
+                        @if (showRateMenu.value) {
                             <ul class="lotus-audio-player-rate-menu" role="menu">
                                 @for (const rate of RATE_OPTIONS; key rate.value) {
                                     <li role="menuitem">
@@ -230,15 +232,14 @@ export function AudioPlayer(&{
                     </div>
 
                     <Popover
-                        trigger="click"
                         content={
                             <div class="lotus-audio-player-volume-popover">
-                                <AudioSlider value={state.volume} max={100} vertical={true} aria-label={locale.AudioPlayer.volume} onChange={handleVolumeChange} />
+                                <AudioSlider value={track(() => state.value.volume)} max={100} vertical={true} aria-label={locale.value.AudioPlayer.volume} onChange={handleVolumeChange} />
                             </div>
                         }
                     >
-                        <button type="button" class="lotus-audio-player-btn" aria-label={locale.AudioPlayer.volume}>
-                            @if (state.volume === 0) {
+                        <button type="button" class="lotus-audio-player-btn" aria-label={locale.value.AudioPlayer.volume}>
+                            @if (state.value.volume === 0) {
                                 <IconVolumeSilentStroked />
                             } @else {
                                 <IconVolume2 />

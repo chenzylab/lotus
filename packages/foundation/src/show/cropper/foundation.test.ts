@@ -16,6 +16,7 @@ import {
   moveImage,
   computeCropRegion,
   clampCropRegionToCanvas,
+  computePreviewLayout,
   type CropperImageState,
   type CropperBoxState,
 } from './foundation.js';
@@ -360,5 +361,30 @@ describe('computeCropRegion + clampCropRegionToCanvas', () => {
     expect(clamped.sourceHeight).toBe(50);
     expect(clamped.pasteX).toBe(0);
     expect(clamped.pasteY).toBe(0);
+  });
+});
+
+describe('computePreviewLayout', () => {
+  const imgData = { width: 400, height: 300, centerPoint: { x: 200, y: 150 } };
+  it('横向预览容器：按高度缩放，宽度不超时收窄容器宽度', () => {
+    const box = { width: 100, height: 100, centerPoint: { x: 200, y: 150 } };
+    const r = computePreviewLayout({ width: 200, height: 100 }, box, imgData, 0);
+    // zoom = 100/100 = 1，tempWidth = 100 <= 200，容器宽收为 100
+    expect(r.container).toEqual({ width: 100, height: 100 });
+    expect(r.img.width).toBe(400);
+    expect(r.img.height).toBe(300);
+    // 图片左上角相对裁切框左上角：(0-150, 0-100)
+    expect(r.img.transform).toBe('translate(-150px, -100px) rotate(0deg)');
+  });
+  it('纵向预览容器：按宽度缩放，高度超出时改按高度缩放并收窄宽度', () => {
+    const box = { width: 100, height: 200, centerPoint: { x: 200, y: 150 } };
+    const r = computePreviewLayout({ width: 80, height: 120 }, box, imgData, 90);
+    // zoom 先取 80/100=0.8，tempHeight=160>120 → zoom=120/200=0.6，宽 60
+    expect(r.container).toEqual({ width: 60, height: 120 });
+    expect(r.img.width).toBeCloseTo(240);
+    expect(r.img.transform).toBe('translate(-90px, -30px) rotate(90deg)');
+  });
+  it('裁切框尺寸为 0 时返回 null，避免除零', () => {
+    expect(computePreviewLayout({ width: 80, height: 80 }, { width: 0, height: 0, centerPoint: { x: 0, y: 0 } }, imgData, 0)).toBeNull();
   });
 });

@@ -1,10 +1,11 @@
 import { track, effect, untrack } from 'ripple';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface AudioSliderProps {
-    value: number;
-    max: number;
+    value: MaybeTracked<number>;
+    max: MaybeTracked<number>;
     vertical?: boolean;
     'aria-label'?: string;
     onChange: (value: number) => void;
@@ -17,9 +18,11 @@ export interface AudioSliderProps {
  * 因为通用 Slider 的 range/marks/键盘导航机制在这里都用不上，属于不必要的
  * 复杂度。支持点击轨道任意位置直接跳转、按住拖拽跟手。
  */
-export function AudioSlider(&{ value, max, vertical = false, 'aria-label': ariaLabel, onChange }: AudioSliderProps) @{
+export function AudioSlider({ value: valueProp, max: maxProp, vertical = false, 'aria-label': ariaLabel, onChange }: AudioSliderProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const max = track(() => resolveProp(maxProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     let trackEl: HTMLElement | null = null;
     let dragging = false;
@@ -31,7 +34,7 @@ export function AudioSlider(&{ value, max, vertical = false, 'aria-label': ariaL
         // 水平模式下，值增大的方向要跟随内容流方向镜像（对齐 Semi Slider 在
         // RTL 下的真实实现——isRTL 时交换起止锚点，往右拖动变成减小而非增大）；
         // 垂直模式跟文字水平方向无关，永远从下往上增大，不受 dir 影响。
-        const isRtlHorizontal = !vertical && untrack(() => locale).dir === 'rtl';
+        const isRtlHorizontal = !vertical && untrack(() => locale.value).dir === 'rtl';
         const horizontalRatio = isRtlHorizontal
             ? 1 - (event.clientX - rect.left) / rect.width
             : (event.clientX - rect.left) / rect.width;
@@ -43,13 +46,13 @@ export function AudioSlider(&{ value, max, vertical = false, 'aria-label': ariaL
 
     function handleMouseDown(event: MouseEvent) {
         dragging = true;
-        onChange(ratioFromEvent(event) * max);
+        onChange(ratioFromEvent(event) * max.value);
     }
 
     effect(() => {
         const handleMouseMove = (event: MouseEvent) => {
             if (!dragging) return;
-            onChange(ratioFromEvent(event) * max);
+            onChange(ratioFromEvent(event) * max.value);
         };
         const handleMouseUp = () => {
             dragging = false;
@@ -62,9 +65,9 @@ export function AudioSlider(&{ value, max, vertical = false, 'aria-label': ariaL
         };
     });
 
-    let &[percent] = track<number>(() => (max > 0 ? Math.min(100, Math.max(0, (value / max) * 100)) : 0));
-    let &[fillStyle] = track<{ width: string; height: string }>(() =>
-        vertical ? { width: '', height: `${percent}%` } : { width: `${percent}%`, height: '' },
+    const percent = track<number>(() => (max.value > 0 ? Math.min(100, Math.max(0, (value.value / max.value) * 100)) : 0));
+    const fillStyle = track<{ width: string; height: string }>(() =>
+        vertical ? { width: '', height: `${percent.value}%` } : { width: `${percent.value}%`, height: '' },
     );
 
     <>
@@ -73,14 +76,14 @@ export function AudioSlider(&{ value, max, vertical = false, 'aria-label': ariaL
         role="slider"
         aria-label={ariaLabel}
         aria-valuemin={0}
-        aria-valuemax={max}
-        aria-valuenow={value}
+        aria-valuemax={max.value}
+        aria-valuenow={value.value}
         tabIndex={0}
         ref={(node: HTMLElement | null) => { trackEl = node; }}
         onMouseDown={handleMouseDown}
     >
         <div class="lotus-audio-slider-track">
-            <div class="lotus-audio-slider-fill" style={fillStyle} />
+            <div class="lotus-audio-slider-fill" style={fillStyle.value} />
         </div>
     </div>
 

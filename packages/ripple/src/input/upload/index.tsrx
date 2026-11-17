@@ -1,5 +1,5 @@
-import { track, untrack, effect } from 'ripple';
-import {
+import { track, untrack, effect, type Tracked } from 'ripple';
+import { formatFileSize,
     UploadFoundation,
     isImageFile,
     type UploadState,
@@ -15,6 +15,7 @@ import { Cropper } from '../../show/cropper/index.tsrx';
 import { IconUpload, IconUploadError, IconClose, IconFile, IconRefresh } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { ListType, UploadTrigger, FileItem };
 
@@ -83,6 +84,18 @@ export interface RenderPicCloseProps {
     remove: () => void;
 }
 
+/** 命令式 API（对齐 Semi Upload 的 ref 方法），通过 `getUploadApi` 拿到。 */
+export interface UploadApi {
+    /** 插入文件（走与选择文件相同的 accept/limit/大小校验与上传流程）；index 缺省追加到末尾。 */
+    insert: (files: File[], index?: number) => void;
+    /** uploadTrigger='custom' 时手动开始上传所有待上传（wait）的文件。 */
+    upload: () => void;
+    /** 打开系统文件选择框。 */
+    openFileDialog: () => void;
+    /** 移除指定文件（会走 beforeRemove）。 */
+    remove: (file: FileItem) => void;
+}
+
 export interface UploadProps {
     action: string;
     headers?: UploadHeaders | ((file: FileItem) => UploadHeaders);
@@ -94,11 +107,13 @@ export interface UploadProps {
     limit?: number;
     maxSize?: number;
     minSize?: number;
-    fileList?: FileItem[];
+    fileList?: MaybeTracked<FileItem[]>;
     defaultFileList?: FileItem[];
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     listType?: ListType;
     uploadTrigger?: UploadTrigger;
+    /** 挂载后交出命令式 API（Ripple 无 ref 转发到组件实例，用回调交出）。 */
+    getUploadApi?: (api: UploadApi) => void;
     draggable?: boolean;
     directory?: boolean;
     capture?: boolean | 'user' | 'environment';
@@ -121,7 +136,7 @@ export interface UploadProps {
     hotSpotLocation?: 'start' | 'end';
     prompt?: any;
     promptPosition?: PromptPosition;
-    validateStatus?: ValidateStatus;
+    validateStatus?: MaybeTracked<ValidateStatus>;
     validateMessage?: any;
     withCredentials?: boolean;
     timeout?: number;
@@ -182,11 +197,6 @@ export interface UploadProps {
     class?: string;
 }
 
-function formatFileSize(bytes: number): string {
-    if (bytes < 1024) return `${bytes}B`;
-    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)}KB`;
-    return `${(bytes / (1024 * 1024)).toFixed(1)}MB`;
-}
 
 function resolveHeaders(headers: UploadProps['headers'], item: FileItem): UploadHeaders | undefined {
     return typeof headers === 'function' ? headers(item) : headers;
@@ -236,7 +246,13 @@ function xhrUpload(args: CustomRequestArgs, locale: import('@lotus/locale').Loca
 }
 
 interface FileCardProps {
-    item: FileItem;
+    /** 必须传 `Tracked<FileItem>` 容器本身而非解出的静态对象——`FileCard` 是
+     * `@for` 循环渲染的长期挂载实例（keyed by `item.uid`），上传进度/状态
+     * 变化时父组件用新的 `item` 对象替换旧的（不可变更新模式），若这里传
+     * 普通 `FileItem` 值，已挂载的 `FileCard` 实例收不到后续进度/状态更新
+     * （同 `feedback_ripple_tracked_prop_must_pass_container` 记录的通用
+     * 陷阱：TreeSelect/Select/Cascader 的 checked 状态与此同源）。 */
+    item: Tracked<FileItem>;
     index: number;
     listType: ListType;
     showRetry: boolean;
@@ -247,7 +263,7 @@ interface FileCardProps {
     picHeight?: string | number;
     itemStyle?: Record<string, any>;
     hotSpotLocation: 'start' | 'end';
-    disabled: boolean;
+    disabled: MaybeTracked<boolean>;
     renderFileItem?: (props: RenderFileItemProps) => any;
     previewFile?: (props: RenderFileItemProps) => any;
     /** picture 类型下替换缩略图区域（对齐 Semi renderThumbnail）。 */
@@ -294,91 +310,91 @@ function statusLabel(status: FileItem['status'], locale: import('@lotus/locale')
     return locale.Upload.statusWaiting;
 }
 
-function FileCard(&{
+function FileCard({
     item, index, listType, showRetry, showReplace, showTooltip, showPicInfo, picWidth, picHeight, itemStyle,
     hotSpotLocation, disabled, renderFileItem, previewFile, renderThumbnail, renderPicPreviewIcon, renderPicClose,
     renderPicInfo, renderFileOperation, onRemove, onRetryClick, onReplaceClick, onPreviewClick,
 }: FileCardProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const renderProps = toRenderFileItemProps(item, index, {
-        onRemove: () => onRemove(item),
-        onRetry: () => onRetryClick(item),
-        onReplace: () => onReplaceClick(item),
-        onPreviewClick: () => onPreviewClick(item),
-    });
+    const renderProps = track<RenderFileItemProps>(() => toRenderFileItemProps(item.value, index, {
+        onRemove: () => onRemove(item.value),
+        onRetry: () => onRetryClick(item.value),
+        onReplace: () => onReplaceClick(item.value),
+        onPreviewClick: () => onPreviewClick(item.value),
+    }));
 
     <>
     @if (renderFileItem) {
         <div class="lotus-upload-file-card-custom" role="listitem" style={itemStyle}>
-            <span style="display:contents">{renderFileItem(renderProps)}</span>
+            <span style="display:contents">{renderFileItem(renderProps.value)}</span>
         </div>
     } @else {
     <div
-        class={['lotus-upload-file-card', `lotus-upload-file-card-${listType}`, `lotus-upload-file-card-${item.status}`].join(' ')}
+        class={['lotus-upload-file-card', `lotus-upload-file-card-${listType}`, `lotus-upload-file-card-${item.value.status}`].join(' ')}
         role="listitem"
         style={{ ...(picWidth !== undefined ? { width: typeof picWidth === 'number' ? `${picWidth}px` : picWidth } : {}), ...itemStyle }}
     >
         <div
             class="lotus-upload-file-thumbnail"
             style={picHeight !== undefined ? { height: typeof picHeight === 'number' ? `${picHeight}px` : picHeight } : undefined}
-            title={showTooltip ? item.name : undefined}
-            onClick={() => onPreviewClick(item)}
+            title={showTooltip ? item.value.name : undefined}
+            onClick={() => onPreviewClick(item.value)}
         >
             <>
             @if (renderThumbnail) {
-                <span style="display:contents">{renderThumbnail(renderProps)}</span>
+                <span style="display:contents">{renderThumbnail(renderProps.value)}</span>
             } @else if (previewFile) {
-                <span class="lotus-upload-preview-slot" style="display:contents">{previewFile(renderProps)}</span>
-            } @else if (isImageFile(item) && item.fileInstance) {
+                <span class="lotus-upload-preview-slot" style="display:contents">{previewFile(renderProps.value)}</span>
+            } @else if (isImageFile(item.value) && item.value.fileInstance) {
                 <img
                     class="lotus-upload-file-thumbnail-img"
-                    src={URL.createObjectURL(item.fileInstance)}
-                    alt={item.name}
+                    src={URL.createObjectURL(item.value.fileInstance)}
+                    alt={item.value.name}
                     onError={(e: Event) => { (e.target as HTMLImageElement).style.display = 'none'; }}
                 />
-            } @else if (item.status === 'uploadFail' || item.status === 'validateFail') {
+            } @else if (item.value.status === 'uploadFail' || item.value.status === 'validateFail') {
                 <IconUploadError />
             } @else {
                 <IconFile />
             }
-            @if (listType === 'picture' && renderPicPreviewIcon && item.status === 'success' && !showReplace) {
-                <span class="lotus-upload-picture-preview-icon" style="display:contents">{renderPicPreviewIcon(renderProps)}</span>
+            @if (listType === 'picture' && renderPicPreviewIcon && item.value.status === 'success' && !showReplace) {
+                <span class="lotus-upload-picture-preview-icon" style="display:contents">{renderPicPreviewIcon(renderProps.value)}</span>
             }
             </>
         </div>
         <div class="lotus-upload-file-info">
-            <div class="lotus-upload-file-name" title={showTooltip ? item.name : undefined}>{item.name}</div>
+            <div class="lotus-upload-file-name" title={showTooltip ? item.value.name : undefined}>{item.value.name}</div>
             @if (listType === 'picture' && showPicInfo && renderPicInfo) {
-                <span style="display:contents">{renderPicInfo(renderProps)}</span>
+                <span style="display:contents">{renderPicInfo(renderProps.value)}</span>
             } @else if (listType !== 'picture' || showPicInfo) {
                 <div class="lotus-upload-file-meta">
-                    <span class="lotus-upload-file-size">{formatFileSize(item.size)}</span>
-                    @if (item.status === 'uploadFail' || item.status === 'validateFail') {
-                        <span class="lotus-upload-file-error-msg">{item.validateMessage ?? statusLabel(item.status, locale)}</span>
+                    <span class="lotus-upload-file-size">{formatFileSize(item.value.size)}</span>
+                    @if (item.value.status === 'uploadFail' || item.value.status === 'validateFail') {
+                        <span class="lotus-upload-file-error-msg">{item.value.validateMessage ?? statusLabel(item.value.status, locale.value)}</span>
                     }
                 </div>
             }
-            @if (item.status === 'uploading') {
+            @if (item.value.status === 'uploading') {
                 <Progress
-                    percent={item.percent}
+                    percent={track(() => item.value.percent)}
                     type={listType === 'picture' ? 'circle' : 'line'}
                     size="small"
-                    aria-label={locale.Upload.progress(item.name)}
+                    aria-label={locale.value.Upload.progress(item.value.name)}
                 />
             }
         </div>
         <div class={['lotus-upload-file-actions', `lotus-upload-file-actions-${hotSpotLocation}`].join(' ')}>
-            @if (showRetry && item.status === 'uploadFail') {
+            @if (showRetry && item.value.status === 'uploadFail') {
                 <IconButton
                     icon={<IconRefresh />}
                     theme="borderless"
                     type="tertiary"
                     size="small"
                     disabled={disabled}
-                    aria-label={locale.Upload.retry(item.name)}
-                    onClick={() => onRetryClick(item)}
+                    aria-label={locale.value.Upload.retry(item.value.name)}
+                    onClick={() => onRetryClick(item.value)}
                 />
             }
             @if (showReplace) {
@@ -388,14 +404,14 @@ function FileCard(&{
                     type="tertiary"
                     size="small"
                     disabled={disabled}
-                    aria-label={locale.Upload.replace(item.name)}
-                    onClick={() => onReplaceClick(item)}
+                    aria-label={locale.value.Upload.replace(item.value.name)}
+                    onClick={() => onReplaceClick(item.value)}
                 />
             }
             @if (listType === 'picture' && renderPicClose) {
-                <span style="display:contents">{renderPicClose({ className: 'lotus-upload-file-close-custom', remove: () => onRemove(item) })}</span>
+                <span style="display:contents">{renderPicClose({ className: 'lotus-upload-file-close-custom', remove: () => onRemove(item.value) })}</span>
             } @else if (listType !== 'picture' && renderFileOperation) {
-                <span style="display:contents">{renderFileOperation(renderProps)}</span>
+                <span style="display:contents">{renderFileOperation(renderProps.value)}</span>
             } @else {
                 <IconButton
                     icon={<IconClose />}
@@ -403,8 +419,8 @@ function FileCard(&{
                     type="tertiary"
                     size="small"
                     disabled={disabled}
-                    aria-label={locale.Upload.remove(item.name)}
-                    onClick={() => onRemove(item)}
+                    aria-label={locale.value.Upload.remove(item.value.name)}
+                    onClick={() => onRemove(item.value)}
                 />
             }
         </div>
@@ -514,7 +530,7 @@ function FileCard(&{
  * onKeyDown Enter/Space+aria-label），不对齐 Semi 原始的键盘空白状态
  * （Semi 拖拽区/触发按钮的 role="button" div 完全没有 onKeyDown）。
  */
-export function Upload(&{
+export function Upload({
     action,
     headers,
     data,
@@ -527,9 +543,10 @@ export function Upload(&{
     minSize,
     fileList: fileListProp,
     defaultFileList = [],
-    disabled = false,
+    disabled: disabledProp = false,
     listType = 'list',
     uploadTrigger = 'auto',
+    getUploadApi,
     draggable = false,
     directory = false,
     capture,
@@ -549,7 +566,7 @@ export function Upload(&{
     hotSpotLocation = 'end',
     prompt,
     promptPosition = 'right',
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     validateMessage,
     withCredentials = false,
     timeout,
@@ -591,27 +608,30 @@ export function Upload(&{
     style,
     class: className,
 }: UploadProps) @{
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isControlled = fileListProp !== undefined;
 
-    let &[state] = track<UploadState>({
-        fileList: isControlled ? fileListProp! : defaultFileList,
+    const state = track<UploadState>({
+        fileList: isControlled ? untrack(() => resolveProp(fileListProp))! : defaultFileList,
         dragAreaStatus: 'default',
     });
 
     const foundation = new UploadFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<UploadState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<UploadState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         { accept, maxSize, minSize, limit, uploadTrigger },
     );
 
     effect(() => {
-        if (fileListProp === undefined) return;
-        untrack(() => foundation.syncFileList(fileListProp!));
+        const next = resolveProp(fileListProp);
+        if (next === undefined) return;
+        untrack(() => foundation.syncFileList(next));
     });
 
     // 受控模式下 state.fileList 不再随本地操作更新（只由 fileListProp 同步过来），
@@ -632,7 +652,7 @@ export function Upload(&{
     // 非图片文件"合并成一批，一次性走 handleFilesSelected/replace 正常流程。
     // 取消裁剪则整批（含已裁剪但未提交的、队列里剩下的、非图片文件）全部丢弃，
     // 不触发任何上传——对齐 Semi closeCropperAndReset 的语义。
-    let &[cropState] = track<{
+    const cropState = track<{
         visible: boolean;
         currentFile: File | null;
         currentSrc: string;
@@ -687,7 +707,7 @@ export function Upload(&{
         const queue = isReplaceOperation ? [imageFiles[0]!] : imageFiles;
         const [first, ...rest] = queue;
         if (!first) return false;
-        cropState = {
+        cropState.value = {
             visible: true,
             currentFile: first,
             currentSrc: URL.createObjectURL(first),
@@ -700,9 +720,9 @@ export function Upload(&{
     }
 
     function closeCropperAndReset() {
-        const cur = untrack(() => cropState);
+        const cur = untrack(() => cropState.value);
         if (cur.currentSrc) URL.revokeObjectURL(cur.currentSrc);
-        cropState = {
+        cropState.value = {
             visible: false,
             currentFile: null,
             currentSrc: '',
@@ -714,9 +734,9 @@ export function Upload(&{
     }
 
     async function handleCropOk() {
-        const cur = untrack(() => cropState);
+        const cur = untrack(() => cropState.value);
         try {
-            const canvas = cropperGetCanvas?.();
+            const canvas = (cropperGetCanvas && cropperGetCanvas());
             if (!canvas || !cur.currentFile) throw new Error('Cropper instance not found');
             const cropConfig = typeof crop === 'object' ? crop : {};
             const quality = cropConfig.quality ?? 0.92;
@@ -730,7 +750,7 @@ export function Upload(&{
             if (cur.pendingImages.length > 0) {
                 const [next, ...rest] = cur.pendingImages;
                 if (cur.currentSrc) URL.revokeObjectURL(cur.currentSrc);
-                cropState = { ...cur, currentFile: next!, currentSrc: URL.createObjectURL(next!), pendingImages: rest, croppedFiles: nextCropped };
+                cropState.value = { ...cur, currentFile: next!, currentSrc: URL.createObjectURL(next!), pendingImages: rest, croppedFiles: nextCropped };
                 return;
             }
 
@@ -760,7 +780,7 @@ export function Upload(&{
                 if (result) emitChange(result.fileList);
             },
             onSuccess: (response) => {
-                const afterResult = afterUpload?.({ response, file: item, fileList: untrack(() => state.fileList) }) ?? undefined;
+                const afterResult = afterUpload?.({ response, file: item, fileList: untrack(() => state.value.fileList) }) ?? undefined;
                 const result = foundation.handleSuccess(item.uid, response, isControlled, afterResult as any);
                 onSuccess?.(response, item);
                 if (result) emitChange(result.fileList);
@@ -772,7 +792,7 @@ export function Upload(&{
             },
         };
         if (customRequest) customRequest(args);
-        else xhrUpload(args, locale, timeout);
+        else xhrUpload(args, locale.value, timeout);
     }
 
     async function maybeStartUpload(item: FileItem) {
@@ -789,14 +809,32 @@ export function Upload(&{
         startXhr(item);
     }
 
-    function handleFilesSelected(files: File[]) {
-        if (disabled || files.length === 0) return;
+    function manualUpload() {
+        const pending = untrack(() => state.value.fileList).filter((item) => item.status === 'wait');
+        for (const item of pending) {
+            const applied = foundation.markUploading(item.uid, isControlled);
+            if (!applied) continue;
+            emitChange(applied.fileList);
+            maybeStartUpload(applied.item);
+        }
+    }
+
+    function handleFilesSelected(files: File[], index?: number) {
+        if (disabled.value || files.length === 0) return;
         onFileChange?.(files);
         const { matched, rejected } = foundation.filterByAccept(files);
         if (rejected.length > 0) onAcceptInvalid?.(rejected);
         if (matched.length === 0) return;
         const result = foundation.addFiles(matched, isControlled, transformFile);
         if (result.exceeded.length > 0) onExceed?.(files);
+        if (index !== undefined && result.added.length > 0) {
+            // insert(files, index)：把本次新增项从末尾挪到指定位置
+            const addedUids = new Set(result.added.map((item) => item.uid));
+            const rest = result.fileList.filter((item) => !addedUids.has(item.uid));
+            const at = Math.max(0, Math.min(index, rest.length));
+            result.fileList = [...rest.slice(0, at), ...result.added, ...rest.slice(at)];
+            if (!isControlled) foundation.syncFileList(result.fileList);
+        }
         emitChange(result.fileList);
         for (const invalid of result.sizeInvalid) onSizeError?.(invalid, result.fileList);
         for (const item of result.added) {
@@ -805,7 +843,7 @@ export function Upload(&{
     }
 
     async function handleFilesSelectedMaybeCrop(files: File[]) {
-        if (disabled || files.length === 0) return;
+        if (disabled.value || files.length === 0) return;
         const cropped = await maybeStartCrop(files, false);
         if (!cropped) handleFilesSelected(files);
     }
@@ -835,8 +873,8 @@ export function Upload(&{
     }
 
     function openFileDialog() {
-        if (disabled) return;
-        onOpenFileDialog?.();
+        if (disabled.value) return;
+        if (onOpenFileDialog) onOpenFileDialog();
         inputNode?.click();
     }
 
@@ -848,7 +886,7 @@ export function Upload(&{
 
     function handleDragEnter(event: DragEvent) {
         event.preventDefault();
-        if (disabled) return;
+        if (disabled.value) return;
         foundation.setDragAreaStatus('legal');
     }
 
@@ -864,15 +902,15 @@ export function Upload(&{
     function handleDrop(event: DragEvent) {
         event.preventDefault();
         foundation.setDragAreaStatus('default');
-        if (disabled) return;
+        if (disabled.value) return;
         const files = event.dataTransfer?.files ? Array.from(event.dataTransfer.files) : [];
-        onDrop?.(event, files, untrack(() => state.fileList));
+        onDrop?.(event, files, untrack(() => state.value.fileList));
         handleFilesSelectedMaybeCrop(files);
     }
 
     async function handleRemove(item: FileItem) {
         if (beforeRemove) {
-            const allowed = await beforeRemove(item, untrack(() => state.fileList));
+            const allowed = await beforeRemove(item, untrack(() => state.value.fileList));
             if (allowed === false) return;
         }
         const nextList = foundation.remove(item.uid, isControlled);
@@ -881,14 +919,23 @@ export function Upload(&{
     }
 
     async function handleClear() {
-        const currentList = untrack(() => state.fileList);
+        const currentList = untrack(() => state.value.fileList);
         if (beforeClear) {
             const allowed = await beforeClear(currentList);
             if (allowed === false) return;
         }
         const nextList = foundation.clear(isControlled);
-        onClear?.();
+        if (onClear) onClear();
         emitChange(nextList);
+    }
+
+    if (getUploadApi) {
+        getUploadApi({
+            insert: (files: File[], index?: number) => { handleFilesSelected(Array.from(files), index); },
+            upload: manualUpload,
+            openFileDialog,
+            remove: (file: FileItem) => { void handleRemove(file); },
+        });
     }
 
     function handleRetryClick(item: FileItem) {
@@ -910,7 +957,7 @@ export function Upload(&{
     effect(() => {
         if (!addOnPasting) return;
         const handlePaste = (event: ClipboardEvent) => {
-            if (untrack(() => disabled)) return;
+            if (untrack(() => disabled.value)) return;
             const items = event.clipboardData?.items;
             if (!items) return;
             const files: File[] = [];
@@ -926,22 +973,22 @@ export function Upload(&{
         return () => document.body.removeEventListener('paste', handlePaste as EventListener);
     });
 
-    let &[classes] = track<string>(() =>
-        ['lotus-upload', `lotus-upload-validate-${validateStatus}`, disabled ? 'lotus-upload-disabled' : '', className ?? ''].filter(Boolean).join(' '),
+    const classes = track<string>(() =>
+        ['lotus-upload', `lotus-upload-validate-${validateStatus.value}`, disabled.value ? 'lotus-upload-disabled' : '', className ?? ''].filter(Boolean).join(' '),
     );
 
-    let &[dragAreaClasses] = track<string>(() =>
-        ['lotus-upload-drag-area', `lotus-upload-drag-area-${state.dragAreaStatus}`].filter(Boolean).join(' '),
+    const dragAreaClasses = track<string>(() =>
+        ['lotus-upload-drag-area', `lotus-upload-drag-area-${state.value.dragAreaStatus}`].filter(Boolean).join(' '),
     );
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} aria-label={ariaLabel}>
             <input
                 type="file"
                 class="lotus-upload-input"
                 accept={accept}
                 multiple={multiple}
-                disabled={disabled}
+                disabled={disabled.value}
                 capture={capture === true ? true : capture || undefined}
                 tabIndex={-1}
                 onChange={handleInputChange}
@@ -957,7 +1004,7 @@ export function Upload(&{
                 type="file"
                 class="lotus-upload-input"
                 accept={accept}
-                disabled={disabled}
+                disabled={disabled.value}
                 tabIndex={-1}
                 onChange={handleReplaceInputChange}
                 ref={(node: HTMLInputElement) => { replaceInputNode = node; }}
@@ -970,11 +1017,11 @@ export function Upload(&{
             <div class="lotus-upload-trigger-row">
                 @if (draggable) {
                     <div
-                        class={dragAreaClasses}
+                        class={dragAreaClasses.value}
                         role="button"
-                        tabIndex={disabled ? -1 : 0}
-                        aria-label={ariaLabel ?? locale.Upload.dragAreaLabel}
-                        aria-disabled={disabled}
+                        tabIndex={disabled.value ? -1 : 0}
+                        aria-label={ariaLabel ?? locale.value.Upload.dragAreaLabel}
+                        aria-disabled={disabled.value}
                         onClick={openFileDialog}
                         onKeyDown={handleTriggerKeyDown}
                         onDragEnter={handleDragEnter}
@@ -993,31 +1040,31 @@ export function Upload(&{
                                     <IconUpload />
                                 }
                             </div>
-                            <div class="lotus-upload-drag-main-text">{dragMainText ?? locale.Upload.dragMainText}</div>
+                            <div class="lotus-upload-drag-main-text">{dragMainText ?? locale.value.Upload.dragMainText}</div>
                             @if (dragSubText) {
                                 <div class="lotus-upload-drag-sub-text">{dragSubText}</div>
                             }
                             </>
                         }
                     </div>
+                } @else if (children) {
+                    // 自定义触发内容：外层只做点击容器（内部按钮的点击冒泡到这里打开选择框），
+                    // 不再声明 role=button 也不可聚焦，避免按钮套按钮；键盘操作由内部可交互元素负责
+                    <div class="lotus-upload-trigger lotus-upload-trigger-custom" onClick={openFileDialog}>
+                        <span style="display:contents">{children}</span>
+                    </div>
                 } @else {
                     <div
                         class="lotus-upload-trigger"
                         role="button"
-                        tabIndex={disabled ? -1 : 0}
-                        aria-label={ariaLabel ?? locale.Upload.uploadButton}
-                        aria-disabled={disabled}
+                        tabIndex={disabled.value ? -1 : 0}
+                        aria-label={ariaLabel ?? locale.value.Upload.uploadButton}
+                        aria-disabled={disabled.value}
                         onClick={openFileDialog}
                         onKeyDown={handleTriggerKeyDown}
                     >
-                        @if (children) {
-                            <span style="display:contents">{children}</span>
-                        } @else {
-                            <>
-                            <IconUpload />
-                            <span>{locale.Upload.uploadButton}</span>
-                            </>
-                        }
+                        <IconUpload />
+                        <span>{locale.value.Upload.uploadButton}</span>
                     </div>
                 }
                 @if (promptPosition === 'right' && prompt) {
@@ -1029,18 +1076,18 @@ export function Upload(&{
                 <div class="lotus-upload-prompt lotus-upload-prompt-bottom">{prompt}</div>
             }
 
-            @if (validateStatus === 'error' && validateMessage) {
+            @if (validateStatus.value === 'error' && validateMessage) {
                 <div class="lotus-upload-validate-message">{validateMessage}</div>
             }
 
-            @if (showUploadList && listType !== 'none' && state.fileList.length > 0) {
+            @if (showUploadList && listType !== 'none' && state.value.fileList.length > 0) {
                 <>
                 <div class="lotus-upload-file-list-header">
                     @if (typeof fileListTitle === 'function') {
-                        <span style="display:contents">{fileListTitle({ fileList: state.fileList, onClear: handleClear, clearText: locale.Upload.clear })}</span>
+                        <span style="display:contents">{fileListTitle({ fileList: state.value.fileList, onClear: handleClear, clearText: locale.value.Upload.clear })}</span>
                     } @else {
                         <>
-                        <span class="lotus-upload-file-list-title">{fileListTitle ?? locale.Upload.fileListLabel}</span>
+                        <span class="lotus-upload-file-list-title">{fileListTitle ?? locale.value.Upload.fileListLabel}</span>
                         @if (showClear) {
                             <IconButton
                                 icon={<IconClose />}
@@ -1048,17 +1095,17 @@ export function Upload(&{
                                 type="tertiary"
                                 size="small"
                                 disabled={disabled}
-                                aria-label={locale.Upload.clear}
+                                aria-label={locale.value.Upload.clear}
                                 onClick={handleClear}
                             />
                         }
                         </>
                     }
                 </div>
-                <div class={['lotus-upload-file-list', `lotus-upload-file-list-${listType}`].join(' ')} role="list" aria-label={locale.Upload.fileListLabel}>
-                    @for (const item of state.fileList; index fi; key item.uid) {
+                <div class={['lotus-upload-file-list', `lotus-upload-file-list-${listType}`].join(' ')} role="list" aria-label={locale.value.Upload.fileListLabel}>
+                    @for (const item of state.value.fileList; index fi; key item.uid) {
                         <FileCard
-                            item={item}
+                            item={track(() => item)}
                             index={fi}
                             listType={listType}
                             showRetry={showRetry}
@@ -1093,17 +1140,17 @@ export function Upload(&{
                 {...(cropModalProps ?? {})}
                 width={cropModalProps?.width ?? 600}
                 height={cropModalProps?.height ?? '500px'}
-                title={cropModalProps?.title ?? (typeof crop === 'object' ? crop.modalTitle : undefined) ?? locale.Upload.cropTitle}
-                visible={cropState.visible}
+                title={cropModalProps?.title ?? (typeof crop === 'object' ? crop.modalTitle : undefined) ?? locale.value.Upload.cropTitle}
+                visible={track(() => cropState.value.visible)}
                 onOk={handleCropOk}
                 onCancel={handleCropCancel}
-                okText={cropModalProps?.okText ?? (typeof crop === 'object' ? crop.modalOkText : undefined) ?? locale.Upload.cropOk}
-                cancelText={cropModalProps?.cancelText ?? (typeof crop === 'object' ? crop.modalCancelText : undefined) ?? locale.Upload.cropCancel}
+                okText={cropModalProps?.okText ?? (typeof crop === 'object' ? crop.modalOkText : undefined) ?? locale.value.Upload.cropOk}
+                cancelText={cropModalProps?.cancelText ?? (typeof crop === 'object' ? crop.modalCancelText : undefined) ?? locale.value.Upload.cropCancel}
                 bodyStyle={{ height: '400px', ...(cropModalProps?.bodyStyle ?? {}) }}
             >
-                @if (cropState.currentSrc) {
+                @if (cropState.value.currentSrc) {
                     <Cropper
-                        src={cropState.currentSrc}
+                        src={track(() => cropState.value.currentSrc)}
                         shape={typeof crop === 'object' ? crop.shape : undefined}
                         aspectRatio={typeof crop === 'object' ? crop.aspectRatio : undefined}
                         minZoom={typeof crop === 'object' ? crop.minZoom : undefined}
@@ -1176,6 +1223,15 @@ export function Upload(&{
             .lotus-upload-trigger:hover {
                 border-color: var(--lotus-color-primary);
                 color: var(--lotus-color-primary);
+            }
+
+            /* 自定义 children 时触发区只是容器，不加边框与内边距（对齐 Semi upload-add） */
+            .lotus-upload-trigger-custom,
+            .lotus-upload-trigger-custom:hover {
+                padding: 0;
+                border: none;
+                background: transparent;
+                color: inherit;
             }
 
             .lotus-upload-drag-area {

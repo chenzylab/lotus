@@ -28,6 +28,7 @@ import { Button } from '../../basic/button/index.tsrx';
 import { IconSend, IconStop } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export * from '@lotus/foundation/show/ai-chat-input';
 export type { UploadProps };
@@ -42,8 +43,8 @@ export interface AiChatInputProps {
     placeholder?: string;
     sendHotKey?: AiInputSendHotKey;
     canSend?: boolean;
-    generating?: boolean;
-    references?: AiInputReference[];
+    generating?: MaybeTracked<boolean>;
+    references?: MaybeTracked<AiInputReference[]>;
     renderReference?: (reference: AiInputReference) => any;
     onReferenceDelete?: (reference: AiInputReference) => void;
     onReferenceClick?: (reference: AiInputReference) => void;
@@ -90,12 +91,12 @@ function fileItemToAttachment(file: FileItem, uid: string): AiInputAttachment {
  * Upload 组件真实 XHR 流程，MCP 配置出口联动 Sidebar.MCPConfigure（共享
  * MCPOption 类型）。命令式 API 通过 getAiChatInputApi 回调交出。
  */
-export function AiChatInput(&{
+export function AiChatInput({
     placeholder,
     sendHotKey = 'enter',
     canSend: canSendProp,
-    generating = false,
-    references = [],
+    generating: generatingProp = false,
+    references: referencesProp = [],
     renderReference,
     onReferenceDelete,
     onReferenceClick,
@@ -123,23 +124,27 @@ export function AiChatInput(&{
     class: className,
     style,
 }: AiChatInputProps) @{
+    const generating = track(() => !!resolveProp(generatingProp));
+    const references = track(() => resolveProp(referencesProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[state] = track<AiChatInputState>(() => initialAiChatInputState());
+    // 必须用值形式初始化：下方 setState/handleUploadChange 会写入 state，函数形式
+    // track(() => ...) 是只读 Derived，写入静默失效（见 feedback_ripple_track_fn_form_is_readonly）。
+    const state = track<AiChatInputState>(initialAiChatInputState());
 
     const foundation = new AiChatInputFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<AiChatInputState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<AiChatInputState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     let editorInstance: Editor | null = null;
-    let &[suggestionVisible] = track<boolean>(false);
+    const suggestionVisible = track<boolean>(false);
     let blurHideTimer: ReturnType<typeof setTimeout> | null = null;
 
     function handleContentChange(json: JSONContent, html: string) {
         const inputContents = foundation.handleContentChange(json, html);
-        if (inputContents.length > 0) suggestionVisible = false;
+        if (inputContents.length > 0) suggestionVisible.value = false;
     }
 
     function handleSend() {
@@ -152,19 +157,19 @@ export function AiChatInput(&{
 
     function handleEditorFocus() {
         if (blurHideTimer) { clearTimeout(blurHideTimer); blurHideTimer = null; }
-        if (untrack(() => state).inputContents.length === 0) suggestionVisible = true;
+        if (untrack(() => state.value).inputContents.length === 0) suggestionVisible.value = true;
     }
 
     function handleEditorBlur() {
         // 延迟隐藏：给"点击建议项"这类需要先在浮层内 mousedown 的交互留出时间，
         // 否则 blur 立即隐藏浮层会导致点击目标消失，click 事件永远打不到建议项上。
-        blurHideTimer = setTimeout(() => { suggestionVisible = false; }, 150);
+        blurHideTimer = setTimeout(() => { suggestionVisible.value = false; }, 150);
     }
 
     function handleSuggestClick(suggestion: AiInputSuggestion) {
         onSuggestClick?.(suggestion);
         foundation.setSuggestionVisible(false);
-        suggestionVisible = false;
+        suggestionVisible.value = false;
     }
 
     function handleOpenSkillPanel() {
@@ -183,10 +188,10 @@ export function AiChatInput(&{
     }
 
     function handleUploadChange(fileList: FileItem[]) {
-        const { attachments } = untrack(() => state);
+        const { attachments } = untrack(() => state.value);
         const knownUids = new Map(attachments.map((a) => [a.name, a.uid]));
         const next = fileList.map((file) => fileItemToAttachment(file, knownUids.get(file.name) ?? nextAttachmentUid()));
-        state = { ...untrack(() => state), attachments: next };
+        state.value = { ...untrack(() => state.value), attachments: next };
     }
 
     function handleAttachmentRemove(attachment: AiInputAttachment) {
@@ -204,26 +209,26 @@ export function AiChatInput(&{
         getEditor: () => editorInstance,
     });
 
-    let &[canSendComputed] = track<boolean>(() => resolveCanSend({ canSend: canSendProp, isEmpty: state.inputContents.length === 0, attachments: state.attachments }));
+    const canSendComputed = track<boolean>(() => resolveCanSend({ canSend: canSendProp, isEmpty: state.value.inputContents.length === 0, attachments: state.value.attachments }));
 
     <>
         <div class={['lotus-ai-chat-input', className ?? ''].filter(Boolean).join(' ')} style={style}>
-            @if (showReference && references.length > 0) {
+            @if (showReference && references.value.length > 0) {
                 <ReferenceBar references={references} renderReference={renderReference} onReferenceDelete={onReferenceDelete} onReferenceClick={onReferenceClick} />
             }
 
-            @if (state.attachments.length > 0) {
-                <AttachmentList attachments={state.attachments} onRemove={handleAttachmentRemove} />
+            @if (state.value.attachments.length > 0) {
+                <AttachmentList attachments={track(() => state.value.attachments)} onRemove={handleAttachmentRemove} />
             }
 
-            <Popover trigger="custom" visible={suggestionVisible && suggestions.length > 0} position="top" content={
-                <SuggestionPanel suggestions={suggestions} activeIndex={state.suggestionActiveIndex} renderSuggestionItem={renderSuggestionItem} onSuggestClick={handleSuggestClick} />
+            <Popover trigger="custom" visible={track(() => suggestionVisible.value && suggestions.length > 0)} position="top" content={
+                <SuggestionPanel suggestions={suggestions} activeIndex={track(() => state.value.suggestionActiveIndex)} renderSuggestionItem={renderSuggestionItem} onSuggestClick={handleSuggestClick} />
             }>
-                <Popover trigger="custom" visible={state.skillPanelVisible} position="top" content={
+                <Popover trigger="custom" visible={track(() => state.value.skillPanelVisible)} position="top" content={
                     <SkillPanel skills={skills} renderSkillItem={renderSkillItem} onSkillClick={handleSkillClick} />
                 }>
                     <AiInputEditor
-                        placeholder={placeholder ?? locale.AiChatInput.placeholder}
+                        placeholder={placeholder ?? locale.value.AiChatInput.placeholder}
                         sendHotKey={sendHotKey}
                         skillHotKey={skillHotKey}
                         skillCount={skills.length}
@@ -238,12 +243,12 @@ export function AiChatInput(&{
                 </Popover>
             </Popover>
 
-            @if (showTemplateButton && state.currentSkill?.hasTemplate && renderTemplate) {
-                <Popover trigger="custom" visible={state.templateVisible} position="top" content={
-                    <TemplatePanel skill={state.currentSkill} renderTemplate={renderTemplate} onTemplateClick={handleTemplateClick} />
+            @if (showTemplateButton && state.value.currentSkill?.hasTemplate && renderTemplate) {
+                <Popover trigger="custom" visible={track(() => state.value.templateVisible)} position="top" content={
+                    <TemplatePanel skill={track(() => state.value.currentSkill as AiInputSkill)} renderTemplate={renderTemplate} onTemplateClick={handleTemplateClick} />
                 }>
-                    <button type="button" class="lotus-ai-chat-input-template-trigger" onClick={() => foundation.setTemplateVisible(!state.templateVisible)}>
-                        {locale.AiChatInput.template}
+                    <button type="button" class="lotus-ai-chat-input-template-trigger" onClick={() => foundation.setTemplateVisible(!untrack(() => state.value).templateVisible)}>
+                        {locale.value.AiChatInput.template}
                     </button>
                 </Popover>
             }
@@ -257,14 +262,14 @@ export function AiChatInput(&{
                         <ConfigureMcp options={mcpOptions} onConfigureButtonClick={onMcpConfigureClick} />
                     }
                     @if (renderConfigureArea) {
-                        <>{renderConfigureArea(state.configureValue, handleConfigureFieldChange)}</>
+                        <>{renderConfigureArea(state.value.configureValue, handleConfigureFieldChange)}</>
                     }
                 </div>
                 <div class="lotus-ai-chat-input-actions">
-                    @if (generating) {
-                        <Button theme="light" icon={<IconStop />} onClick={() => onStopGenerate?.()}>{locale.AiChatInput.stopGenerate}</Button>
+                    @if (generating.value) {
+                        <Button theme="light" icon={<IconStop />} onClick={() => (onStopGenerate && onStopGenerate())}>{locale.value.AiChatInput.stopGenerate}</Button>
                     } @else {
-                        <Button theme="solid" icon={<IconSend />} disabled={!canSendComputed} onClick={handleSend} aria-label={locale.AiChatInput.send}>{locale.AiChatInput.send}</Button>
+                        <Button theme="solid" icon={<IconSend />} disabled={track(() => !canSendComputed.value)} onClick={handleSend} aria-label={locale.value.AiChatInput.send}>{locale.value.AiChatInput.send}</Button>
                     }
                 </div>
             </div>

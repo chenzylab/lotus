@@ -5,8 +5,9 @@ import { Button, type ButtonType, type ButtonProps } from '../../basic/button/in
 import { IconAlertTriangle, IconClose } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
-export interface PopconfirmProps extends Omit<PopoverProps, 'content' | 'trigger' | 'visible'> {
+export interface PopconfirmProps extends Omit<PopoverProps, 'content' | 'visible'> {
     children?: any;
     title?: any;
     description?: any;
@@ -19,7 +20,7 @@ export interface PopconfirmProps extends Omit<PopoverProps, 'content' | 'trigger
     cancelButtonProps?: ButtonProps;
     showCloseIcon?: boolean;
     disabled?: boolean;
-    visible?: boolean;
+    visible?: MaybeTracked<boolean>;
     defaultVisible?: boolean;
     onConfirm?: (event: MouseEvent) => Promise<any> | void;
     onCancel?: (event: MouseEvent) => Promise<any> | void;
@@ -31,7 +32,7 @@ export interface PopconfirmProps extends Omit<PopoverProps, 'content' | 'trigger
  * 开关状态），不重新实现浮层定位——只封装"title+description+footer 按钮"
  * 的内容结构与确认/取消的 Promise-aware loading 状态机。
  */
-export function Popconfirm(&{
+export function Popconfirm({
     children,
     title,
     description,
@@ -50,24 +51,29 @@ export function Popconfirm(&{
     onCancel,
     onVisibleChange,
     position = 'top',
+    trigger = 'click',
+    stopPropagation = true,
+    mouseEnterDelay = 50,
+    mouseLeaveDelay = 50,
+    onClickOutSide,
     ...popoverProps
 }: PopconfirmProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isControlled = visibleProp !== undefined;
-    let &[state] = track<PopconfirmState>({
-        visible: isControlled ? !!visibleProp : defaultVisible,
+    const state = track<PopconfirmState>({
+        visible: isControlled ? !!untrack(() => resolveProp(visibleProp)) : defaultVisible,
         confirmLoading: false,
         cancelLoading: false,
     });
 
     const foundation = new PopconfirmFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<PopconfirmState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<PopconfirmState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
-    let &[displayVisible] = track<boolean>(() => (isControlled ? !!visibleProp : state.visible));
+    const displayVisible = track<boolean>(() => (isControlled ? !!resolveProp(visibleProp) : state.value.visible));
     let prevFocusElement: HTMLElement | null = null;
 
     // 焦点归还对齐 Semi PopconfirmFoundation.handleVisibleChange(false) 的设计——在所有
@@ -77,7 +83,7 @@ export function Popconfirm(&{
     // 转发（同样最终落到这里的 setVisible），displayVisible 是唯一能覆盖全部关闭路径
     // 的信号源。
     effect(() => {
-        if (displayVisible) {
+        if (displayVisible.value) {
             prevFocusElement = untrack(() => document.activeElement instanceof HTMLElement ? document.activeElement : null);
         } else {
             untrack(() => prevFocusElement)?.focus({ preventScroll: true });
@@ -85,13 +91,55 @@ export function Popconfirm(&{
     });
 
     function setVisible(next: boolean) {
-        if (!isControlled) state = { ...untrack(() => state), visible: next };
+        if (!isControlled) state.value = { ...untrack(() => state.value), visible: next };
         onVisibleChange?.(next);
     }
 
+    // 内部 Popover 固定用 custom 模式，Semi 的各种 trigger 在这一层实现
+    let hoverTimer: ReturnType<typeof setTimeout> | null = null;
+    function schedule(next: boolean, delay: number) {
+        if (hoverTimer) clearTimeout(hoverTimer);
+        hoverTimer = setTimeout(() => {
+            hoverTimer = null;
+            if (untrack(() => displayVisible.value) !== next) setVisible(next);
+        }, delay);
+    }
+    effect(() => () => { if (hoverTimer) clearTimeout(hoverTimer); });
+
+    function open() {
+        if (disabled || untrack(() => displayVisible.value)) return;
+        setVisible(true);
+    }
+
     function handleTriggerClick() {
-        if (disabled) return;
-        setVisible(!untrack(() => displayVisible));
+        // 对齐 Semi（Tooltip click 语义）：点击触发元素只负责打开，关闭走按钮/点外部/Esc
+        if (trigger === 'click') open();
+    }
+    function handleContextMenu(event: MouseEvent) {
+        if (trigger !== 'contextMenu' || disabled) return;
+        event.preventDefault();
+        open();
+    }
+    function handleHoverEnter() {
+        if (trigger === 'hover' && !disabled) schedule(true, mouseEnterDelay);
+    }
+    function handleHoverLeave() {
+        if (trigger === 'hover') schedule(false, mouseLeaveDelay);
+    }
+    function handleFocusIn() {
+        if (trigger === 'focus') open();
+    }
+    function handleFocusOut(event: FocusEvent) {
+        if (trigger !== 'focus') return;
+        const next = event.relatedTarget as Node | null;
+        if (next && (event.currentTarget as HTMLElement).contains(next)) return;
+        if (next && (next as HTMLElement).closest?.('.lotus-popconfirm-content')) return;
+        setVisible(false);
+    }
+    function handleClickOutSide(event: MouseEvent) {
+        if (onClickOutSide) onClickOutSide(event);
+        // custom 由外部控制显隐；其余 trigger 下点外部关闭（对齐 Semi）
+        if (trigger !== 'custom' && untrack(() => displayVisible.value)) setVisible(false);
     }
 
     // Popconfirm 固定给内部 Popover 传 trigger="custom"，Popover 的 Esc 处理逻辑
@@ -105,7 +153,7 @@ export function Popconfirm(&{
         if (typeof window === 'undefined') return;
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
-            if (!untrack(() => displayVisible)) return;
+            if (!untrack(() => displayVisible.value)) return;
             setVisible(false);
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -120,11 +168,11 @@ export function Popconfirm(&{
         foundation.handleCancel(() => onCancel?.(event), () => setVisible(false));
     }
 
-    let &[confirmLoading] = track<boolean>(() => state.confirmLoading);
-    let &[cancelLoading] = track<boolean>(() => state.cancelLoading);
+    const confirmLoading = track<boolean>(() => state.value.confirmLoading);
+    const cancelLoading = track<boolean>(() => state.value.cancelLoading);
 
-    let &[content] = track(() => (
-        <div class="lotus-popconfirm-content">
+    const content = track(() => (
+        <div class="lotus-popconfirm-content" onMouseEnter={handleHoverEnter} onMouseLeave={handleHoverLeave} onFocusOut={handleFocusOut}>
             <div class="lotus-popconfirm-header">
                 @if (icon !== null) {
                     <span class="lotus-popconfirm-icon">{icon ?? <IconAlertTriangle />}</span>
@@ -144,7 +192,7 @@ export function Popconfirm(&{
                         type={cancelType}
                         size="small"
                         icon={<IconClose />}
-                        aria-label={locale.Popconfirm.close}
+                        aria-label={locale.value.Popconfirm.close}
                         onClick={handleCancel}
                     />
                 }
@@ -158,7 +206,7 @@ export function Popconfirm(&{
                     onClick={handleCancel}
                     {...(cancelButtonProps ?? {})}
                 >
-                    {cancelText ?? locale.Popconfirm.cancel}
+                    {cancelText ?? locale.value.Popconfirm.cancel}
                 </Button>
                 <Button
                     theme="solid"
@@ -168,7 +216,7 @@ export function Popconfirm(&{
                     onClick={handleConfirm}
                     {...(okButtonProps ?? {})}
                 >
-                    {okText ?? locale.Popconfirm.confirm}
+                    {okText ?? locale.value.Popconfirm.confirm}
                 </Button>
             </div>
         </div>
@@ -177,14 +225,25 @@ export function Popconfirm(&{
     <>
         <Popover
             {...popoverProps}
+            stopPropagation={stopPropagation}
+            onClickOutSide={handleClickOutSide}
             position={position}
             trigger="custom"
             visible={displayVisible}
-            content={content}
+            content={content.value}
             class="lotus-popconfirm-popover"
             onVisibleChange={setVisible}
         >
-            <span onClick={handleTriggerClick}>{children}</span>
+            <span
+                onClick={handleTriggerClick}
+                onContextMenu={handleContextMenu}
+                onMouseEnter={handleHoverEnter}
+                onMouseLeave={handleHoverLeave}
+                onFocusIn={handleFocusIn}
+                onFocusOut={handleFocusOut}
+            >
+                {children}
+            </span>
         </Popover>
 
     <style>

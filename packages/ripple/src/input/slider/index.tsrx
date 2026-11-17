@@ -10,6 +10,7 @@ import {
 import { Tooltip } from '../../show/tooltip/index.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface SliderHandleDotStyle {
     color?: string;
@@ -20,14 +21,14 @@ export interface SliderProps {
     min?: number;
     max?: number;
     step?: number;
-    value?: SliderValue;
+    value?: MaybeTracked<SliderValue>;
     defaultValue?: SliderValue;
     range?: boolean;
     marks?: Record<number, string>;
     included?: boolean;
     vertical?: boolean;
     verticalReverse?: boolean;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     tipFormatter?: ((value: number) => any) | null;
     /** 手柄圆点自定义样式；range 模式下可传数组分别配置两个手柄。 */
     handleDot?: SliderHandleDotStyle | SliderHandleDotStyle[];
@@ -73,18 +74,18 @@ function defaultValueFor(range: boolean, min: number): SliderValue {
  * 按 state.dragging 判断是否是当前活跃拖拽"模式，不在 mousedown/mouseup 时
  * 反复增删监听器。
  */
-export function Slider(&{
+export function Slider({
     min = 0,
     max = 100,
     step = 1,
-    value,
+    value: valueProp,
     defaultValue,
     range = false,
     marks,
     included = true,
     vertical = false,
     verticalReverse = false,
-    disabled = false,
+    disabled: disabledProp = false,
     tipFormatter,
     handleDot,
     railStyle,
@@ -103,18 +104,20 @@ export function Slider(&{
     style,
     class: className,
 }: SliderProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const isControlled = value !== undefined;
+    const isControlled = valueProp !== undefined;
 
-    let &[state] = track<SliderState>({
-        value: isControlled ? value! : (defaultValue ?? defaultValueFor(range, min)),
+    const state = track<SliderState>({
+        value: isControlled ? value.value! : (defaultValue ?? defaultValueFor(range, min)),
         dragging: false,
         focusPos: false,
     });
 
-    const foundationOpts: SliderFoundationOptions = { min, max, step, range, vertical, verticalReverse, isRtl: untrack(() => locale).dir === 'rtl' };
+    const foundationOpts: SliderFoundationOptions = { min, max, step, range, vertical, verticalReverse, isRtl: untrack(() => locale.value).dir === 'rtl' };
 
     // min/max/step 等其它配置项对齐全代码库既定架构，都是挂载时固化、不响应
     // 后续 prop 变化——但方向是运行时可能切换的全局状态（ConfigProvider.direction
@@ -123,32 +126,32 @@ export function Slider(&{
     // 所以这一项需要显式保持同步（复用同一个 opts 对象引用，Foundation 内部
     // 读的是 this.opts，不需要重新构造 Foundation 实例）。
     effect(() => {
-        foundationOpts.isRtl = locale.dir === 'rtl';
+        foundationOpts.isRtl = locale.value.dir === 'rtl';
     });
 
     const foundation = new SliderFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<SliderState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<SliderState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         foundationOpts,
     );
 
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value === undefined) return;
-        untrack(() => { hasBeenControlled = true; });
-        untrack(() => { state = { ...state, value: value! }; });
+        if (value.value === undefined) return;
+        untrack(() => { hasBeenControlled.value = true; });
+        untrack(() => { state.value = { ...state.value, value: value.value! }; });
     });
 
     let railNode: HTMLElement | null = null;
-    let &[railRect] = track<RailRect>({ left: 0, top: 0, width: 0, height: 0 });
+    const railRect = track<RailRect>({ left: 0, top: 0, width: 0, height: 0 });
 
     function measureRail(): RailRect {
-        if (!railNode) return untrack(() => railRect);
+        if (!railNode) return untrack(() => railRect.value);
         const r = railNode.getBoundingClientRect();
         const measured: RailRect = { left: r.left, top: r.top, width: r.width, height: r.height };
-        untrack(() => { railRect = measured; });
+        untrack(() => { railRect.value = measured; });
         return measured;
     }
 
@@ -157,17 +160,17 @@ export function Slider(&{
     }
 
     function emitAfterChange() {
-        onAfterChange?.(untrack(() => state).value);
+        onAfterChange?.(untrack(() => state.value).value);
     }
 
     function handlePointerDownOnHandle(handler: SliderHandle) {
-        if (disabled) return;
+        if (disabled.value) return;
         measureRail();
         foundation.onHandleDown(handler);
     }
 
     function handleRailPointerDown(event: MouseEvent) {
-        if (disabled) return;
+        if (disabled.value) return;
         if (event.target instanceof HTMLElement && event.target.closest('.lotus-slider-handle')) return;
         const rect = measureRail();
         const result = foundation.onRailClick(event.clientX, event.clientY, rect);
@@ -177,14 +180,14 @@ export function Slider(&{
 
     effect(() => {
         const handleMove = (event: MouseEvent) => {
-            const current = untrack(() => state);
+            const current = untrack(() => state.value);
             if (!current.dragging) return;
-            const rect = untrack(() => railRect);
+            const rect = untrack(() => railRect.value);
             const result = foundation.onHandleMove(event.clientX, event.clientY, rect);
             if (result?.changed) emitChange(result.value);
         };
         const handleUp = (event: MouseEvent) => {
-            const current = untrack(() => state);
+            const current = untrack(() => state.value);
             if (!current.dragging) return;
             foundation.onHandleUp();
             emitAfterChange();
@@ -199,7 +202,7 @@ export function Slider(&{
     });
 
     function handleKeyDown(event: KeyboardEvent, handler: SliderHandle) {
-        if (disabled) return;
+        if (disabled.value) return;
         const navigationKeys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'PageUp', 'PageDown', 'Home', 'End'];
         if (!navigationKeys.includes(event.key)) return;
         event.preventDefault();
@@ -214,12 +217,12 @@ export function Slider(&{
         foundation.onBlur();
     }
 
-    let &[minValue] = track<number>(() => (isPair(state.value) ? state.value[0] : (state.value as number)));
-    let &[maxValue] = track<number>(() => (isPair(state.value) ? state.value[1] : (state.value as number)));
+    const minValue = track<number>(() => (isPair(state.value.value) ? state.value.value[0] : (state.value.value as number)));
+    const maxValue = track<number>(() => (isPair(state.value.value) ? state.value.value[1] : (state.value.value as number)));
 
-    let &[trackStyle] = track<Record<string, any>>(() => {
-        const startPercent = range ? foundation.valueToPercent(minValue) : 0;
-        const endPercent = foundation.valueToPercent(maxValue);
+    const trackStyle = track<Record<string, any>>(() => {
+        const startPercent = range ? foundation.valueToPercent(minValue.value) : 0;
+        const endPercent = foundation.valueToPercent(maxValue.value);
         if (!included) return { display: 'none' };
         if (vertical) {
             return verticalReverse
@@ -256,7 +259,7 @@ export function Slider(&{
         return getAriaValueText ? getAriaValueText(v, index) : ariaValueText;
     }
 
-    let &[markList] = track<Array<{ value: number; percent: number; label: string; active: boolean }>>(() => {
+    const markList = track<Array<{ value: number; percent: number; label: string; active: boolean }>>(() => {
         if (!marks) return [];
         return Object.keys(marks).map((key) => {
             const v = Number(key);
@@ -264,28 +267,28 @@ export function Slider(&{
         });
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-slider',
             vertical ? 'lotus-slider-vertical' : 'lotus-slider-horizontal',
-            disabled ? 'lotus-slider-disabled' : '',
+            disabled.value ? 'lotus-slider-disabled' : '',
             range ? 'lotus-slider-range' : '',
             className ?? '',
         ].filter(Boolean).join(' '),
     );
 
     <>
-        <div class={classes} style={style}>
+        <div class={classes.value} style={style}>
             <div
                 class="lotus-slider-rail-wrapper"
                 ref={(node: HTMLElement) => { railNode = node; }}
                 onMouseDown={handleRailPointerDown}
             >
                 <div class="lotus-slider-rail" style={railStyle}>
-                    <div class="lotus-slider-track" style={trackStyle} />
+                    <div class="lotus-slider-track" style={trackStyle.value} />
                     @if (marks) {
                         <div class="lotus-slider-dots">
-                            @for (const mark of markList; index mi; key mark.value) {
+                            @for (const mark of markList.value; index mi; key mark.value) {
                                 @if (tooltipOnMark) {
                                     <Tooltip trigger="hover" content={formatTip(mark.value)} position={vertical ? 'right' : 'top'}>
                                         <div
@@ -305,7 +308,7 @@ export function Slider(&{
                 </div>
                 @if (marks && showMarkLabel) {
                     <div class="lotus-slider-marks">
-                        @for (const mark of markList; index mi2; key mark.value) {
+                        @for (const mark of markList.value; index mi2; key mark.value) {
                             <div class="lotus-slider-mark" style={handlePositionStyle(mark.percent)}>{mark.label}</div>
                         }
                     </div>
@@ -320,23 +323,23 @@ export function Slider(&{
 
                 <Tooltip
                     trigger="custom"
-                    visible={tooltipVisible ?? (state.dragging === 'min' || state.focusPos === 'min')}
-                    content={formatTip(minValue)}
+                    visible={track(() => tooltipVisible ?? (state.value.dragging === 'min' || state.value.focusPos === 'min'))}
+                    content={formatTip(minValue.value)}
                     position={vertical ? 'right' : 'top'}
                     showArrow={showArrow}
                 >
                     <div
                         class="lotus-slider-handle"
-                        style={{ ...handlePositionStyle(foundation.valueToPercent(minValue)), ...resolveHandleDotStyle(0) }}
+                        style={{ ...handlePositionStyle(foundation.valueToPercent(minValue.value)), ...resolveHandleDotStyle(0) }}
                         role="slider"
-                        tabIndex={disabled ? -1 : 0}
+                        tabIndex={disabled.value ? -1 : 0}
                         aria-label={ariaLabel}
                         aria-labelledby={ariaLabelledBy}
                         aria-valuemin={min}
-                        aria-valuemax={range ? maxValue : max}
-                        aria-valuenow={minValue}
-                        aria-valuetext={resolveAriaValueText(minValue, range ? 0 : undefined)}
-                        aria-disabled={disabled}
+                        aria-valuemax={range ? maxValue.value : max}
+                        aria-valuenow={minValue.value}
+                        aria-valuetext={resolveAriaValueText(minValue.value, range ? 0 : undefined)}
+                        aria-disabled={disabled.value}
                         onMouseDown={() => handlePointerDownOnHandle('min')}
                         onKeyDown={(e: KeyboardEvent) => handleKeyDown(e, 'min')}
                         onBlur={handleBlur}
@@ -346,22 +349,23 @@ export function Slider(&{
                 @if (range) {
                     <Tooltip
                         trigger="custom"
-                        visible={tooltipVisible ?? (state.dragging === 'max' || state.focusPos === 'max')}
-                        content={formatTip(maxValue)}
+                        visible={track(() => tooltipVisible ?? (state.value.dragging === 'max' || state.value.focusPos === 'max'))}
+                        content={formatTip(maxValue.value)}
                         position={vertical ? 'right' : 'top'}
                         showArrow={showArrow}
                     >
                         <div
                             class="lotus-slider-handle"
-                            style={{ ...handlePositionStyle(foundation.valueToPercent(maxValue)), ...resolveHandleDotStyle(1) }}
+                            style={{ ...handlePositionStyle(foundation.valueToPercent(maxValue.value)), ...resolveHandleDotStyle(1) }}
                             role="slider"
-                            tabIndex={disabled ? -1 : 0}
+                            tabIndex={disabled.value ? -1 : 0}
+                            aria-label={ariaLabel}
                             aria-labelledby={ariaLabelledBy}
-                            aria-valuemin={minValue}
+                            aria-valuemin={minValue.value}
                             aria-valuemax={max}
-                            aria-valuenow={maxValue}
-                            aria-valuetext={resolveAriaValueText(maxValue, 1)}
-                            aria-disabled={disabled}
+                            aria-valuenow={maxValue.value}
+                            aria-valuetext={resolveAriaValueText(maxValue.value, 1)}
+                            aria-disabled={disabled.value}
                             onMouseDown={() => handlePointerDownOnHandle('max')}
                             onKeyDown={(e: KeyboardEvent) => handleKeyDown(e, 'max')}
                             onBlur={handleBlur}

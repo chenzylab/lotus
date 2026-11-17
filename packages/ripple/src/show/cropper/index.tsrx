@@ -15,6 +15,7 @@ import {
     moveImage,
     computeCropRegion,
     clampCropRegionToCanvas,
+    computePreviewLayout,
     type Point,
     type Size,
     type CropperImageState,
@@ -25,6 +26,7 @@ import {
 } from '@lotus/foundation/show/cropper';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { CropperCornerDir, CropperInteractionMode };
 export type CropperShape = 'rect' | 'round' | 'roundRect';
@@ -36,13 +38,13 @@ export interface CropperApi {
 }
 
 export interface CropperProps {
-    src: string;
+    src: MaybeTracked<string>;
     shape?: CropperShape;
     aspectRatio?: number;
     defaultAspectRatio?: number;
-    zoom?: number;
+    zoom?: MaybeTracked<number>;
     onZoomChange?: (zoom: number) => void;
-    rotate?: number;
+    rotate?: MaybeTracked<number>;
     showResizeBox?: boolean;
     fill?: string;
     maxZoom?: number;
@@ -52,6 +54,13 @@ export interface CropperProps {
      * lotus 主动增加：裁切框/缩放/旋转任一变化后即时触发，携带一次性算好的 canvas。 */
     onCrop?: (canvas: HTMLCanvasElement) => void;
     getCropperApi?: (api: CropperApi) => void;
+    /** 实时预览容器：组件会往其中插入一张跟随裁切框变化的预览图（对齐 Semi）。 */
+    preview?: () => HTMLElement | null;
+    /** 裁切框的 class 与样式。 */
+    cropperBoxCls?: string;
+    cropperBoxStyle?: Record<string, any>;
+    /** 透传给主图片 img 的属性（Semi 声明了但未使用，lotus 实际透传）。 */
+    imgProps?: Record<string, any>;
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
@@ -64,14 +73,14 @@ function containerSize(node: HTMLElement): Size {
     return { width: node.clientWidth, height: node.clientHeight };
 }
 
-export function Cropper(&{
-    src,
+export function Cropper({
+    src: srcProp,
     shape = 'rect',
     aspectRatio,
     defaultAspectRatio = 1,
     zoom: zoomProp,
     onZoomChange,
-    rotate = 0,
+    rotate: rotateProp = 0,
     showResizeBox = true,
     fill = 'rgba(0,0,0,0)',
     maxZoom = 3,
@@ -79,22 +88,28 @@ export function Cropper(&{
     zoomStep = 0.1,
     onCrop,
     getCropperApi,
+    preview,
+    cropperBoxCls,
+    cropperBoxStyle,
+    imgProps,
     style,
     class: className,
     'aria-label': ariaLabel,
 }: CropperProps) @{
+    const rotate = track(() => resolveProp(rotateProp));
+    const src = track(() => resolveProp(srcProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isZoomControlled = zoomProp !== undefined;
 
-    let &[loaded] = track<boolean>(false);
-    let &[mode] = track<CropperInteractionMode>('idle');
-    let &[imgData] = track<CropperImageState>({ width: 0, height: 0, centerPoint: { x: 0, y: 0 } });
-    let &[cropperBox] = track<CropperBoxState>({ width: 0, height: 0, centerPoint: { x: 0, y: 0 } });
-    let &[zoom] = track<number>(zoomProp ?? 1);
-    let &[containerEl] = track<HTMLElement | null>(null);
-    let &[imgEl] = track<HTMLImageElement | null>(null);
+    const loaded = track<boolean>(false);
+    const mode = track<CropperInteractionMode>('idle');
+    const imgData = track<CropperImageState>({ width: 0, height: 0, centerPoint: { x: 0, y: 0 } });
+    const cropperBox = track<CropperBoxState>({ width: 0, height: 0, centerPoint: { x: 0, y: 0 } });
+    const zoom = track<number>(untrack(() => resolveProp(zoomProp)) ?? 1);
+    const containerEl = track<HTMLElement | null>(null);
+    const imgEl = track<HTMLImageElement | null>(null);
 
     let imgMeta: CropperImageMeta = { originalWidth: 0, originalHeight: 0, scale: 1 };
     let lastContainerSize: Size = { width: 0, height: 0 };
@@ -105,15 +120,15 @@ export function Cropper(&{
 
     effect(() => {
         if (!isZoomControlled) return;
-        const z = zoomProp;
-        if (z === undefined || z === untrack(() => zoom)) return;
-        zoom = z;
+        const z = resolveProp(zoomProp);
+        if (z === undefined || z === untrack(() => zoom.value)) return;
+        untrack(() => { zoom.value = z; });
     });
 
     function buildCropCanvas(): HTMLCanvasElement | null {
-        const img = untrack(() => imgEl);
-        if (!img || !untrack(() => loaded)) return null;
-        const region = computeCropRegion(untrack(() => imgData), untrack(() => cropperBox), imgMeta, untrack(() => zoom), rotate);
+        const img = untrack(() => imgEl.value);
+        if (!img || !untrack(() => loaded.value)) return null;
+        const region = computeCropRegion(untrack(() => imgData.value), untrack(() => cropperBox.value), imgMeta, untrack(() => zoom.value), rotate.value);
         const canvas = document.createElement('canvas');
         const ctx = canvas.getContext('2d');
         if (!ctx) return null;
@@ -133,7 +148,7 @@ export function Cropper(&{
         const halfW = region.canvasSize.width / 2;
         const halfH = region.canvasSize.height / 2;
         rotateCtx.translate(halfW, halfH);
-        rotateCtx.rotate((rotate * Math.PI) / 180);
+        rotateCtx.rotate((rotate.value * Math.PI) / 180);
         rotateCtx.translate(-halfW, -halfH);
         const imgX = (region.canvasSize.width - imgMeta.originalWidth) / 2;
         const imgY = (region.canvasSize.height - imgMeta.originalHeight) / 2;
@@ -156,7 +171,7 @@ export function Cropper(&{
 
     function handleContainerRef(node: HTMLElement | null) {
         if (!node) return;
-        containerEl = node;
+        containerEl.value = node;
 
         // Ripple 把 wheel 事件默认注册为 passive:true（对齐浏览器/多数框架的滚动性能优化默认值），
         // onWheel={handleWheel} 里的 event.preventDefault() 会被浏览器静默忽略，导致页面跟着滚动。
@@ -168,8 +183,8 @@ export function Cropper(&{
             return () => node.removeEventListener('wheel', handleWheel);
         }
         const observer = new ResizeObserver(() => {
-            const el = untrack(() => containerEl);
-            if (!el || !untrack(() => loaded)) return;
+            const el = untrack(() => containerEl.value);
+            if (!el || !untrack(() => loaded.value)) return;
             const next = containerSize(el);
             if (next.width === lastContainerSize.width && next.height === lastContainerSize.height) return;
             if (lastContainerSize.width === 0) {
@@ -178,9 +193,9 @@ export function Cropper(&{
             }
             const ratio = next.width / lastContainerSize.width;
             lastContainerSize = next;
-            imgData = resizeImageState(untrack(() => imgData), ratio);
+            imgData.value = resizeImageState(untrack(() => imgData.value), ratio);
             imgMeta = { ...imgMeta, scale: imgMeta.scale * ratio };
-            cropperBox = resizeCropperBox(untrack(() => cropperBox), ratio, next, aspectRatio);
+            cropperBox.value = resizeCropperBox(untrack(() => cropperBox.value), ratio, next, aspectRatio);
         });
         observer.observe(node);
         return () => {
@@ -191,32 +206,32 @@ export function Cropper(&{
 
     function handleImageLoad(event: Event) {
         const target = event.target as HTMLImageElement;
-        const el = untrack(() => containerEl);
+        const el = untrack(() => containerEl.value);
         if (!el) return;
         const container = containerSize(el);
         lastContainerSize = container;
         const { imgData: nextImgData, meta } = computeInitialImageState(target.naturalWidth, target.naturalHeight, container);
         imgMeta = meta;
-        imgData = nextImgData;
-        cropperBox = computeInitialCropperBox(container, aspectRatio || defaultAspectRatio);
-        loaded = true;
+        imgData.value = nextImgData;
+        cropperBox.value = computeInitialCropperBox(container, aspectRatio || defaultAspectRatio);
+        loaded.value = true;
     }
 
     function setZoom(next: number) {
-        zoom = next;
+        zoom.value = next;
         onZoomChange?.(next);
         emitCrop();
     }
 
     function handleWheel(event: WheelEvent) {
         event.preventDefault();
-        const next = nextWheelZoom(untrack(() => zoom), event.deltaY, zoomStep, minZoom, maxZoom);
+        const next = nextWheelZoom(untrack(() => zoom.value), event.deltaY, zoomStep, minZoom, maxZoom);
         if (next === null) return;
-        const el = untrack(() => containerEl);
+        const el = untrack(() => containerEl.value);
         if (!el) return;
         const rect = el.getBoundingClientRect();
         const anchor: Point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-        imgData = zoomAtPoint(untrack(() => imgData), untrack(() => zoom), next, anchor);
+        imgData.value = zoomAtPoint(untrack(() => imgData.value), untrack(() => zoom.value), next, anchor);
         setZoom(next);
     }
 
@@ -225,7 +240,7 @@ export function Cropper(&{
         if (target?.dataset?.dir) return;
         event.preventDefault();
         dragStart = { x: event.clientX, y: event.clientY };
-        mode = 'moving-box';
+        mode.value = 'moving-box';
     }
 
     function handleCornerMouseDown(dir: CropperCornerDir) {
@@ -233,15 +248,15 @@ export function Cropper(&{
             event.preventDefault();
             event.stopPropagation();
             cornerDir = dir;
-            const el = untrack(() => containerEl);
+            const el = untrack(() => containerEl.value);
             if (!el) return;
             const container = containerSize(el);
             if (aspectRatio) {
-                cornerAspectRange = rangeForAspectResize(untrack(() => cropperBox), container, aspectRatio, dir);
-                mode = 'resizing-corner-aspect';
+                cornerAspectRange = rangeForAspectResize(untrack(() => cropperBox.value), container, aspectRatio, dir);
+                mode.value = 'resizing-corner-aspect';
             } else {
                 cornerParam = moveParamByDir(dir);
-                mode = 'resizing-corner';
+                mode.value = 'resizing-corner';
             }
         };
     }
@@ -250,13 +265,13 @@ export function Cropper(&{
         if (event.currentTarget !== event.target) return;
         event.preventDefault();
         dragStart = { x: event.clientX, y: event.clientY };
-        mode = 'moving-image';
+        mode.value = 'moving-image';
     }
 
     effect(() => {
         const handleMouseMove = (event: MouseEvent) => {
-            const currentMode = untrack(() => mode);
-            const el = untrack(() => containerEl);
+            const currentMode = untrack(() => mode.value);
+            const el = untrack(() => containerEl.value);
             if (currentMode === 'idle' || !el) return;
             const rect = el.getBoundingClientRect();
 
@@ -264,39 +279,39 @@ export function Cropper(&{
                 const delta = { x: event.clientX - dragStart.x, y: event.clientY - dragStart.y };
                 dragStart = { x: event.clientX, y: event.clientY };
                 const container = containerSize(el);
-                cropperBox = moveCropperBox(untrack(() => cropperBox), delta, container);
+                cropperBox.value = moveCropperBox(untrack(() => cropperBox.value), delta, container);
                 return;
             }
 
             if (currentMode === 'moving-image' && dragStart) {
                 const delta = { x: event.clientX - dragStart.x, y: event.clientY - dragStart.y };
                 dragStart = { x: event.clientX, y: event.clientY };
-                imgData = moveImage(untrack(() => imgData), delta);
+                imgData.value = moveImage(untrack(() => imgData.value), delta);
                 return;
             }
 
             if (currentMode === 'resizing-corner' && cornerDir) {
                 const offset: Point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-                const { box, param } = resizeCornerFree(untrack(() => cropperBox), cornerParam, offset);
+                const { box, param } = resizeCornerFree(untrack(() => cropperBox.value), cornerParam, offset);
                 if (box.width === 0 && box.height === 0) {
                     cornerDir = flipCornerDir(cornerDir);
                 }
                 cornerParam = param;
-                cropperBox = box;
+                cropperBox.value = box;
                 return;
             }
 
             if (currentMode === 'resizing-corner-aspect' && cornerDir && cornerAspectRange && aspectRatio) {
                 const pointer: Point = { x: event.clientX - rect.left, y: event.clientY - rect.top };
-                cropperBox = resizeCornerAspect(untrack(() => cropperBox), cornerDir, aspectRatio, cornerAspectRange, pointer);
+                cropperBox.value = resizeCornerAspect(untrack(() => cropperBox.value), cornerDir, aspectRatio, cornerAspectRange, pointer);
                 return;
             }
         };
 
         const handleMouseUp = () => {
-            const currentMode = untrack(() => mode);
+            const currentMode = untrack(() => mode.value);
             if (currentMode === 'idle') return;
-            mode = 'idle';
+            mode.value = 'idle';
             dragStart = null;
             cornerDir = null;
             cornerAspectRange = null;
@@ -312,7 +327,7 @@ export function Cropper(&{
     });
 
     function handleBoxKeyDown(event: KeyboardEvent) {
-        const el = untrack(() => containerEl);
+        const el = untrack(() => containerEl.value);
         if (!el) return;
         let delta: Point | null = null;
         if (event.key === 'ArrowLeft') delta = { x: -KEYBOARD_STEP, y: 0 };
@@ -322,27 +337,68 @@ export function Cropper(&{
         if (!delta) return;
         event.preventDefault();
         const container = containerSize(el);
-        cropperBox = moveCropperBox(untrack(() => cropperBox), delta, container);
+        cropperBox.value = moveCropperBox(untrack(() => cropperBox.value), delta, container);
         emitCrop();
     }
 
-    let &[boxStyle] = track<Record<string, any>>(() => ({
-        width: `${cropperBox.width}px`,
-        height: `${cropperBox.height}px`,
-        transform: `translate(${cropperBox.centerPoint.x - cropperBox.width / 2}px, ${cropperBox.centerPoint.y - cropperBox.height / 2}px)`,
+    // 实时预览：图片加载完成后往 preview() 容器插入一张预览图，之后随裁切框/图片/旋转同步
+    let previewImg: HTMLImageElement | null = null;
+    let previewContainer: HTMLElement | null = null;
+    let previewInitSize: Size = { width: 0, height: 0 };
+    effect(() => {
+        if (!loaded.value || !preview) return;
+        const node = preview();
+        if (!node) return;
+        const img = document.createElement('img');
+        img.src = untrack(() => src.value);
+        img.alt = '';
+        img.style.transformOrigin = 'center';
+        node.appendChild(img);
+        node.style.overflow = 'hidden';
+        const rect = node.getBoundingClientRect();
+        previewInitSize = { width: rect.width, height: rect.height };
+        previewImg = img;
+        previewContainer = node;
+        return () => {
+            img.remove();
+            previewImg = null;
+            previewContainer = null;
+        };
+    });
+    effect(() => {
+        const box = cropperBox.value;
+        const data = imgData.value;
+        const deg = rotate.value;
+        const currentSrc = src.value;
+        if (!loaded.value || !previewImg || !previewContainer) return;
+        if (previewImg.src !== currentSrc) previewImg.src = currentSrc;
+        const layout = computePreviewLayout(previewInitSize, box, data, deg);
+        if (!layout) return;
+        previewImg.style.width = `${layout.img.width}px`;
+        previewImg.style.height = `${layout.img.height}px`;
+        previewImg.style.transform = layout.img.transform;
+        previewContainer.style.width = `${layout.container.width}px`;
+        previewContainer.style.height = `${layout.container.height}px`;
+    });
+
+    const boxStyle = track<Record<string, any>>(() => ({
+        ...cropperBoxStyle,
+        width: `${cropperBox.value.width}px`,
+        height: `${cropperBox.value.height}px`,
+        transform: `translate(${cropperBox.value.centerPoint.x - cropperBox.value.width / 2}px, ${cropperBox.value.centerPoint.y - cropperBox.value.height / 2}px)`,
     }));
 
-    let &[imgStyle] = track<Record<string, any>>(() => ({
-        width: `${imgData.width}px`,
-        height: `${imgData.height}px`,
-        transform: `translate(${imgData.centerPoint.x - imgData.width / 2}px, ${imgData.centerPoint.y - imgData.height / 2}px) rotate(${rotate}deg)`,
+    const imgStyle = track<Record<string, any>>(() => ({
+        width: `${imgData.value.width}px`,
+        height: `${imgData.value.height}px`,
+        transform: `translate(${imgData.value.centerPoint.x - imgData.value.width / 2}px, ${imgData.value.centerPoint.y - imgData.value.height / 2}px) rotate(${rotate.value}deg)`,
     }));
 
-    let &[maskStyle] = track<Record<string, any>>(() => {
-        const clipTop = cropperBox.centerPoint.y - cropperBox.height / 2;
-        const clipLeft = cropperBox.centerPoint.x - cropperBox.width / 2;
+    const maskStyle = track<Record<string, any>>(() => {
+        const clipTop = cropperBox.value.centerPoint.y - cropperBox.value.height / 2;
+        const clipLeft = cropperBox.value.centerPoint.x - cropperBox.value.width / 2;
         return {
-            clipPath: `polygon(0 0, 0 100%, ${clipLeft}px 100%, ${clipLeft}px ${clipTop}px, ${clipLeft + cropperBox.width}px ${clipTop}px, ${clipLeft + cropperBox.width}px ${clipTop + cropperBox.height}px, ${clipLeft}px ${clipTop + cropperBox.height}px, ${clipLeft}px 100%, 100% 100%, 100% 0)`,
+            clipPath: `polygon(0 0, 0 100%, ${clipLeft}px 100%, ${clipLeft}px ${clipTop}px, ${clipLeft + cropperBox.value.width}px ${clipTop}px, ${clipLeft + cropperBox.value.width}px ${clipTop + cropperBox.value.height}px, ${clipLeft}px ${clipTop + cropperBox.value.height}px, ${clipLeft}px 100%, 100% 100%, 100% 0)`,
         };
     });
 
@@ -354,25 +410,28 @@ export function Cropper(&{
             ref={handleContainerRef}
         >
             <img
+                {...imgProps}
                 class="lotus-cropper-img"
-                src={src}
+                src={src.value}
+                alt={imgProps?.alt ?? ''}
+                crossOrigin="anonymous"
                 draggable={false}
-                style={loaded ? imgStyle : { display: 'none' }}
-                ref={(node: HTMLImageElement | null) => { imgEl = node; }}
+                style={loaded.value ? imgStyle.value : { display: 'none' }}
+                ref={(node: HTMLImageElement | null) => { imgEl.value = node; }}
                 onLoad={handleImageLoad}
                 onMouseDown={handleImageMouseDown}
                 onDragStart={(e: Event) => e.preventDefault()}
             />
 
-            @if (loaded) {
+            @if (loaded.value) {
                 <>
-                    <div class="lotus-cropper-mask" style={maskStyle} />
+                    <div class="lotus-cropper-mask" style={maskStyle.value} />
 
                     <div
-                        class="lotus-cropper-box"
-                        style={boxStyle}
+                        class={['lotus-cropper-box', cropperBoxCls ?? ''].filter(Boolean).join(' ')}
+                        style={boxStyle.value}
                         role="group"
-                        aria-label={locale.Cropper.cropBox}
+                        aria-label={locale.value.Cropper.cropBox}
                         tabIndex={0}
                         onMouseDown={handleBoxMouseDown}
                         onKeyDown={handleBoxKeyDown}

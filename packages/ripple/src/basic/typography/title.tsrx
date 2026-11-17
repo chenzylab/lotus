@@ -1,3 +1,4 @@
+import { track } from 'ripple';
 import {
     sharedClasses, weightStyle, CopyableAction, resolveEllipsisConfig, resolveCopyableConfig, resolveLinkConfig,
     type TypographySharedProps, type TypographyWeight,
@@ -14,7 +15,7 @@ export interface TypographyTitleProps extends TypographySharedProps {
     'aria-label'?: string;
 }
 
-export function TypographyTitle(&{
+export function TypographyTitle({
     children,
     heading = 1,
     type = 'primary',
@@ -38,18 +39,18 @@ export function TypographyTitle(&{
     const ellipsisConfig = isPlainText ? resolveEllipsisConfig(ellipsis) : null;
     const resolvedTag = component ?? `h${heading}`;
 
-    const classes = sharedClasses(
+    const classes = track(() => sharedClasses(
         { type, disabled, mark, delete: strikethrough, underline, link, class: className },
         [
             `lotus-typography-title-h${heading}`,
             ellipsisConfig ? 'lotus-typography-ellipsis-line' : '',
         ],
-    );
+    ));
 
     const mergedStyle = { ...weightStyle(weight), ...style };
 
     <>
-        <{resolvedTag} class={classes} style={mergedStyle} aria-label={ariaLabel}>
+        <{resolvedTag} class={classes.value} style={mergedStyle} aria-label={ariaLabel}>
             @if (icon) { <span class="lotus-typography-icon">{icon}</span> }
             <span>{children}</span>
             @if (copyableConfig) { <CopyableAction config={copyableConfig} textContent={isPlainText ? children : ''} /> }
@@ -103,7 +104,7 @@ export function TypographyTitle(&{
                 margin-inline-end: 6px;
             }
 
-            .lotus-typography-copy {
+            .lotus-typography :global(.lotus-typography-copy) {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -115,7 +116,7 @@ export function TypographyTitle(&{
                 cursor: pointer;
                 vertical-align: middle;
             }
-            .lotus-typography-copy:hover { color: var(--lotus-color-text-0); }
+            .lotus-typography :global(.lotus-typography-copy:hover) { color: var(--lotus-color-text-0); }
 
             .lotus-typography-title-h1 { font-size: var(--lotus-font-h1-size); line-height: var(--lotus-font-h1-line-height); font-weight: var(--lotus-font-h1-weight); margin: 0; }
             .lotus-typography-title-h2 { font-size: var(--lotus-font-h2-size); line-height: var(--lotus-font-h2-line-height); font-weight: var(--lotus-font-h2-weight); margin: 0; }

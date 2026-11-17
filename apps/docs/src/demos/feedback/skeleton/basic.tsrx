@@ -2,11 +2,11 @@ import { Skeleton, SkeletonAvatar, SkeletonImage, SkeletonTitle, SkeletonParagra
 import { track } from 'ripple';
 
 export function BasicSkeletonDemo() {
-    let &[loading] = track<boolean>(true);
+    const loading = track<boolean>(true);
 
     return <div>
         <span style={{ display: 'flex', alignItems: 'center' }}>
-            <Switch checked={loading} onChange={(checked: boolean) => { loading = checked; }} />
+            <Switch checked={loading} onChange={(checked: boolean) => { loading.value = checked; }} />
             <span style={{ marginLeft: '10px' }}>显示加载内容</span>
         </span>
         <br />

@@ -8,6 +8,7 @@ test.describe('Modal', () => {
 
     await page.getByRole('button', { name: '打开基础 Modal' }).click();
     await expect(modal).toBeVisible();
+    await expect(modal).toHaveCSS('width', '448px');
     await expect(modal.getByText('这是 Modal 的内容区域。')).toBeVisible();
 
     await modal.getByRole('button', { name: '确定' }).click();

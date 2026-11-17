@@ -45,8 +45,11 @@ import { Popconfirm } from '@lotus/ripple';
 | okText | 确认按钮文案 | string | 跟随 locale（默认"确定"） |
 | okType | 确认按钮的 type | ButtonType | `primary` |
 | showCloseIcon | 是否展示右上角关闭图标 | boolean | `true` |
+| stopPropagation | 是否阻止弹出层上的点击事件冒泡 | boolean | `true` |
 | title | 标题 | any | - |
+| trigger | 触发方式，可选 click、hover、focus、contextMenu、custom；click 时点击触发元素只打开，点外部关闭 | string | `click` |
 | visible | 受控可见性 | boolean | - |
+| onClickOutSide | 点击触发元素与弹出层以外区域时的回调 | `(e: MouseEvent) => void` | - |
 | onCancel | 点击取消按钮时的回调，可返回 Promise | `(event: MouseEvent) => Promise<any> \| void` | - |
 | onConfirm | 点击确认按钮时的回调，可返回 Promise | `(event: MouseEvent) => Promise<any> \| void` | - |
 | onVisibleChange | 可见性变化时的回调 | `(visible: boolean) => void` | - |

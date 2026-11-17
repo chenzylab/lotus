@@ -14,7 +14,7 @@ export interface SplitTagGroupProps {
  * style），核对 Semi 源码后确认这是可以更简单实现的场景，不是"Ripple
  * 缺少 children 反射能力"这类需要架构取舍的限制。
  */
-export function SplitTagGroup(&{ children, style, class: className, 'aria-label': ariaLabel }: SplitTagGroupProps) @{
+export function SplitTagGroup({ children, style, class: className, 'aria-label': ariaLabel }: SplitTagGroupProps) @{
     <>
         <div class={['lotus-tag-split', className ?? ''].filter(Boolean).join(' ')} style={style} role="group" aria-label={ariaLabel}>
             {children}

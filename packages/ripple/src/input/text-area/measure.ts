@@ -16,6 +16,7 @@ function ensureShadow(): HTMLTextAreaElement {
     if (shadowTextarea) return shadowTextarea;
     const el = document.createElement('textarea');
     el.setAttribute('aria-hidden', 'true');
+    el.tabIndex = -1;
     el.style.position = 'fixed';
     el.style.top = '-999999px';
     el.style.left = '0';

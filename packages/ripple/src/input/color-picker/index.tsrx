@@ -1,4 +1,4 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     ColorPickerFoundation,
     DEFAULT_COLOR_VALUE,
@@ -15,22 +15,24 @@ import { IconButton } from '../../basic/icon-button/index.tsrx';
 import { IconEyedropper, IconChevronUpDown } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { ColorFormat, ColorValue, HsvaColor };
 
 interface ColorPickerPanelProps {
-    state: ColorPickerState;
+    state: Tracked<ColorPickerState>;
     width: number;
     height: number;
     alpha: boolean;
     eyeDropper: boolean;
-    eyeDropperSupported: boolean;
+    eyeDropperSupported: MaybeTracked<boolean>;
     topSlot?: any;
     bottomSlot?: any;
-    svHandlePos: { x: number; y: number };
-    huePos: number;
-    alphaPos: number;
-    hueBackgroundColor: string;
+    // 面板常驻挂载，位置/颜色类派生值须传容器
+    svHandlePos: MaybeTracked<{ x: number; y: number }>;
+    huePos: MaybeTracked<number>;
+    alphaPos: MaybeTracked<number>;
+    hueBackgroundColor: MaybeTracked<string>;
     onSvNode: (node: HTMLElement) => void;
     onHueNode: (node: HTMLElement) => void;
     onAlphaNode: (node: HTMLElement) => void;
@@ -48,7 +50,7 @@ interface ColorPickerPanelProps {
     onFormatToggle: () => void;
 }
 
-function ColorPickerPanel(&{
+function ColorPickerPanel({
     state,
     width,
     height,
@@ -78,7 +80,7 @@ function ColorPickerPanel(&{
     onFormatToggle,
 }: ColorPickerPanelProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     <>
     <div class="lotus-color-picker-panel" style={{ width: `${width}px` }} ref={(node: HTMLElement) => onPanelNode(node)}>
@@ -87,7 +89,7 @@ function ColorPickerPanel(&{
         }
         <div
             class="lotus-color-picker-sv"
-            style={{ width: `${width}px`, height: `${height}px`, background: hueBackgroundColor }}
+            style={{ width: `${width}px`, height: `${height}px`, background: resolveProp(hueBackgroundColor) }}
             ref={(node: HTMLElement) => onSvNode(node)}
             onMouseDown={onSvDown}
         >
@@ -95,11 +97,11 @@ function ColorPickerPanel(&{
             <div class="lotus-color-picker-sv-black" />
             <div
                 class="lotus-color-picker-sv-handle"
-                style={{ left: `${svHandlePos.x}px`, top: `${svHandlePos.y}px` }}
+                style={{ left: `${resolveProp(svHandlePos).x}px`, top: `${resolveProp(svHandlePos).y}px` }}
                 role="slider"
                 tabIndex={0}
-                aria-label={locale.ColorPicker.saturationValue}
-                aria-valuenow={state.value.hsva.v}
+                aria-label={locale.value.ColorPicker.saturationValue}
+                aria-valuenow={state.value.value.hsva.v}
                 onKeyDown={onSvKeyDown}
             />
         </div>
@@ -114,13 +116,13 @@ function ColorPickerPanel(&{
                 >
                     <div
                         class="lotus-color-picker-bar-handle"
-                        style={{ left: `${huePos}px` }}
+                        style={{ left: `${resolveProp(huePos)}px` }}
                         role="slider"
                         tabIndex={0}
-                        aria-label={locale.ColorPicker.hue}
+                        aria-label={locale.value.ColorPicker.hue}
                         aria-valuemin={0}
                         aria-valuemax={360}
-                        aria-valuenow={state.value.hsva.h}
+                        aria-valuenow={state.value.value.hsva.h}
                         onKeyDown={onHueKeyDown}
                     />
                 </div>
@@ -131,27 +133,27 @@ function ColorPickerPanel(&{
                         ref={(node: HTMLElement) => onAlphaNode(node)}
                         onMouseDown={onAlphaDown}
                     >
-                        <div class="lotus-color-picker-alpha-gradient" style={{ background: `linear-gradient(to right, transparent, ${rgbaToHex({ ...state.value.rgba, a: 1 })})` }} />
+                        <div class="lotus-color-picker-alpha-gradient" style={{ background: `linear-gradient(to right, transparent, ${rgbaToHex({ ...state.value.value.rgba, a: 1 })})` }} />
                         <div
                             class="lotus-color-picker-bar-handle"
-                            style={{ left: `${alphaPos}px` }}
+                            style={{ left: `${resolveProp(alphaPos)}px` }}
                             role="slider"
                             tabIndex={0}
-                            aria-label={locale.ColorPicker.alpha}
+                            aria-label={locale.value.ColorPicker.alpha}
                             aria-valuemin={0}
                             aria-valuemax={1}
-                            aria-valuenow={state.value.hsva.a}
+                            aria-valuenow={state.value.value.hsva.a}
                             onKeyDown={onAlphaKeyDown}
                         />
                     </div>
                 }
             </div>
-            @if (eyeDropper && eyeDropperSupported) {
+            @if (eyeDropper && resolveProp(eyeDropperSupported)) {
                 <IconButton
                     icon={<IconEyedropper />}
                     theme="borderless"
                     type="tertiary"
-                    aria-label={locale.ColorPicker.picker}
+                    aria-label={locale.value.ColorPicker.picker}
                     onClick={onEyeDropper}
                     class="lotus-color-picker-eyedropper"
                 />
@@ -161,31 +163,31 @@ function ColorPickerPanel(&{
         <div class="lotus-color-picker-data">
             <div
                 class="lotus-color-picker-swatch"
-                style={{ background: `rgba(${state.value.rgba.r}, ${state.value.rgba.g}, ${state.value.rgba.b}, ${state.value.rgba.a})` }}
+                style={{ background: `rgba(${state.value.value.rgba.r}, ${state.value.value.rgba.g}, ${state.value.value.rgba.b}, ${state.value.value.rgba.a})` }}
             />
-            @if (state.format === 'hex') {
+            @if (state.value.format === 'hex') {
                 <input
                     class="lotus-color-picker-input lotus-color-picker-input-hex"
-                    value={state.value.hex}
-                    aria-label={locale.ColorPicker.hex}
+                    value={state.value.value.hex}
+                    aria-label={locale.value.ColorPicker.hex}
                     onInput={onHexInput}
                 />
-            } @else if (state.format === 'rgba') {
+            } @else if (state.value.format === 'rgba') {
                 <div class="lotus-color-picker-channels">
-                    <input class="lotus-color-picker-input" value={state.value.rgba.r} aria-label={locale.ColorPicker.red} onInput={(e: Event) => onRgbaChannelInput('r', e)} />
-                    <input class="lotus-color-picker-input" value={state.value.rgba.g} aria-label={locale.ColorPicker.green} onInput={(e: Event) => onRgbaChannelInput('g', e)} />
-                    <input class="lotus-color-picker-input" value={state.value.rgba.b} aria-label={locale.ColorPicker.blue} onInput={(e: Event) => onRgbaChannelInput('b', e)} />
+                    <input class="lotus-color-picker-input" value={state.value.value.rgba.r} aria-label={locale.value.ColorPicker.red} onInput={(e: Event) => onRgbaChannelInput('r', e)} />
+                    <input class="lotus-color-picker-input" value={state.value.value.rgba.g} aria-label={locale.value.ColorPicker.green} onInput={(e: Event) => onRgbaChannelInput('g', e)} />
+                    <input class="lotus-color-picker-input" value={state.value.value.rgba.b} aria-label={locale.value.ColorPicker.blue} onInput={(e: Event) => onRgbaChannelInput('b', e)} />
                     @if (alpha) {
-                        <input class="lotus-color-picker-input" value={state.value.rgba.a} aria-label={locale.ColorPicker.alpha} onInput={(e: Event) => onRgbaChannelInput('a', e)} />
+                        <input class="lotus-color-picker-input" value={state.value.value.rgba.a} aria-label={locale.value.ColorPicker.alpha} onInput={(e: Event) => onRgbaChannelInput('a', e)} />
                     }
                 </div>
             } @else {
                 <div class="lotus-color-picker-channels">
-                    <input class="lotus-color-picker-input" value={state.value.hsva.h} aria-label={locale.ColorPicker.hue} onInput={(e: Event) => onHsvaChannelInput('h', e)} />
-                    <input class="lotus-color-picker-input" value={state.value.hsva.s} aria-label={locale.ColorPicker.saturation} onInput={(e: Event) => onHsvaChannelInput('s', e)} />
-                    <input class="lotus-color-picker-input" value={state.value.hsva.v} aria-label={locale.ColorPicker.value} onInput={(e: Event) => onHsvaChannelInput('v', e)} />
+                    <input class="lotus-color-picker-input" value={state.value.value.hsva.h} aria-label={locale.value.ColorPicker.hue} onInput={(e: Event) => onHsvaChannelInput('h', e)} />
+                    <input class="lotus-color-picker-input" value={state.value.value.hsva.s} aria-label={locale.value.ColorPicker.saturation} onInput={(e: Event) => onHsvaChannelInput('s', e)} />
+                    <input class="lotus-color-picker-input" value={state.value.value.hsva.v} aria-label={locale.value.ColorPicker.value} onInput={(e: Event) => onHsvaChannelInput('v', e)} />
                     @if (alpha) {
-                        <input class="lotus-color-picker-input" value={state.value.hsva.a} aria-label={locale.ColorPicker.alpha} onInput={(e: Event) => onHsvaChannelInput('a', e)} />
+                        <input class="lotus-color-picker-input" value={state.value.value.hsva.a} aria-label={locale.value.ColorPicker.alpha} onInput={(e: Event) => onHsvaChannelInput('a', e)} />
                     }
                 </div>
             }
@@ -193,7 +195,7 @@ function ColorPickerPanel(&{
                 icon={<IconChevronUpDown />}
                 theme="borderless"
                 type="tertiary"
-                aria-label={locale.ColorPicker.toggleFormat}
+                aria-label={locale.value.ColorPicker.toggleFormat}
                 onClick={onFormatToggle}
             />
         </div>
@@ -313,7 +315,7 @@ function ColorPickerPanel(&{
             outline-offset: 1px;
         }
 
-        .lotus-color-picker-eyedropper {
+        .lotus-color-picker-bars :global(.lotus-color-picker-eyedropper) {
             flex-shrink: 0;
         }
 
@@ -377,7 +379,7 @@ function ColorPickerPanel(&{
 }
 
 export interface ColorPickerProps {
-    value?: ColorValue;
+    value?: MaybeTracked<ColorValue>;
     defaultValue?: ColorValue;
     onChange?: (value: ColorValue) => void;
     alpha?: boolean;
@@ -406,7 +408,7 @@ function clamp(v: number, min: number, max: number): number {
 
 interface ColorPickerTriggerProps {
     triggerChildren?: any;
-    rgba: { r: number; g: number; b: number; a: number };
+    rgba: MaybeTracked<{ r: number; g: number; b: number; a: number }>;
     ariaLabel?: string;
     onClick: () => void;
 }
@@ -419,16 +421,17 @@ interface ColorPickerTriggerProps {
  * @if/@else 引用同一个 children 变量"这一组合下的已知边界情况坑
  * （复现后改用独立顶层组件规避，未继续深挖编译器内部原因）。
  */
-function ColorPickerTrigger(&{ triggerChildren, rgba, ariaLabel, onClick }: ColorPickerTriggerProps) @{
+function ColorPickerTrigger({ triggerChildren, rgba: rgbaProp, ariaLabel, onClick }: ColorPickerTriggerProps) @{
+    const rgba = track(() => resolveProp(rgbaProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     <>
     <div onClick={onClick} class="lotus-color-picker-trigger">
         {triggerChildren ?? <div
             class="lotus-color-picker-swatch lotus-color-picker-swatch-trigger"
-            style={{ background: `rgba(${rgba.r}, ${rgba.g}, ${rgba.b}, ${rgba.a})` }}
-            aria-label={ariaLabel ?? locale.ColorPicker.defaultLabel}
+            style={{ background: `rgba(${rgba.value.r}, ${rgba.value.g}, ${rgba.value.b}, ${rgba.value.a})` }}
+            aria-label={ariaLabel ?? locale.value.ColorPicker.defaultLabel}
         />}
     </div>
 
@@ -479,8 +482,8 @@ export function colorStringToValue(raw: string): ColorValue | null {
  * 但补上键盘无障碍能力（方向键步进），对齐参考实现 chenzy.design 已验证的
  * 增强方案，满足项目 a11y 审计要求。
  */
-export function ColorPicker(&{
-    value,
+export function ColorPicker({
+    value: valueProp,
     defaultValue,
     onChange,
     alpha = true,
@@ -497,10 +500,11 @@ export function ColorPicker(&{
     children: triggerChildren,
     'aria-label': ariaLabel,
 }: ColorPickerProps) @{
-    const isControlled = value !== undefined;
+    const value = track(() => resolveProp(valueProp));
+    const isControlled = valueProp !== undefined;
 
-    let &[state] = track<ColorPickerState>({
-        value: isControlled ? value! : (defaultValue ?? DEFAULT_COLOR_VALUE),
+    const state = track<ColorPickerState>({
+        value: isControlled ? untrack(() => value.value)! : (defaultValue ?? DEFAULT_COLOR_VALUE),
         format: defaultFormat,
     });
 
@@ -508,8 +512,8 @@ export function ColorPicker(&{
 
     const foundation = new ColorPickerFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<ColorPickerState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<ColorPickerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         foundationOpts,
     );
@@ -523,8 +527,9 @@ export function ColorPicker(&{
     });
 
     effect(() => {
-        if (value === undefined) return;
-        untrack(() => { state = { ...state, value: value! }; });
+        const next = value.value;
+        if (next === undefined) return;
+        untrack(() => { state.value = { ...state.value, value: next }; });
     });
 
     function emit(next: ColorValue) {
@@ -534,7 +539,7 @@ export function ColorPicker(&{
     // ===================== 饱和度-明度矩形 =====================
 
     let svNode: HTMLElement | null = null;
-    let &[svDragging] = track<boolean>(false);
+    const svDragging = track<boolean>(false);
 
     function svPointFromEvent(event: MouseEvent): { x: number; y: number } | null {
         if (!svNode) return null;
@@ -545,7 +550,7 @@ export function ColorPicker(&{
     function handleSvDown(event: MouseEvent) {
         const point = svPointFromEvent(event);
         if (!point) return;
-        untrack(() => { svDragging = true; });
+        untrack(() => { svDragging.value = true; });
         const next = foundation.handleSaturationValueChange(point.x, point.y, width, height, isControlled);
         emit(next);
     }
@@ -553,7 +558,7 @@ export function ColorPicker(&{
     // ===================== 色相条 =====================
 
     let hueNode: HTMLElement | null = null;
-    let &[hueDragging] = track<boolean>(false);
+    const hueDragging = track<boolean>(false);
 
     function huePointFromEvent(event: MouseEvent): number | null {
         if (!hueNode) return null;
@@ -564,7 +569,7 @@ export function ColorPicker(&{
     function handleHueDown(event: MouseEvent) {
         const x = huePointFromEvent(event);
         if (x === null) return;
-        untrack(() => { hueDragging = true; });
+        untrack(() => { hueDragging.value = true; });
         const next = foundation.handleHueChange(x, width, isControlled);
         emit(next);
     }
@@ -572,7 +577,7 @@ export function ColorPicker(&{
     // ===================== 透明度条 =====================
 
     let alphaNode: HTMLElement | null = null;
-    let &[alphaDragging] = track<boolean>(false);
+    const alphaDragging = track<boolean>(false);
 
     function alphaPointFromEvent(event: MouseEvent): number | null {
         if (!alphaNode) return null;
@@ -584,26 +589,26 @@ export function ColorPicker(&{
         if (!alpha) return;
         const x = alphaPointFromEvent(event);
         if (x === null) return;
-        untrack(() => { alphaDragging = true; });
+        untrack(() => { alphaDragging.value = true; });
         const next = foundation.handleAlphaChange(x, width, isControlled);
         emit(next);
     }
 
     effect(() => {
         const handleMove = (event: MouseEvent) => {
-            if (untrack(() => svDragging)) {
+            if (untrack(() => svDragging.value)) {
                 const point = svPointFromEvent(event);
                 if (point) emit(foundation.handleSaturationValueChange(point.x, point.y, width, height, isControlled));
-            } else if (untrack(() => hueDragging)) {
+            } else if (untrack(() => hueDragging.value)) {
                 const x = huePointFromEvent(event);
                 if (x !== null) emit(foundation.handleHueChange(x, width, isControlled));
-            } else if (untrack(() => alphaDragging)) {
+            } else if (untrack(() => alphaDragging.value)) {
                 const x = alphaPointFromEvent(event);
                 if (x !== null) emit(foundation.handleAlphaChange(x, width, isControlled));
             }
         };
         const handleUp = () => {
-            untrack(() => { svDragging = false; hueDragging = false; alphaDragging = false; });
+            untrack(() => { svDragging.value = false; hueDragging.value = false; alphaDragging.value = false; });
         };
         document.addEventListener('mousemove', handleMove);
         document.addEventListener('mouseup', handleUp);
@@ -616,7 +621,7 @@ export function ColorPicker(&{
     // ===================== 键盘操作（Semi 空白，对齐 chenzy.design 增强） =====================
 
     function handleSvKeyDown(event: KeyboardEvent) {
-        const { hsva } = untrack(() => state).value;
+        const { hsva } = untrack(() => state.value).value;
         let patch: Partial<HsvaColor> | null = null;
         switch (event.key) {
             case 'ArrowLeft': patch = { s: clamp(hsva.s - 1, 0, 100) }; break;
@@ -630,7 +635,7 @@ export function ColorPicker(&{
     }
 
     function handleHueKeyDown(event: KeyboardEvent) {
-        const { hsva } = untrack(() => state).value;
+        const { hsva } = untrack(() => state.value).value;
         let h: number | null = null;
         if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') h = clamp(hsva.h - 1, 0, 360);
         else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') h = clamp(hsva.h + 1, 0, 360);
@@ -641,7 +646,7 @@ export function ColorPicker(&{
 
     function handleAlphaKeyDown(event: KeyboardEvent) {
         if (!alpha) return;
-        const { hsva } = untrack(() => state).value;
+        const { hsva } = untrack(() => state.value).value;
         let a: number | null = null;
         if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') a = clamp(Number((hsva.a - 0.01).toFixed(2)), 0, 1);
         else if (event.key === 'ArrowRight' || event.key === 'ArrowUp') a = clamp(Number((hsva.a + 0.01).toFixed(2)), 0, 1);
@@ -654,7 +659,7 @@ export function ColorPicker(&{
 
     function handleFormatToggle() {
         const order: ColorFormat[] = ['hex', 'rgba', 'hsva'];
-        const idx = order.indexOf(untrack(() => state).format);
+        const idx = order.indexOf(untrack(() => state.value).format);
         foundation.setFormat(order[(idx + 1) % order.length]!);
     }
 
@@ -689,28 +694,33 @@ export function ColorPicker(&{
         }
     }
 
-    let &[eyeDropperSupported] = track<boolean>(() => typeof window !== 'undefined' && Boolean((window as any).EyeDropper));
+    // 初始 false 与 SSR 一致，挂载后再检测浏览器能力，避免首次渲染分支不同导致水合错位
+    const eyeDropperSupported = track<boolean>(false);
+    effect(() => {
+        const supported = Boolean((window as any).EyeDropper);
+        untrack(() => { eyeDropperSupported.value = supported; });
+    });
 
     // ===================== 浮层开关（usePopover） =====================
 
-    let &[popoverVisible] = track<boolean>(false);
+    const popoverVisible = track<boolean>(false);
     let rootNode: HTMLElement | null = null;
     let panelNode: HTMLElement | null = null;
 
     function togglePopover() {
-        untrack(() => { popoverVisible = !popoverVisible; });
+        untrack(() => { popoverVisible.value = !popoverVisible.value; });
     }
 
     effect(() => {
         if (!usePopover) return;
         const handleDocumentMouseDown = (event: MouseEvent) => {
-            if (!untrack(() => popoverVisible)) return;
+            if (!untrack(() => popoverVisible.value)) return;
             if (!(event.target instanceof Node)) return;
             const root = untrack(() => rootNode);
             if (root?.contains(event.target)) return;
             const panel = untrack(() => panelNode);
             if (panel?.contains(event.target)) return;
-            untrack(() => { popoverVisible = false; });
+            untrack(() => { popoverVisible.value = false; });
         };
         document.addEventListener('mousedown', handleDocumentMouseDown);
         return () => document.removeEventListener('mousedown', handleDocumentMouseDown);
@@ -718,21 +728,22 @@ export function ColorPicker(&{
 
     // ===================== 派生展示值 =====================
 
-    let &[svHandlePos] = track<{ x: number; y: number }>(() => {
-        const { s, v } = state.value.hsva;
+    const svHandlePos = track<{ x: number; y: number }>(() => {
+        const { s, v } = state.value.value.hsva;
         return foundation.saturationValueToPos(s, v, width, height);
     });
 
-    let &[huePos] = track<number>(() => foundation.hueToPos(state.value.hsva.h, width));
-    let &[alphaPos] = track<number>(() => foundation.alphaToPos(state.value.hsva.a, width));
+    const huePos = track<number>(() => foundation.hueToPos(state.value.value.hsva.h, width));
+    const alphaPos = track<number>(() => foundation.alphaToPos(state.value.value.hsva.a, width));
 
-    let &[hueBackgroundColor] = track<string>(() => `hsl(${state.value.hsva.h}, 100%, 50%)`);
+    const hueBackgroundColor = track<string>(() => `hsl(${state.value.value.hsva.h}, 100%, 50%)`);
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         ['lotus-color-picker', className ?? ''].filter(Boolean).join(' '),
     );
 
-    let &[panelProps] = track<ColorPickerPanelProps>(() => ({
+    // 动态部分都是容器，面板内部按需读取；这里只是一次性组装的普通对象
+    const panelProps: ColorPickerPanelProps = {
         state,
         width,
         height,
@@ -760,10 +771,10 @@ export function ColorPicker(&{
         onRgbaChannelInput: handleRgbaChannelInput,
         onHsvaChannelInput: handleHsvaChannelInput,
         onFormatToggle: handleFormatToggle,
-    }));
+    };
 
     <>
-        <div class={classes} style={style} role="group" aria-label={ariaLabel} ref={(node: HTMLElement) => { rootNode = node; }}>
+        <div class={classes.value} style={style} role="group" aria-label={ariaLabel} ref={(node: HTMLElement) => { rootNode = node; }}>
             @if (usePopover) {
                 <Popover
                     spacing={4}
@@ -774,7 +785,7 @@ export function ColorPicker(&{
                 >
                     <ColorPickerTrigger
                         triggerChildren={triggerChildren}
-                        rgba={state.value.rgba}
+                        rgba={track(() => state.value.value.rgba)}
                         ariaLabel={ariaLabel}
                         onClick={togglePopover}
                     />

@@ -1009,6 +1009,13 @@ toLowerCase()}-${uidCounter++}\`;`（`uidCounter` 是模块级自增计数器，
 ## 踩坑 #30（重大）：组件 props 用普通 `{...}` 解构会丢失响应式，
 跨组件的 prop 变化无法传导给子组件——必须用 `&{...}` 懒解构
 
+> **2026-10 更新（Ripple 0.4.x / @tsrx/ripple 0.2.x）**：`&{...}` / `&[...]` 懒解构语法已被移除，
+> 下文的"改用 `&{}`"方案不再可用。新约定：会随父组件状态变化的 prop（受控值/数据/状态类）
+> 一律声明为 `MaybeTracked<T>`（`packages/ripple/src/_shared/maybe-tracked.ts`），组件内在
+> track/effect/模板中用 `resolveProp()` 读取；调用方传 track 容器或 `track(() => expr)`，
+> 不要传 `.value` 快照。`track(() => expr)` 是只读 Derived，需要本地写入的用值形式
+> `track(value)` 或可写 derived `track(fn, undefined, true)`。
+
 **现象**：开发 Checkbox/CheckboxGroup 时，写了一个"受控组件"（`checked`/
 `value` + `onChange`，外部持有状态、通过 props 双向绑定），单独使用时点击
 自己没问题，但用一个**外部按钮**去驱动这个受控值变化（`<Checkbox checked=

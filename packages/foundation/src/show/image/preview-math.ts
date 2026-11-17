@@ -4,11 +4,8 @@
  * getSafeTranslate），用 lotus 语言习惯重新表达为独立纯函数模块（不
  * 依赖 Foundation 基类，没有内部状态，方便单测）。
  *
- * 与 Semi 的明确简化差异：Semi 的 changeZoom 支持"以鼠标滚轮当前位置
- * 为锚点缩放"（区分旋转 0/90/180/270 四种偏移公式），本次简化为固定
- * 以图片中心为缩放锚点——多数用户点击放大后用拖拽调整位置已经够用，
- * 鼠标锚点缩放的数学复杂度与实际可用性提升不成正比，属于本次移植时
- * 主动裁剪的范围（非遗漏）。
+ * 滚轮缩放时以鼠标所在点为锚点（对齐 Semi changeZoom 的四种旋转角公式），
+ * 按钮/滑条缩放以图片中心为锚点。
  */
 
 export interface BoundingRectSize {
@@ -98,4 +95,94 @@ export function recalcTranslateOnZoom(
     prevTranslate.x * scale,
     prevTranslate.y * scale,
   );
+}
+
+/**
+ * 以鼠标位置为锚点缩放时的新平移量（对齐 Semi changeZoom）。offsetX/offsetY 是鼠标相对
+ * 未旋转图片左上角的偏移，width/height 是缩放前图片的显示尺寸。旋转角只支持 90 的倍数。
+ */
+export function calcZoomTranslateAtPoint(
+  prevZoom: number,
+  nextZoom: number,
+  prevTranslate: Translate,
+  width: number,
+  height: number,
+  rotation: number,
+  offsetX: number,
+  offsetY: number,
+): Translate {
+  const k = 1 - nextZoom / (prevZoom || 1);
+  let angle = rotation % 360;
+  if (angle < 0) angle += 360;
+  switch (angle) {
+    case 90:
+      return { x: (0.5 * height - offsetY) * k + prevTranslate.x, y: (offsetX - 0.5 * width) * k + prevTranslate.y };
+    case 180:
+      return { x: (0.5 * width - offsetX) * k + prevTranslate.x, y: (0.5 * height - offsetY) * k + prevTranslate.y };
+    case 270:
+      return { x: (offsetY - 0.5 * height) * k + prevTranslate.x, y: (0.5 * width - offsetX) * k + prevTranslate.y };
+    default:
+      return { x: (offsetX - 0.5 * width) * k + prevTranslate.x, y: (offsetY - 0.5 * height) * k + prevTranslate.y };
+  }
+}
+
+/** 自适应缩放比例：图片（含旋转后的包围盒）四周各留 40px 放进容器（对齐 Semi _getAdaptationZoom）。 */
+export function calcAdaptationZoom(
+  originalWidth: number,
+  originalHeight: number,
+  rotation: number,
+  containerWidth: number,
+  containerHeight: number,
+): number {
+  if (!originalWidth || !originalHeight || !containerWidth || !containerHeight) return 1;
+  const bound = calcBoundingRectSize(originalWidth, originalHeight, rotation);
+  return Number(Math.min((containerWidth - 80) / bound.width, (containerHeight - 80) / bound.height).toFixed(2));
+}
+
+/**
+ * 打开预览后要预加载的图片，按"右 1、左 1、右 2、左 2……"交替排列并去重
+ * （对齐 Semi getPreloadImagArr）。
+ */
+export function getPreloadList(srcList: string[], currentIndex: number, gap: number, infinite: boolean): string[] {
+  const len = srcList.length;
+  if (len === 0 || gap < 1) return [];
+  const begin = currentIndex - gap;
+  const end = currentIndex + gap;
+  const doubled = srcList.concat(srcList);
+  let left: string[];
+  let right: string[];
+  if (gap >= Math.floor(len / 2)) {
+    if (infinite) {
+      left = doubled.slice(Math.max(begin + len, 0), currentIndex + len);
+      right = doubled.slice(currentIndex + 1, Math.min(end + 1, 2 * len));
+    } else {
+      left = srcList.slice(0, currentIndex);
+      right = srcList.slice(currentIndex + 1);
+    }
+  } else if (infinite) {
+    left = doubled.slice(begin + len, currentIndex + len);
+    right = doubled.slice(currentIndex + 1, end + 1);
+  } else if (begin >= 0 && end < len) {
+    left = srcList.slice(begin, currentIndex);
+    right = srcList.slice(currentIndex + 1, end + 1);
+  } else if (begin < 0) {
+    left = srcList.slice(0, currentIndex);
+    right = srcList.slice(currentIndex + 1, 2 * gap + 1);
+  } else {
+    right = srcList.slice(currentIndex + 1);
+    left = srcList.slice(Math.max(len - 2 * gap - 1, 0), currentIndex);
+  }
+  left.reverse();
+  const merged: string[] = [];
+  const n = Math.max(left.length, right.length);
+  for (let i = 0; i < n; i++) {
+    if (i < right.length) merged.push(right[i]!);
+    if (i < left.length) merged.push(left[i]!);
+  }
+  return Array.from(new Set(merged)).filter((src) => src !== srcList[currentIndex]);
+}
+
+/** 默认下载文件名：取 URL 最后一段并去掉查询串（对齐 Semi handleDownload）。 */
+export function getDownloadName(src: string): string {
+  return src.slice(src.lastIndexOf('/') + 1).split('?')[0] ?? src;
 }

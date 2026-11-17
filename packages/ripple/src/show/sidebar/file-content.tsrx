@@ -20,7 +20,7 @@ export interface FileContentProps {
  * 源码行为——列表预览态全部只读，只有 Sidebar 详情视图单独渲染的 FileItem
  * 才吃 `fileEditable`）。
  */
-export function FileContent(&{ files, activeKey, onChange, onExpand, class: className, style }: FileContentProps) @{
+export function FileContent({ files, activeKey, onChange, onExpand, class: className, style }: FileContentProps) @{
     function handleChange(keys: string[], event: MouseEvent) {
         onChange?.(keys);
         const expandedKey = keys[keys.length - 1];

@@ -14,10 +14,13 @@ import { ensureLotusChartTheme } from './theme.js';
 import { Spin } from '../../feedback/spin/index.tsrx';
 import { Empty } from '../empty/index.tsrx';
 import { IconButton } from '../../basic/icon-button/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { ChartType, ChartEventParams };
 
-export interface ChartProps extends FoundationChartProps {
+export interface ChartProps extends Omit<FoundationChartProps, 'data' | 'spec'> {
+    data?: MaybeTracked<FoundationChartProps['data']>;
+    spec?: MaybeTracked<FoundationChartProps['spec']>;
     width?: string;
     height?: string;
     class?: string;
@@ -25,7 +28,7 @@ export interface ChartProps extends FoundationChartProps {
     /** 加载中：整个图表区域覆盖 Spin 蒙层，不销毁已有的 VChart 实例（对齐
      * Table/List 组件已有的 loading 语义——数据刷新期间旧图表仍在原地，不会
      * 出现"loading 结束的瞬间图表整个重新创建、动画重放"这种体验倒退）。 */
-    loading?: boolean;
+    loading?: MaybeTracked<boolean>;
     /** data 为空（所有数据系列的 values 都是空数组）时展示的占位内容；不传
      * 时用 Empty 组件 + locale 默认文案兜底，传入后完全交给消费方自定义
      * （对齐 Table 组件 `empty` prop 的既有覆盖模式）。 */
@@ -67,15 +70,15 @@ function toChartEventParams(raw: { datum?: unknown; event?: unknown }): ChartEve
  * 第三方库"，构造/更新/销毁的三段式结构完全一致，只是方法名不同
  * （loadAnimation/destroy 对 new VChart()/release()）。
  */
-export function Chart(&{
+export function Chart({
     type,
-    data,
-    spec,
+    data: dataProp,
+    spec: specProp,
     width,
     height,
     class: className,
     style,
-    loading = false,
+    loading: loadingProp = false,
     empty,
     showExportButton = false,
     exportFileName = 'chart',
@@ -85,16 +88,19 @@ export function Chart(&{
     'aria-label': ariaLabel,
     getChartInstance,
 }: ChartProps) @{
+    const data = track(() => resolveProp(dataProp));
+    const spec = track(() => resolveProp(specProp));
+    const loading = track(() => !!resolveProp(loadingProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[containerEl] = track<HTMLDivElement | null>(null);
+    const containerEl = track<HTMLDivElement | null>(null);
     let chart: VChart | null = null;
     let prevSpec: Record<string, unknown> | null = null;
 
     // data 为空时不创建 VChart 实例，改渲染 Empty 占位——VChart 没有内建的
     // 空数据展示机制，渲染一个内容空白的图表画布对用户没有意义。
-    let &[isEmpty] = track<boolean>(() => isChartDataEmpty(data));
+    const isEmpty = track<boolean>(() => isChartDataEmpty(data.value ?? []));
 
     // 首次挂载：容器 ref 就绪后创建实例。containerEl 必须是响应式变量，理由
     // 与 Lottie 完全一致——ref 回调赋值发生在挂载之后，若用普通闭包变量，
@@ -102,10 +108,11 @@ export function Chart(&{
     // 容器就绪后图表永远不会被创建。isEmpty 时 @if 条件不渲染容器元素，
     // containerEl 会是 null，这里的守卫自然覆盖了"空数据不建实例"的场景。
     effect(() => {
-        const container = untrack(() => containerEl);
+        const container = untrack(() => containerEl.value);
         if (!container) return;
         if (chart) return;
-        const resolvedSpec = resolveChartSpec({ type, data, spec });
+        // 只在创建时读一次，后续变化交给下方 updateSpecSync effect，避免数据变化触发销毁重建
+        const resolvedSpec = untrack(() => resolveChartSpec({ type, data: data.value ?? [], spec: spec.value }));
         // 不在构造 options 里传 theme：VChart 的 _updateCurrentTheme 内部一旦
         // 发现 this._option.theme 非空，后续每次主题切换都会用这个挂载时固化的
         // 旧主题名去 mergeTheme 覆盖新主题（options.theme 的合并优先级最高），
@@ -132,7 +139,7 @@ export function Chart(&{
     // VChart 自己的 updateSpecSync 内部已经做了 spec 级别的差异比对与最小化
     // 重绘，lotus 重复实现一层"哪个字段变了"的判断只会引入不一致的风险）。
     effect(() => {
-        const resolvedSpec = resolveChartSpec({ type, data, spec });
+        const resolvedSpec = resolveChartSpec({ type, data: data.value ?? [], spec: spec.value });
         if (!chart || !prevSpec) return;
         if (specEqual(prevSpec, resolvedSpec)) return;
         chart.updateSpecSync(resolvedSpec as unknown as ISpec, true);
@@ -161,31 +168,31 @@ export function Chart(&{
     async function handleExport() {
         if (!chart) return;
         await chart.exportImg(exportFileName);
-        onExport?.();
+        if (onExport) onExport();
     }
 
     <>
         <div class={['lotus-chart-wrapper', className ?? ''].filter(Boolean).join(' ')} style={{ position: 'relative', ...(width !== undefined ? { width } : {}), ...(height !== undefined ? { height } : {}), ...style }}>
             <Spin spinning={loading} style={{ width: '100%', height: '100%' }} childStyle={{ width: '100%', height: '100%' }}>
-                @if (isEmpty) {
-                    <div class="lotus-chart-empty" role="img" aria-label={ariaLabel ?? locale.Chart.emptyTitle}>
-                        {empty ?? <Empty title={locale.Chart.emptyTitle} />}
+                @if (isEmpty.value) {
+                    <div class="lotus-chart-empty" role="img" aria-label={ariaLabel ?? locale.value.Chart.emptyTitle}>
+                        {empty ?? <Empty title={locale.value.Chart.emptyTitle} />}
                     </div>
                 } @else {
                     <div
                         class="lotus-chart"
                         role="img"
                         aria-label={ariaLabel}
-                        ref={(node: HTMLDivElement | null) => { containerEl = node; }}
+                        ref={(node: HTMLDivElement | null) => { containerEl.value = node; }}
                     />
                 }
-                @if (showExportButton && !isEmpty) {
+                @if (showExportButton && !isEmpty.value) {
                     <div class="lotus-chart-export">
                         <IconButton
                             icon={<IconDownloadStroked />}
                             size="small"
                             theme="borderless"
-                            aria-label={locale.Chart.exportImage}
+                            aria-label={locale.value.Chart.exportImage}
                             onClick={handleExport}
                         />
                     </div>

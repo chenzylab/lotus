@@ -12,6 +12,7 @@ export * from './search.js';
 export * from './expand.js';
 export * from './value.js';
 export * from './drag.js';
+export * from './keyboard.js';
 
 export type TreeCheckRelation = 'related' | 'unRelated';
 

@@ -63,18 +63,23 @@ import { Popover } from '@lotus/ripple';
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
+| afterClose | 弹出层完全关闭（离场动画结束）后的回调 | `() => void` | - |
 | arrowPointAtCenter | "小三角"是否指向触发元素中心，需同时传 `showArrow=true` | boolean | `true` |
+| arrowStyle | 小三角样式 | `{ borderColor?, backgroundColor?, borderOpacity? }` | - |
 | autoAdjustOverflow | 是否自动调整弹出层展开方向 | boolean | true |
 | children | 触发元素 | any | - |
 | class | 弹出层的样式名 | string | - |
 | clickToHide | 点击弹出层及内部任一元素时是否自动关闭 | boolean | `false` |
+| clickTriggerToHide | trigger 为 click 时，打开状态下再次点击触发元素是否关闭 | boolean | `false` |
 | closeOnEsc | 在 trigger 或弹出层按 Esc 键是否关闭面板 | boolean | true |
 | condition | 是否允许 Popover 触发显示 | boolean | true |
 | content | 显示的内容 | any | - |
-| disableFocusListener | `trigger="hover"` 时是否不响应键盘聚焦触发浮层显示 | boolean | `false` |
+| contentClassName | 弹出层卡片的样式名 | string | - |
+| disableFocusListener | `trigger="hover"` 时是否不响应键盘聚焦触发浮层显示 | boolean | `true` |
 | getPopupContainer | 指定父级 DOM | `() => HTMLElement \| null` | `() => document.body` |
 | guardFocus | 焦点处于浮层内时，Tab/Shift+Tab 是否在浮层内首尾元素间循环 | boolean | `true` |
 | keepDOM | 关闭时是否保留内部 DOM 不销毁 | boolean | `false` |
+| margin | 溢出判断时视口四边预留的距离，只影响是否翻转方向 | `number \| object` | 0 |
 | motion | 展开/收起是否带 fade+scale 过渡动画 | boolean | `true` |
 | mouseEnterDelay | 鼠标移入后延迟显示时间(ms) | number | 50 |
 | mouseLeaveDelay | 鼠标移出后延迟消失时间(ms) | number | 50 |
@@ -85,7 +90,7 @@ import { Popover } from '@lotus/ripple';
 | showArrow | 是否显示小三角 | boolean | false |
 | stopPropagation | 是否阻止弹出层上的点击事件冒泡 | boolean | `false` |
 | style | 弹出层的内联样式 | object | - |
-| trigger | 触发方式 | string | "hover" |
+| trigger | 触发方式，可选 hover、focus、click、custom、contextMenu。click 时点击触发元素只打开，点外部关闭 | string | "hover" |
 | visible | 是否显示，配合 trigger="custom" | boolean | - |
 | zIndex | 弹出层 z-index 值 | number | 1030 |
 | onClickOutSide | 浮层展示时，点击非 children、非浮层内部区域的回调（`trigger` 为 `custom`/`click`/`contextMenu` 时有效） | `(event: MouseEvent) => void` | - |

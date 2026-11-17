@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { AiChatInput, TypographyText } from '@lotus/ripple';
 
 export function BasicAiChatInputDemo() @{
-    let &[sentLog] = track<string>('');
+    const sentLog = track<string>('');
 
     <div style={{ maxWidth: '480px' }}>
         <AiChatInput
@@ -12,9 +12,9 @@ export function BasicAiChatInputDemo() @{
                 const text = message.inputContents
                     ?.map((c) => (c.type === 'text' ? String(c.text ?? '') : ''))
                     .join('') ?? '';
-                sentLog = `已发送：${text}`;
+                sentLog.value = `已发送：${text}`;
             }}
         />
-        <TypographyText type="secondary">{sentLog}</TypographyText>
+        <TypographyText type="secondary">{sentLog.value}</TypographyText>
     </div>
 }

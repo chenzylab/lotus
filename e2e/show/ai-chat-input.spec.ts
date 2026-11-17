@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+// 页面上有加载即展开的 "Select defaultOpen 示例"，点击别处时它会短暂处于离场动画；定位只匹配未在离场的浮层，避免严格模式匹配到两个元素
+
 test.describe('AiChatInput', () => {
   test('渲染编辑器、引用条、上传按钮与 MCP 配置区', async ({ page }) => {
     await page.goto('/');
@@ -41,7 +43,7 @@ test.describe('AiChatInput', () => {
     const editor = input.locator('.lotus-ai-input-editor-content');
     await editor.click();
     await page.keyboard.type('/');
-    const skillPanel = page.locator('.lotus-popover-content').last();
+    const skillPanel = page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content').last();
     await expect(skillPanel).toBeVisible();
     await expect(skillPanel).toContainText('翻译');
 
@@ -58,10 +60,10 @@ test.describe('AiChatInput', () => {
     const editor = input.locator('.lotus-ai-input-editor-content');
     await editor.click();
     await page.keyboard.type('/');
-    await page.locator('.lotus-popover-content').last().getByText('翻译', { exact: true }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content').last().getByText('翻译', { exact: true }).click();
 
     await input.locator('.lotus-ai-chat-input-template-trigger').click();
-    await page.locator('.lotus-popover-content').last().getByText('翻译模版').click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content').last().getByText('翻译模版').click();
 
     await expect(editor).toContainText('帮我把这段翻译成英文：');
   });
@@ -73,11 +75,11 @@ test.describe('AiChatInput', () => {
 
     const editor = input.locator('.lotus-ai-input-editor-content');
     await editor.click();
-    await expect(page.locator('.lotus-popover-content')).toContainText('介绍一下 lotus 组件库');
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content')).toContainText('介绍一下 lotus 组件库');
 
-    await page.locator('.lotus-popover-content').getByText('介绍一下 lotus 组件库').click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content').getByText('介绍一下 lotus 组件库').click();
     await expect(editor).toContainText('介绍一下 lotus 组件库');
-    await expect(page.locator('.lotus-popover-content')).toHaveCount(0);
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content')).toHaveCount(0);
   });
 
   test('输入内容后建议提示自动隐藏', async ({ page }) => {
@@ -87,10 +89,10 @@ test.describe('AiChatInput', () => {
 
     const editor = input.locator('.lotus-ai-input-editor-content');
     await editor.click();
-    await expect(page.locator('.lotus-popover-content')).toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content')).toBeVisible();
 
     await page.keyboard.type('x');
-    await expect(page.locator('.lotus-popover-content')).toHaveCount(0);
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content')).toHaveCount(0);
   });
 
   test('上传附件后渲染附件列表，可删除附件', async ({ page }) => {

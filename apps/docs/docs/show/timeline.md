@@ -49,7 +49,7 @@ import { Timeline, TimelineItem } from '@lotus/ripple';
 | color | 自定义节点圆点颜色 | string | - |
 | dot | 自定义节点图标/内容（覆盖默认圆点） | any | - |
 | extra | 额外内容 | any | - |
-| index | 节点序号，用于 `mode=alternate` 时计算左右交替。通过 `dataSource` 渲染时自动传入；直接用 JSX children 方式则需要手动传入（Ripple 没有 `React.Children.map`，无法像 Semi 那样自动推断子节点序号） | number | - |
+| index | 节点序号，用于 `mode=alternate` 时计算左右交替。通过 `dataSource` 渲染时自动传入；children 写法可不传，挂载后按 DOM 顺序自动推断；之后动态插入节点时请显式传入 | number | - |
 | position | 单个节点覆盖 `Timeline.mode` 的位置 | `'left' \| 'right'` | - |
 | time | 时间文案 | any | - |
 | type | 节点类型（决定默认圆点配色） | `'default' \| 'ongoing' \| 'success' \| 'warning' \| 'error'` | `'default'` |

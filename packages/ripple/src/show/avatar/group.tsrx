@@ -21,7 +21,7 @@ export interface AvatarGroupProps {
     style?: Record<string, any>;
 }
 
-export function AvatarGroup(&{
+export function AvatarGroup({
     items,
     shape = 'circle',
     size = 'medium',
@@ -47,12 +47,12 @@ export function AvatarGroup(&{
     <>
         <div class={classes} style={style} role="list">
             @for (const item of visibleItems; index i) {
-                <span style={{ position: 'relative', zIndex: zIndexFor(i) }}>
+                <span role="listitem" style={{ position: 'relative', zIndex: zIndexFor(i) }}>
                     <Avatar {...item} shape={shape} size={size} />
                 </span>
             }
             @if (restCount > 0) {
-                <span style={{ position: 'relative', zIndex: zIndexFor(visibleItems.length) }}>
+                <span role="listitem" style={{ position: 'relative', zIndex: zIndexFor(visibleItems.length) }}>
                     @if (renderMore) {
                         <>{renderMore(restCount, restItems)}</>
                     } @else {

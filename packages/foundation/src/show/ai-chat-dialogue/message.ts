@@ -68,7 +68,14 @@ export interface AiAnnotationContentItem {
   end_index?: number;
 }
 
+/** Responses API 的输出消息块（流式归约器产出），内层再嵌套文本/图片/文件等块（对齐 Semi MESSAGE_ITEM_TYPE.MESSAGE）。 */
+export interface AiMessageContentItem {
+  type: 'message';
+  content: AiContentItem[];
+}
+
 export type AiContentItem =
+  | AiMessageContentItem
   | AiTextContentItem
   | AiImageContentItem
   | AiFileContentItem
@@ -111,9 +118,16 @@ export function normalizeAiContent(content: AiChatMessage['content']): AiContent
 /** 从归一化后的 ContentItem 数组里提取拼接后的纯文本（用于复制/纯文本展示场景）。 */
 export function extractPlainText(content: AiChatMessage['content']): string {
   return normalizeAiContent(content)
-    .filter((item): item is AiTextContentItem => item.type === 'text' || item.type === 'input_text' || item.type === 'output_text')
-    .map((item) => item.text)
+    .map((item) => {
+      if (item.type === 'message') return extractPlainText(item.content);
+      if (item.type === 'text' || item.type === 'input_text' || item.type === 'output_text') return item.text;
+      return '';
+    })
     .join('');
+}
+
+export function isMessageItem(item: AiContentItem): item is AiMessageContentItem {
+  return item.type === 'message';
 }
 
 export function isReasoningItem(item: AiContentItem): item is AiReasoningContentItem {

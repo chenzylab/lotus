@@ -4,6 +4,7 @@ import { calculateAutosizeHeight, measureTextWidth, getLineHeightPx, type Autosi
 import { IconClear } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface TextAreaApi {
     /** 命令式聚焦原生 textarea（对齐 Semi 的 ref.current.focus()；与 Input 的
@@ -16,9 +17,9 @@ export interface TextAreaApi {
 export interface TextAreaProps {
     /** 原生 textarea 元素的 id，配合 Form.Field 渲染的 `<label for={field}>` 建立真正的语义关联。 */
     id?: string;
-    value?: string;
+    value?: MaybeTracked<string>;
     defaultValue?: string;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     readonly?: boolean;
     placeholder?: string;
     rows?: number;
@@ -33,7 +34,7 @@ export interface TextAreaProps {
     showClear?: boolean;
     borderless?: boolean;
     /** 校验状态，仅影响展示样式（对齐 Semi）。 */
-    validateStatus?: 'default' | 'warning' | 'error';
+    validateStatus?: MaybeTracked<'default' | 'warning' | 'error'>;
     /** 挂载时是否自动聚焦，透传给原生 autofocus 属性（对齐 Semi）。 */
     autoFocus?: boolean;
     /** 独立开关，不传 maxCount 也单独显示当前字符计数（不带 "/总数"）；
@@ -63,18 +64,22 @@ export interface TextAreaProps {
     onKeyDown?: (event: KeyboardEvent) => void;
     onKeyUp?: (event: KeyboardEvent) => void;
     onKeyPress?: (event: KeyboardEvent) => void;
+    /** 按下 Enter 时触发（含 Shift+Enter，对齐 Semi，需要区分时读 event.shiftKey）。 */
     onEnterPress?: (event: KeyboardEvent) => void;
+    /** 为 true 时单独按 Enter 不换行（Shift+Enter 仍换行），对齐 Semi。 */
+    disabledEnterStartNewLine?: boolean;
+    onPaste?: (event: ClipboardEvent) => void;
     onCompositionStart?: (event: CompositionEvent) => void;
     onCompositionEnd?: (event: CompositionEvent) => void;
     onCompositionUpdate?: (event: CompositionEvent) => void;
     onResize?: (size: { height: number }) => void;
 }
 
-export function TextArea(&{
+export function TextArea({
     id,
-    value,
+    value: valueProp,
     defaultValue = '',
-    disabled = false,
+    disabled: disabledProp = false,
     readonly = false,
     placeholder,
     rows = 4,
@@ -87,7 +92,7 @@ export function TextArea(&{
     getTextAreaApi,
     showClear = false,
     borderless = false,
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     autoFocus = false,
     showCounter = false,
     showLineNumber = false,
@@ -112,68 +117,74 @@ export function TextArea(&{
     onKeyUp,
     onKeyPress,
     onEnterPress,
+    disabledEnterStartNewLine = false,
+    onPaste,
     onCompositionStart,
     onCompositionEnd,
     onCompositionUpdate,
     onResize,
 }: TextAreaProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     // track() 而非普通 const——见 input/index.tsrx 同名注释，受控身份要能随
     // value 的 undefined↔有值 变化重新判定，否则外部表单 reset 无法清空展示值。
-    let &[isControlled] = track<boolean>(() => value !== undefined);
-    let &[state] = track<TextAreaState>({
-        value: isControlled ? (value ?? '') : defaultValue,
+    const isControlled = track<boolean>(() => value.value !== undefined);
+    const state = track<TextAreaState>({
+        value: isControlled.value ? (value.value ?? '') : defaultValue,
         isFocus: false,
         isHovering: false,
     });
-    let &[textareaNode] = track<HTMLTextAreaElement | null>(null);
-    let &[autoHeight] = track<number | null>(null);
+    const textareaNode = track<HTMLTextAreaElement | null>(null);
+    const autoHeight = track<number | null>(null);
 
     getTextAreaApi?.({
-        focus: (options) => untrack(() => textareaNode)?.focus(options),
-        blur: () => untrack(() => textareaNode)?.blur(),
+        focus: (options) => untrack(() => textareaNode.value)?.focus(options),
+        blur: () => untrack(() => textareaNode.value)?.blur(),
     });
 
     // readonly={readonly} 这个 JSX 属性名真机验证发现完全不生效（与 Input
     // 组件同一根因——tsrx 编译器对 readonly 这个具体属性名有异常处理路径，
     // 详见 Input 组件同名注释），改用 ref+effect 直接赋值 property 绕过。
     effect(() => {
-        const node = untrack(() => textareaNode);
+        const node = untrack(() => textareaNode.value);
         if (node) node.readOnly = readonly;
     });
 
     const foundation = new TextAreaFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<TextAreaState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<TextAreaState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     // 一旦组件经历过"非受控写入 state → 被外部 value 变为受控 → 又变回
     // undefined"，如果不同步，切回非受控展示时 state.value 会残留陈旧值。
     // 详见 input-number/index.tsrx 同名注释与
     // specs/cross-cutting/foundation-adapter-pattern.md。
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, value }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, value: '' }; });
+        const next = value.value;
+        if (next !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, value: next }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, value: '' }; });
         }
     });
 
-    let &[displayValue] = track<string>(() => (isControlled ? (value ?? '') : state.value));
-    let &[allowClear] = track<boolean>(() => TextAreaFoundation.isAllowClear(displayValue, showClear, disabled, readonly, state.isFocus, state.isHovering));
+    const displayValue = track<string>(() => (isControlled.value ? (value.value ?? '') : state.value.value));
+    const allowClear = track<boolean>(() => TextAreaFoundation.isAllowClear(displayValue.value, showClear, disabled.value, readonly, state.value.isFocus, state.value.isHovering));
     const autosizeOption: AutosizeOption | null = autosize === true ? {} : autosize === false ? null : autosize;
 
     effect(() => {
         if (!autosizeOption) return;
-        const node = untrack(() => textareaNode);
+        const node = untrack(() => textareaNode.value);
         if (!node) return;
-        const height = calculateAutosizeHeight(node, displayValue, autosizeOption);
-        if (untrack(() => autoHeight) !== height) {
-            autoHeight = height;
+        const height = calculateAutosizeHeight(node, displayValue.value, autosizeOption);
+        if (untrack(() => autoHeight.value) !== height) {
+            autoHeight.value = height;
             onResize?.({ height });
         }
     });
@@ -184,30 +195,30 @@ export function TextArea(&{
     // calculateWrappedLines）。lineNumberVersion 只是一个纯粹的“重算触发器”
     // ——textarea 宽度变化（ResizeObserver）时递增，配合 displayValue 一起
     // 作为下面 track 的依赖，触发 lineNumberHeights 重新计算。
-    let &[lineNumberVersion] = track<number>(0);
-    let &[lineNumberNode] = track<HTMLElement | null>(null);
+    const lineNumberVersion = track<number>(0);
+    const lineNumberNode = track<HTMLElement | null>(null);
     // 行号栏高度钳制在 textarea 实测 clientHeight 内，避免行号栏自身内容
     // 撑高外层容器（对齐 Semi textareaHeight state，来自 ResizeObserver 实测）。
-    let &[textareaClientHeight] = track<number>(0);
+    const textareaClientHeight = track<number>(0);
 
     effect(() => {
         if (!showLineNumber) return;
-        const node = untrack(() => textareaNode);
+        const node = untrack(() => textareaNode.value);
         if (!node || typeof ResizeObserver === 'undefined') return;
-        textareaClientHeight = node.clientHeight;
+        textareaClientHeight.value = node.clientHeight;
         const observer = new ResizeObserver(() => {
-            lineNumberVersion++;
-            textareaClientHeight = node.clientHeight;
+            lineNumberVersion.value++;
+            textareaClientHeight.value = node.clientHeight;
         });
         observer.observe(node);
         return () => observer.disconnect();
     });
 
-    let &[lineNumberHeights] = track<number[]>(() => {
-        void lineNumberVersion;
+    const lineNumberHeights = track<number[]>(() => {
+        void lineNumberVersion.value;
         if (!showLineNumber) return [];
-        const node = untrack(() => textareaNode);
-        const lines = TextAreaFoundation.splitLinesForNumbering(displayValue);
+        const node = untrack(() => textareaNode.value);
+        const lines = TextAreaFoundation.splitLinesForNumbering(displayValue.value);
         if (!node) return lines.map(() => 21);
         const style = window.getComputedStyle(node);
         const lineHeightPx = getLineHeightPx(node);
@@ -224,7 +235,7 @@ export function TextArea(&{
 
     function handleTextAreaScroll(event: Event) {
         if (!showLineNumber) return;
-        const panel = untrack(() => lineNumberNode);
+        const panel = untrack(() => lineNumberNode.value);
         if (!panel) return;
         const scrollTop = (event.target as HTMLTextAreaElement).scrollTop;
         requestAnimationFrame(() => { panel.scrollTop = scrollTop; });
@@ -239,36 +250,37 @@ export function TextArea(&{
             nextValue = nextValue.slice(0, maxLength);
             target.value = nextValue;
         }
-        foundation.handleInput(nextValue, event, isControlled, composition, onChange);
+        foundation.handleInput(nextValue, event, isControlled.value, composition, onChange);
     };
 
     const handleKeyDownEvent = (event: KeyboardEvent) => {
+        if (disabledEnterStartNewLine && event.key === 'Enter' && !event.shiftKey) event.preventDefault();
         onKeyDown?.(event);
-        if (event.key === 'Enter' && !event.shiftKey) onEnterPress?.(event);
+        if (event.key === 'Enter') onEnterPress?.(event);
     };
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-textarea-wrapper',
             borderless ? 'lotus-textarea-borderless' : '',
-            disabled ? 'lotus-textarea-disabled' : '',
-            state.isFocus ? 'lotus-textarea-focus' : '',
-            validateStatus !== 'default' ? `lotus-textarea-status-${validateStatus}` : '',
+            disabled.value ? 'lotus-textarea-disabled' : '',
+            state.value.isFocus ? 'lotus-textarea-focus' : '',
+            validateStatus.value !== 'default' ? `lotus-textarea-status-${validateStatus.value}` : '',
             className ?? '',
         ]
             .filter(Boolean)
             .join(' '),
     );
 
-    let &[mergedTextareaStyle] = track<Record<string, any>>(() => ({
-        ...(autosizeOption && autoHeight ? { height: `${autoHeight}px`, overflow: 'hidden' } : {}),
+    const mergedTextareaStyle = track<Record<string, any>>(() => ({
+        ...(autosizeOption && autoHeight.value ? { height: `${autoHeight.value}px`, overflow: 'hidden' } : {}),
         ...(resize ? { resize } : {}),
         ...textareaStyle,
     }));
 
     <>
         <div
-            class={classes}
+            class={classes.value}
             style={style}
             onMouseEnter={() => foundation.handleMouseEnter()}
             onMouseLeave={() => foundation.handleMouseLeave()}
@@ -277,10 +289,10 @@ export function TextArea(&{
             @if (showLineNumber) {
                 <div
                     class={['lotus-textarea-line-number', lineNumberClassName ?? ''].filter(Boolean).join(' ')}
-                    style={{ ...(textareaClientHeight ? { height: `${textareaClientHeight}px`, maxHeight: `${textareaClientHeight}px` } : {}), ...lineNumberStyle }}
-                    ref={(node: HTMLElement) => { lineNumberNode = node; }}
+                    style={{ ...(textareaClientHeight.value ? { height: `${textareaClientHeight.value}px`, maxHeight: `${textareaClientHeight.value}px` } : {}), ...lineNumberStyle }}
+                    ref={(node: HTMLElement) => { lineNumberNode.value = node; }}
                 >
-                    @for (const h of lineNumberHeights; index li) {
+                    @for (const h of lineNumberHeights.value; index li) {
                         <div class="lotus-textarea-line-number-item" style={{ minHeight: `${h}px`, lineHeight: `${h}px` }}>
                             {lineNumberStart + li}
                         </div>
@@ -290,25 +302,26 @@ export function TextArea(&{
             <textarea
                 id={id}
                 class="lotus-textarea-native"
-                value={displayValue}
+                value={displayValue.value}
                 placeholder={placeholder}
-                disabled={disabled}
+                disabled={disabled.value}
                 readonly={readonly}
                 autofocus={autoFocus}
                 rows={rows}
                 cols={cols}
-                style={mergedTextareaStyle}
+                style={mergedTextareaStyle.value}
                 aria-describedby={ariaDescribedBy}
                 aria-errormessage={ariaErrorMessage}
                 aria-invalid={ariaInvalidProp}
                 aria-label={ariaLabel}
                 aria-labelledby={ariaLabelledBy}
                 aria-required={ariaRequired}
-                ref={(node: HTMLTextAreaElement) => { textareaNode = node; }}
+                ref={(node: HTMLTextAreaElement) => { textareaNode.value = node; }}
                 onInput={handleInputEvent}
                 onFocus={(event: FocusEvent) => foundation.handleFocus(event, onFocus)}
                 onBlur={(event: FocusEvent) => foundation.handleBlur(event, onBlur)}
                 onKeyDown={handleKeyDownEvent}
+                onPaste={onPaste}
                 onKeyUp={(event: KeyboardEvent) => onKeyUp?.(event)}
                 onKeyPress={(event: KeyboardEvent) => onKeyPress?.(event)}
                 onScroll={handleTextAreaScroll}
@@ -316,24 +329,24 @@ export function TextArea(&{
                 onCompositionUpdate={(event: CompositionEvent) => foundation.handleCompositionUpdate(event, onCompositionUpdate)}
                 onCompositionEnd={(event: CompositionEvent) => {
                     const target = event.target as HTMLTextAreaElement;
-                    foundation.handleCompositionEnd(target.value, event, isControlled, composition, onChange, onCompositionEnd);
+                    foundation.handleCompositionEnd(target.value, event, isControlled.value, composition, onChange, onCompositionEnd);
                 }}
             />
             </div>
             <div class="lotus-textarea-footer">
-                @if (allowClear) {
+                @if (allowClear.value) {
                     <button
                         type="button"
                         class="lotus-textarea-clear"
-                        aria-label={locale.TextArea.clear}
+                        aria-label={locale.value.TextArea.clear}
                         onMouseDown={(event: MouseEvent) => event.preventDefault()}
-                        onClick={(event: MouseEvent) => foundation.handleClear(event, isControlled, onChange, onClear)}
+                        onClick={(event: MouseEvent) => foundation.handleClear(event, isControlled.value, onChange, onClear)}
                     >
                         <IconClear />
                     </button>
                 }
                 @if (showCounter || maxCount !== undefined) {
-                    <span class="lotus-textarea-count">{resolveValueLength(displayValue)}{maxCount !== undefined ? `/${maxCount}` : ''}</span>
+                    <span class="lotus-textarea-count">{resolveValueLength(displayValue.value)}{maxCount !== undefined ? `/${maxCount}` : ''}</span>
                 }
             </div>
         </div>

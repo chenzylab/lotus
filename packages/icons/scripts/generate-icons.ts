@@ -121,14 +121,16 @@ function generateComponent(componentName: string, parsed: ParsedSvg, ownAsset: b
  * 组件名与文件按 @lotus/icons 命名规范重写。详见 .claude/skills/semi-porting/SKILL.md。
  */`;
     return `${header}
-export function ${componentName}(props: { class?: string; style?: Record<string, any> }) {
+import { resolveIconProp, type IconMaybeTracked } from './_resolve.js';
+
+export function ${componentName}(props: { class?: IconMaybeTracked<string>; style?: IconMaybeTracked<Record<string, any>> }) {
     return <svg
         viewBox="${parsed.viewBox}"
         fill="none"
         width="1em"
         height="1em"
-        class={props.class}
-        style={props.style}
+        class={resolveIconProp(props.class)}
+        style={resolveIconProp(props.style)}
         aria-hidden={true}
         xmlns="http://www.w3.org/2000/svg"
     >

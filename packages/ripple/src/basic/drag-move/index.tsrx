@@ -61,7 +61,7 @@ function accumulateOffsetToConstrainer(element: HTMLElement, constrainer: HTMLEl
  * TagInput 组件踩坑 #88 的教训：元素一旦叠加了 style.top/left 位移，
  * mousemove 中再次测量会读到已经偏移后的视觉位置而非原始布局位置。
  */
-export function DragMove(&{
+export function DragMove({
     children,
     handler,
     constrainer,
@@ -79,19 +79,23 @@ export function DragMove(&{
     style,
     class: className,
 }: DragMoveProps) @{
-    let &[state] = track<DragMoveState>({ top: 0, left: 0, isDragging: false });
+    const state = track<DragMoveState>({ top: 0, left: 0, isDragging: false });
     // elementEl 必须是响应式变量：把手绑定 effect() 依赖它就绪后才能拿到真实
     // DOM 元素，ref 回调赋值发生在组件挂载之后，普通闭包变量不会让这个 effect
     // 重新触发（与 Lottie/Cropper 组件同一先例）。
-    let &[elementEl] = track<HTMLElement | null>(null);
+    const elementEl = track<HTMLElement | null>(null);
 
     const foundation = new DragMoveFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<DragMoveState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<DragMoveState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
+    // 位置只由 applyPosition 直接写 DOM（对齐 Semi），不绑定 state：否则传了 customMove
+    // 时组件仍会改 top/left，与自定义位移叠加。
+    const initialStyle = { position: positionStrategy, ...style };
+
     function resolveConstrainer(): HTMLElement | null {
-        const el = untrack(() => elementEl);
+        const el = untrack(() => elementEl.value);
         if (!constrainer || !el) return null;
         if (constrainer === 'parent') return el.parentElement;
         return constrainer();
@@ -128,7 +132,7 @@ export function DragMove(&{
     }
 
     function startDrag(clientX: number, clientY: number, event: MouseEvent | TouchEvent) {
-        const el = untrack(() => elementEl);
+        const el = untrack(() => elementEl.value);
         if (!el) return;
         const range = calcRange(el);
         if (!isAllowedTarget(event)) return;
@@ -138,7 +142,7 @@ export function DragMove(&{
     }
 
     function applyPosition(top: number, left: number) {
-        const el = untrack(() => elementEl);
+        const el = untrack(() => elementEl.value);
         if (!el) return;
         if (customMove) {
             customMove(el, top, left);
@@ -149,44 +153,49 @@ export function DragMove(&{
     }
 
     function handleMouseDown(event: MouseEvent) {
-        onMouseDown?.(event);
+        if (onMouseDown) onMouseDown(event);
         startDrag(event.clientX, event.clientY, event);
     }
 
     function handleTouchStart(event: TouchEvent) {
-        onTouchStart?.(event);
+        if (onTouchStart) onTouchStart(event);
         const touch = event.targetTouches[0];
         if (touch) startDrag(touch.clientX, touch.clientY, event);
     }
 
     effect(() => {
         function handleMouseMove(event: MouseEvent) {
-            onMouseMove?.(event);
-            if (!untrack(() => state).isDragging) return;
+            // 对齐 Semi：document 监听只在拖拽期间生效，回调也只在拖拽中触发
+            if (!untrack(() => state.value).isDragging) return;
+            if (onMouseMove) onMouseMove(event);
             const next = foundation.onDragMove(event.clientX, event.clientY);
             if (next) applyPosition(next.top, next.left);
         }
         function handleMouseUp(event: MouseEvent) {
-            onMouseUp?.(event);
-            if (!untrack(() => state).isDragging) return;
+            // 对齐 Semi：document 监听只在拖拽期间生效，回调也只在拖拽中触发
+            if (!untrack(() => state.value).isDragging) return;
+            if (onMouseUp) onMouseUp(event);
             foundation.onDragEnd();
         }
         function handleTouchMove(event: TouchEvent) {
-            onTouchMove?.(event);
-            if (!untrack(() => state).isDragging) return;
+            // 对齐 Semi：document 监听只在拖拽期间生效，回调也只在拖拽中触发
+            if (!untrack(() => state.value).isDragging) return;
+            if (onTouchMove) onTouchMove(event);
             const touch = event.targetTouches[0];
             if (!touch) return;
             const next = foundation.onDragMove(touch.clientX, touch.clientY);
             if (next) applyPosition(next.top, next.left);
         }
         function handleTouchEnd(event: TouchEvent) {
-            onTouchEnd?.(event);
-            if (!untrack(() => state).isDragging) return;
+            // 对齐 Semi：document 监听只在拖拽期间生效，回调也只在拖拽中触发
+            if (!untrack(() => state.value).isDragging) return;
+            if (onTouchEnd) onTouchEnd(event);
             foundation.onDragEnd();
         }
         function handleTouchCancel(event: TouchEvent) {
-            onTouchCancel?.(event);
-            if (!untrack(() => state).isDragging) return;
+            // 对齐 Semi：document 监听只在拖拽期间生效，回调也只在拖拽中触发
+            if (!untrack(() => state.value).isDragging) return;
+            if (onTouchCancel) onTouchCancel(event);
             foundation.onDragEnd();
         }
         document.addEventListener('mousemove', handleMouseMove);
@@ -206,7 +215,7 @@ export function DragMove(&{
     // 把手按下监听绑定到实际把手元素（可能是子元素而非容器本身），容器就绪
     // 后再绑定——elementEl 必须是响应式变量，ref 回调赋值发生在挂载后。
     effect(() => {
-        const target = resolveHandlerElement(elementEl);
+        const target = resolveHandlerElement(elementEl.value);
         if (!target) return;
         target.style.cursor = 'move';
         target.addEventListener('mousedown', handleMouseDown);
@@ -218,9 +227,9 @@ export function DragMove(&{
     });
 
     <div
-        class={['lotus-drag-move', state.isDragging ? 'lotus-drag-move-dragging' : '', className ?? ''].filter(Boolean).join(' ')}
-        style={{ position: positionStrategy, top: `${state.top}px`, left: `${state.left}px`, ...style }}
-        ref={(node: HTMLElement | null) => { elementEl = node; }}
+        class={['lotus-drag-move', state.value.isDragging ? 'lotus-drag-move-dragging' : '', className ?? ''].filter(Boolean).join(' ')}
+        style={initialStyle}
+        ref={(node: HTMLElement | null) => { elementEl.value = node; }}
     >
         {children}
     </div>

@@ -1,14 +1,16 @@
 /**
  * lotus 自有原创图标资产（非 Semi 移植）。
  */
-export function IconLotusLogo(props: { class?: string; style?: Record<string, any> }) {
+import { resolveIconProp, type IconMaybeTracked } from './_resolve.js';
+
+export function IconLotusLogo(props: { class?: IconMaybeTracked<string>; style?: IconMaybeTracked<Record<string, any>> }) {
     return <svg
         viewBox="0 0 24 24"
         fill="none"
         width="1em"
         height="1em"
-        class={props.class}
-        style={props.style}
+        class={resolveIconProp(props.class)}
+        style={resolveIconProp(props.style)}
         aria-hidden={true}
         xmlns="http://www.w3.org/2000/svg"
     >

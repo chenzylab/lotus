@@ -7,18 +7,18 @@ const categoryData = [
 ];
 
 export function LoadingEmptyChartDemo() @{
-    let &[loading] = track<boolean>(false);
-    let &[empty] = track<boolean>(false);
+    const loading = track<boolean>(false);
+    const empty = track<boolean>(false);
 
     <Space vertical style={{ width: '100%' }}>
         <Space>
-            <Button onClick={() => { loading = !loading; }}>切换 loading</Button>
-            <Button onClick={() => { empty = !empty; }}>切换空数据</Button>
+            <Button onClick={() => { loading.value = !loading.value; }}>切换 loading.value</Button>
+            <Button onClick={() => { empty.value = !empty.value; }}>切换空数据</Button>
         </Space>
         <div style={{ width: '100%', height: '240px' }}>
             <Chart
                 type="line"
-                data={empty ? [{ id: 'line', values: [] }] : [{ id: 'line', values: categoryData }]}
+                data={track(() => empty.value ? [{ id: 'line', values: [] }] : [{ id: 'line', values: categoryData }])}
                 spec={{ xField: 'category', yField: 'value' }}
                 width="100%"
                 height="100%"

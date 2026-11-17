@@ -33,16 +33,16 @@ const data: Person[] = [
 ];
 
 export function BasicTableDemo() @{
-    let &[changeLog] = track<string>('');
+    const changeLog = track<string>('');
 
     <div>
         <Table
             columns={columns}
             dataSource={data}
             pagination={false}
-            onChange={(info) => { changeLog = `sort=${JSON.stringify(info.sortState)} filter=${JSON.stringify(info.filterState)}`; }}
+            onChange={(info) => { changeLog.value = `sort=${JSON.stringify(info.sortState)} filter=${JSON.stringify(info.filterState)}`; }}
             aria-label="Table 基础"
         />
-        <TypographyText type="secondary">{changeLog}</TypographyText>
+        <TypographyText type="secondary">{changeLog.value}</TypographyText>
     </div>
 }

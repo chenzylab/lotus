@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { Progress, Button } from '@lotus/ripple';
 
 export function ControlledProgressDemo() @{
-    let &[percent] = track<number>(30);
+    const percent = track<number>(30);
 
     <div style={{ width: '320px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <Progress
@@ -17,6 +17,6 @@ export function ControlledProgressDemo() @{
             aria-label="多段渐变进度条（受控）"
             style={{ width: '100%' }}
         />
-        <Button onClick={() => { percent = percent >= 100 ? 0 : percent + 20; }}>切换百分比</Button>
+        <Button onClick={() => { percent.value = percent.value >= 100 ? 0 : percent.value + 20; }}>切换百分比</Button>
     </div>
 }

@@ -94,4 +94,40 @@ test.describe('DragMove', () => {
     const delta2 = end.x - mid.x;
     expect(Math.abs(delta1 - delta2)).toBeLessThan(5);
   });
+
+  test('style.top/left 作为初始位置并随拖拽更新；onMouseMove 只在拖拽中触发（对齐 Semi）', async ({ page }) => {
+    await page.goto('/');
+    const target = page.locator('.demo-drag-move-styled');
+    await target.scrollIntoViewIfNeeded();
+    await expect(target).toHaveCSS('top', '20px');
+    const box = (await target.boundingBox())!;
+    // 未按下时在元素上移动，不应触发 onMouseMove
+    await page.mouse.move(box.x + 10, box.y + 10);
+    await page.mouse.move(box.x + 30, box.y + 30, { steps: 3 });
+    await expect(target).not.toHaveAttribute('data-moves');
+
+    await page.mouse.move(box.x + 30, box.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 90, box.y + 60, { steps: 4 });
+    await page.mouse.up();
+    await expect(target).toHaveCSS('top', '50px');
+    await expect(target).toHaveCSS('left', '80px');
+    expect(Number(await target.getAttribute('data-moves'))).toBeGreaterThan(0);
+    await page.waitForTimeout(100);
+    await expect(target).toHaveCSS('top', '50px');
+  });
+
+  test('customMove 接管位置写入时组件不再改 top/left（对齐 Semi，避免与自定义位移叠加）', async ({ page }) => {
+    await page.goto('/');
+    const target = page.locator('.demo-drag-move-custom');
+    await target.scrollIntoViewIfNeeded();
+    const box = (await target.boundingBox())!;
+    await page.mouse.move(box.x + 30, box.y + 30);
+    await page.mouse.down();
+    await page.mouse.move(box.x + 70, box.y + 50, { steps: 4 });
+    await page.mouse.up();
+    await expect.poll(() => target.evaluate((n) => (n as HTMLElement).style.transform)).toMatch(/^translate\(/);
+    // 位置完全交给 customMove：组件不应再写入 top/left
+    expect(await target.evaluate((n) => [(n as HTMLElement).style.top, (n as HTMLElement).style.left])).toEqual(['', '']);
+  });
 });

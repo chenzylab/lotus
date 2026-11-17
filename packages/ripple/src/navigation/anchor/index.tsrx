@@ -4,6 +4,8 @@ import { throttle } from '@lotus/foundation/base/animate-value';
 import { scrollIntoView } from '@lotus/foundation/base/scroll-into-view';
 import { Tooltip } from '../../show/tooltip/index.tsrx';
 import { AnchorContext, type AnchorRegisteredLink } from './anchor-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
+import { toCssSize } from '../../_shared/css-size.js';
 
 export type { AnchorLinkInput };
 export { AnchorLink } from './link.tsrx';
@@ -24,7 +26,7 @@ export interface AnchorProps {
     /** 点击后滚动目标位置的独立偏移量，默认与 offsetTop 相同（对齐 Semi：
      * offsetTop 控制高亮判定阈值，targetOffset 控制滚动落点，两者语义不同）。 */
     targetOffset?: number;
-    activeLink?: string;
+    activeLink?: MaybeTracked<string>;
     defaultActiveLink?: string;
     position?: AnchorPosition;
     railTheme?: AnchorRailTheme;
@@ -49,11 +51,6 @@ function getScrollTop(node: HTMLElement | Window): number {
     return (node as HTMLElement).scrollTop;
 }
 
-function toCssSize(value: string | number | undefined): string | undefined {
-    if (value === undefined) return undefined;
-    return typeof value === 'number' ? `${value}px` : value;
-}
-
 /**
  * Anchor：滚动监听 + 高亮联动，本仓库首个需要"多目标元素位置计算"的
  * 滚动类组件（BackTop 只关心单一滚动位置阈值）。points/resolveActiveLink
@@ -67,7 +64,7 @@ function toCssSize(value: string | number | undefined): string | undefined {
  * 同 Form.Field 的 registerField 模式）。两种写法二选一，`links` 存在
  * 时优先生效。
  */
-export function Anchor(&{
+export function Anchor({
     links,
     children,
     getContainer,
@@ -90,27 +87,27 @@ export function Anchor(&{
     'aria-label': ariaLabel,
 }: AnchorProps) @{
     const isControlled = activeLinkProp !== undefined;
-    let &[state] = track<string | null>(isControlled ? activeLinkProp ?? null : defaultActiveLink ?? null);
-    let &[clickLink] = track<boolean>(false);
+    const state = track<string | null>(isControlled ? untrack(() => resolveProp(activeLinkProp)) ?? null : defaultActiveLink ?? null);
+    const clickLink = track<boolean>(false);
 
     // 声明式写法下 AnchorLink 注册进这个 Map；links 数组写法直接摊平，
     // 不经过这个 Map（两条数据源互斥，links 存在时优先）。
-    let &[registeredLinks] = track<Map<string, AnchorRegisteredLink>>(new Map());
+    const registeredLinks = track<Map<string, AnchorRegisteredLink>>(new Map());
 
     function registerLink(link: AnchorRegisteredLink) {
-        const next = new Map(untrack(() => registeredLinks));
+        const next = new Map(untrack(() => registeredLinks.value));
         next.set(link.href, link);
-        registeredLinks = next;
+        registeredLinks.value = next;
     }
 
     function unregisterLink(href: string) {
-        const next = new Map(untrack(() => registeredLinks));
+        const next = new Map(untrack(() => registeredLinks.value));
         next.delete(href);
-        registeredLinks = next;
+        registeredLinks.value = next;
     }
 
-    let &[, anchorContextValue] = track(() => ({
-        activeLink: isControlled ? activeLinkProp ?? null : state,
+    const anchorContextValue = track(() => ({
+        activeLink: isControlled ? resolveProp(activeLinkProp) ?? null : state.value,
         showTooltip,
         size,
         registerLink,
@@ -118,7 +115,7 @@ export function Anchor(&{
     }));
     AnchorContext.set(anchorContextValue);
 
-    let &[flatLinks] = track<FlatAnchorLink[]>(() => {
+    const flatLinks = track<FlatAnchorLink[]>(() => {
         if (links) return flattenLinks(links);
         // 声明式写法：Map 的注册顺序取决于 Ripple 子组件先于父组件 mount
         // 的实际时序，不是 JSX 书写顺序——用 sortRegisteredLinks 按
@@ -127,19 +124,19 @@ export function Anchor(&{
         // 计算，autoCollapse 判断逻辑对两种写法完全一致）。注意：多个
         // 顶层 AnchorLink 兄弟之间的相对顺序仍取决于各自 effect 的注册
         // 时序，无法从 Context 数据本身还原真实的 JSX 书写顺序。
-        return sortRegisteredLinks([...registeredLinks.values()]);
+        return sortRegisteredLinks([...registeredLinks.value.values()]);
     });
 
-    let &[displayActive] = track<string | null>(() => (isControlled ? activeLinkProp ?? null : state));
+    const displayActive = track<string | null>(() => (isControlled ? resolveProp(activeLinkProp) ?? null : state.value));
 
     function resolveContainer(): HTMLElement | Window {
         return getContainer ? getContainer() : window;
     }
 
     function setActive(next: string | null) {
-        const prev = untrack(() => displayActive);
+        const prev = untrack(() => displayActive.value);
         if (prev === next) return;
-        if (!isControlled) state = next;
+        if (!isControlled) state.value = next;
         onChange?.(next ?? '', prev ?? '');
     }
 
@@ -151,8 +148,8 @@ export function Anchor(&{
         const container = untrack(() => resolveContainer());
 
         const computeActive = () => {
-            if (untrack(() => clickLink)) return;
-            const currentFlatLinks = untrack(() => flatLinks);
+            if (untrack(() => clickLink.value)) return;
+            const currentFlatLinks = untrack(() => flatLinks.value);
             const tops = currentFlatLinks.map((link) => {
                 const el = document.querySelector(link.href);
                 if (!el) return Infinity;
@@ -173,7 +170,7 @@ export function Anchor(&{
     function handleLinkClick(event: MouseEvent, href: string, disabled: boolean | undefined) {
         event.preventDefault();
         if (disabled) return;
-        clickLink = true;
+        clickLink.value = true;
         setActive(href);
         onClick?.(event, href);
         const el = document.querySelector(href);
@@ -184,7 +181,7 @@ export function Anchor(&{
         // （同 Select 点击外部关闭的踩坑思路：mousedown 早于其他事件触发，
         // 这里对称地用一个宽松的定时器窗口覆盖 scrollIntoView 的整个动画时长）。
         if (clickLinkTimer) clearTimeout(clickLinkTimer);
-        clickLinkTimer = setTimeout(() => { clickLink = false; }, 400);
+        clickLinkTimer = setTimeout(() => { clickLink.value = false; }, 400);
     }
 
     // autoCollapse：两种写法（links 数组/AnchorLink 声明式）都携带完整
@@ -192,14 +189,14 @@ export function Anchor(&{
     // 这里必须直接读 displayActive/flatLinks（不能包 untrack），否则
     // active 变化时 visibleLinks 的 track() 不会重新求值——同一根因
     // 已在下方 flatLinks 计算处的 registeredLinks 读取踩过一次。
-    let &[visibleLinks] = track<FlatAnchorLink[]>(() => {
-        if (!autoCollapse) return flatLinks;
-        const active = displayActive;
-        const activeAncestors = active ? (flatLinks.find((l) => l.href === active)?.ancestorHrefs ?? []) : [];
-        return flatLinks.filter((link) => shouldShowInCollapse(link, active, activeAncestors));
+    const visibleLinks = track<FlatAnchorLink[]>(() => {
+        if (!autoCollapse) return flatLinks.value;
+        const active = displayActive.value;
+        const activeAncestors = active ? (flatLinks.value.find((l) => l.href === active)?.ancestorHrefs ?? []) : [];
+        return flatLinks.value.filter((link) => shouldShowInCollapse(link, active, activeAncestors));
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-anchor',
             `lotus-anchor-${position}`,
@@ -209,18 +206,18 @@ export function Anchor(&{
         ].filter(Boolean).join(' '),
     );
 
-    let &[containerStyle] = track<Record<string, any>>(() => ({
+    const containerStyle = track<Record<string, any>>(() => ({
         ...(maxHeight !== undefined ? { maxHeight: toCssSize(maxHeight), overflowY: 'auto' } : {}),
         ...(maxWidth !== undefined ? { maxWidth: toCssSize(maxWidth) } : {}),
         ...style,
     }));
 
     <>
-        <div class={classes} style={containerStyle} aria-label={ariaLabel}>
+        <div class={classes.value} style={containerStyle.value} aria-label={ariaLabel}>
             @if (children) {
                 <span style="display:contents">{children}</span>
             }
-            @for (const link of visibleLinks; key link.href) {
+            @for (const link of visibleLinks.value; key link.href) {
                 <Tooltip
                     content={link.title ?? link.href}
                     condition={showTooltip !== false}
@@ -231,7 +228,7 @@ export function Anchor(&{
                         class={[
                             'lotus-anchor-link',
                             `lotus-anchor-link-level-${link.level}`,
-                            link.href === displayActive ? 'lotus-anchor-link-active' : '',
+                            link.href === displayActive.value ? 'lotus-anchor-link-active' : '',
                             link.disabled ? 'lotus-anchor-link-disabled' : '',
                         ].filter(Boolean).join(' ')}
                         aria-disabled={link.disabled}

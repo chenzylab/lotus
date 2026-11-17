@@ -1,4 +1,4 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     TransferFoundation,
     resolveValue,
@@ -22,6 +22,7 @@ import { Tree, type TreeNodeData, type TreeProps } from '../../navigation/tree/i
 import { IconSearch, IconClose, IconHandle } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { TransferType, TransferDataSource, TransferFilter };
 
@@ -61,13 +62,13 @@ export interface TransferSelectedHeaderInfo {
 }
 
 export interface TransferProps {
-    dataSource?: TransferDataSource;
+    dataSource?: MaybeTracked<TransferDataSource>;
     type?: TransferType;
     filter?: TransferFilter;
-    value?: Array<string | number>;
+    value?: MaybeTracked<Array<string | number>>;
     defaultValue?: Array<string | number>;
-    disabled?: boolean;
-    loading?: boolean;
+    disabled?: MaybeTracked<boolean>;
+    loading?: MaybeTracked<boolean>;
     draggable?: boolean;
     virtualize?: TransferVirtualizeConfig;
     pagination?: TransferPaginationConfig;
@@ -157,16 +158,21 @@ function toTreeNodeData(items: ResolvedDataItem[]): TreeNodeData[] {
 
 interface SourceItemProps {
     item: ResolvedDataItem;
-    checked: boolean;
-    disabled: boolean;
+    /** 必须传 `Tracked<boolean>` 容器本身而非解出的 `.value`——SourceItem 是
+     * `@for` 循环渲染的长期存活实例（带 key），`checked` 依赖父组件
+     * `state.selectedItems` 后续持续变化，若传普通类型已挂载实例不会响应
+     * 更新（同 `feedback_ripple_tracked_prop_must_pass_container` 记录的
+     * TreeSelect 案例）。 */
+    checked: Tracked<boolean>;
+    disabled: MaybeTracked<boolean>;
     onToggle: (item: ResolvedDataItem) => void;
     renderSourceItem?: (item: ResolvedDataItem & { checked: boolean; onChange: () => void }) => any;
 }
 
-function SourceItem(&{ item, checked, disabled, onToggle, renderSourceItem }: SourceItemProps) @{
+function SourceItem({ item, checked, disabled, onToggle, renderSourceItem }: SourceItemProps) @{
     <>
     <div class="lotus-transfer-source-item" role="listitem">
-        {renderSourceItem ? renderSourceItem({ ...item, checked, onChange: () => onToggle(item) }) : (
+        {renderSourceItem ? renderSourceItem({ ...item, checked: checked.value, onChange: () => onToggle(item) }) : (
             <Checkbox
                 checked={checked}
                 disabled={disabled}
@@ -208,15 +214,20 @@ interface SelectedItemProps {
     item: ResolvedDataItem;
     showPath: boolean;
     draggable: boolean;
-    dragging: boolean;
-    dragOffset: number;
+    /** 必须传 `Tracked<T>` 容器本身而非解出的 `.value`——SelectedItem 是
+     * `@for` 循环渲染的长期存活实例（带 key），这两个字段依赖父组件
+     * `dragState` 后续持续变化（拖拽过程中逐帧更新），若传普通类型已挂载
+     * 实例不会响应更新（同 `feedback_ripple_tracked_prop_must_pass_container`
+     * 记录的 TreeSelect 案例）。 */
+    dragging: Tracked<boolean>;
+    dragOffset: Tracked<number>;
     onRemove: (item: ResolvedDataItem) => void;
     onDragStart: (event: MouseEvent) => void;
     renderSelectedItem?: (item: TransferRenderSelectedItem) => any;
     itemRef?: (node: HTMLElement) => void;
 }
 
-function SelectedItem(&{
+function SelectedItem({
     item,
     showPath,
     draggable,
@@ -228,12 +239,12 @@ function SelectedItem(&{
     itemRef,
 }: SelectedItemProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     <>
     <div
-        class={['lotus-transfer-selected-item', dragging ? 'lotus-transfer-selected-item-dragging' : ''].filter(Boolean).join(' ')}
-        style={dragging ? { transform: `translateY(${dragOffset}px)` } : undefined}
+        class={['lotus-transfer-selected-item', dragging.value ? 'lotus-transfer-selected-item-dragging' : ''].filter(Boolean).join(' ')}
+        style={dragging.value ? { transform: `translateY(${dragOffset.value}px)` } : undefined}
         role="listitem"
         ref={(node: HTMLElement) => itemRef?.(node)}
     >
@@ -248,7 +259,7 @@ function SelectedItem(&{
                     <span
                         class="lotus-transfer-drag-handle"
                         role="button"
-                        aria-label={locale.Transfer.dragHandle}
+                        aria-label={locale.value.Transfer.dragHandle}
                         onMouseDown={onDragStart}
                     >
                         <IconHandle />
@@ -258,7 +269,7 @@ function SelectedItem(&{
                 <span
                     class="lotus-transfer-selected-item-remove"
                     role="button"
-                    aria-label={locale.Transfer.remove(itemLabel(item))}
+                    aria-label={locale.value.Transfer.remove(itemLabel(item))}
                     onClick={() => onRemove(item)}
                 >
                     <IconClose />
@@ -328,14 +339,14 @@ function SelectedItem(&{
  * mousemove/mouseup + pointer 位移换算（复用 lotus Slider 已验证的监听
  * 模式，注意 onMouseDown 不用 onPointerDown，对齐踩坑 #81）。
  */
-export function Transfer(&{
-    dataSource = [],
+export function Transfer({
+    dataSource: dataSourceProp = [],
     type = 'list',
     filter,
-    value,
+    value: valueProp,
     defaultValue = [],
-    disabled = false,
-    loading = false,
+    disabled: disabledProp = false,
+    loading: loadingProp = false,
     draggable = false,
     virtualize,
     pagination,
@@ -357,16 +368,20 @@ export function Transfer(&{
     style,
     class: className,
 }: TransferProps) @{
+    const dataSource = track(() => resolveProp(dataSourceProp));
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const loading = track(() => !!resolveProp(loadingProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const isControlled = value !== undefined;
+    const isControlled = valueProp !== undefined;
     const effectiveDraggable = draggable && !virtualize;
     const effectiveVirtualize = virtualize && !draggable;
 
     function computeInitialState(): TransferState {
-        const data = generateDataByType(dataSource, type);
-        const initialValues = isControlled ? value! : defaultValue;
+        const data = generateDataByType(dataSource.value, type);
+        const initialValues = isControlled ? value.value! : defaultValue;
         const selectedItems = new Map<string | number, ResolvedDataItem>();
         for (const val of initialValues) {
             const item = data.find((d) => resolveValue(d) === val);
@@ -381,20 +396,20 @@ export function Transfer(&{
         };
     }
 
-    let &[state] = track<TransferState>(computeInitialState());
+    const state = track<TransferState>(computeInitialState());
 
     const foundation = new TransferFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<TransferState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<TransferState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     effect(() => {
-        if (value === undefined) return;
-        untrack(() => foundation.syncSelectedItems(value!));
+        if (value.value === undefined) return;
+        untrack(() => foundation.syncSelectedItems(value.value!));
     });
 
     effect(() => {
-        const ds = dataSource;
+        const ds = dataSource.value;
         const t = type;
         untrack(() => foundation.syncData(ds, t));
     });
@@ -423,36 +438,36 @@ export function Transfer(&{
     }
 
     function handleTreeChange(keys: string[]) {
-        const { data } = untrack(() => state);
-        const selectedItems = untrack(() => state).selectedItems;
+        const { data } = untrack(() => state.value);
+        const selectedItems = untrack(() => state.value).selectedItems;
         const next = new Map<string | number, ResolvedDataItem>();
         const keySet = new Set(keys);
         for (const item of data) {
             if (keySet.has(String(item.key))) next.set(item.key, item);
         }
-        if (!isControlled) untrack(() => { state = { ...state, selectedItems: next }; });
+        if (!isControlled) untrack(() => { state.value = { ...state.value, selectedItems: next }; });
         const values = [...next.values()].map((item) => resolveValue(item));
         onChange?.(values, [...next.values()]);
     }
 
     // ===================== 拖拽排序（仅右侧） =====================
 
-    let &[dragState] = track<SortableDragState>({ draggingIndex: null, startPos: 0, currentPos: 0 });
+    const dragState = track<SortableDragState>({ draggingIndex: null, startPos: 0, currentPos: 0 });
     let selectedItemNodes: Array<HTMLElement | null> = [];
 
     function handleDragStart(index: number, event: MouseEvent) {
         if (!effectiveDraggable) return;
-        untrack(() => { dragState = { draggingIndex: index, startPos: event.clientY, currentPos: event.clientY }; });
+        untrack(() => { dragState.value = { draggingIndex: index, startPos: event.clientY, currentPos: event.clientY }; });
     }
 
     effect(() => {
         const handleMove = (event: MouseEvent) => {
-            const current = untrack(() => dragState);
+            const current = untrack(() => dragState.value);
             if (current.draggingIndex === null) return;
-            untrack(() => { dragState = { ...current, currentPos: event.clientY }; });
+            untrack(() => { dragState.value = { ...current, currentPos: event.clientY }; });
         };
         const handleUp = () => {
-            const current = untrack(() => dragState);
+            const current = untrack(() => dragState.value);
             if (current.draggingIndex === null) return;
             const rects: ItemRect[] = selectedItemNodes.map((node, index) => {
                 if (!node) return { index, center: 0 };
@@ -462,7 +477,7 @@ export function Transfer(&{
             const draggingRect = rects[current.draggingIndex];
             const draggingCenter = draggingRect ? draggingRect.center + getDragOffset(current) : current.currentPos;
             const targetIndex = calcTargetIndex(current.draggingIndex, draggingCenter, rects);
-            untrack(() => { dragState = { draggingIndex: null, startPos: 0, currentPos: 0 }; });
+            untrack(() => { dragState.value = { draggingIndex: null, startPos: 0, currentPos: 0 }; });
             if (targetIndex !== current.draggingIndex) {
                 const result = foundation.handleSortEnd(current.draggingIndex, targetIndex, isControlled);
                 emitChange(result);
@@ -478,48 +493,48 @@ export function Transfer(&{
 
     // ===================== 虚拟化（仅右侧） =====================
 
-    let &[scrollTop] = track<number>(0);
+    const scrollTop = track<number>(0);
     let virtualContainerNode: HTMLElement | null = null;
 
     function handleVirtualScroll(event: Event) {
-        untrack(() => { scrollTop = (event.target as HTMLElement).scrollTop; });
+        untrack(() => { scrollTop.value = (event.target as HTMLElement).scrollTop; });
     }
 
     // ===================== 分页（左侧，仅 list/groupList） =====================
 
-    let &[currentPage] = track<number>(pagination?.defaultCurrentPage ?? pagination?.currentPage ?? 1);
-    let &[pageSizeState] = track<number>(pagination?.pageSize ?? DEFAULT_PAGE_SIZE);
+    const currentPage = track<number>(pagination?.defaultCurrentPage ?? pagination?.currentPage ?? 1);
+    const pageSizeState = track<number>(pagination?.pageSize ?? DEFAULT_PAGE_SIZE);
 
     effect(() => {
         if (pagination?.currentPage === undefined) return;
         const p = pagination.currentPage;
-        untrack(() => { currentPage = p; });
+        untrack(() => { currentPage.value = p; });
     });
 
     function handlePageChange(page: number) {
-        untrack(() => { currentPage = page; });
+        untrack(() => { currentPage.value = page; });
         pagination?.onPageChange?.(page);
     }
 
     // ===================== 派生展示值 =====================
 
-    let &[visibleData] = track<ResolvedDataItem[]>(() =>
-        state.inputValue ? state.data.filter((item) => state.searchResult.has(item.key)) : state.data,
+    const visibleData = track<ResolvedDataItem[]>(() =>
+        state.value.inputValue ? state.value.data.filter((item) => state.value.searchResult.has(item.key)) : state.value.data,
     );
-    let &[selectAllStatus] = track(() => calcSelectAllStatus(visibleData, state.selectedItems));
-    let &[selectedList] = track<ResolvedDataItem[]>(() => [...state.selectedItems.values()]);
+    const selectAllStatus = track(() => calcSelectAllStatus(visibleData.value, state.value.selectedItems));
+    const selectedList = track<ResolvedDataItem[]>(() => [...state.value.selectedItems.values()]);
 
-    let &[pagedVisibleData] = track<ResolvedDataItem[]>(() => {
-        if (!pagination || type === 'treeList') return visibleData;
-        const start = (currentPage - 1) * pageSizeState;
-        return visibleData.slice(start, start + pageSizeState);
+    const pagedVisibleData = track<ResolvedDataItem[]>(() => {
+        if (!pagination || type === 'treeList') return visibleData.value;
+        const start = (currentPage.value - 1) * pageSizeState.value;
+        return visibleData.value.slice(start, start + pageSizeState.value);
     });
 
-    let &[groupedRows] = track<Array<{ kind: 'group'; title: string } | { kind: 'item'; item: ResolvedDataItem }>>(() => {
-        if (type !== 'groupList') return pagedVisibleData.map((item) => ({ kind: 'item' as const, item }));
+    const groupedRows = track<Array<{ kind: 'group'; title: string } | { kind: 'item'; item: ResolvedDataItem }>>(() => {
+        if (type !== 'groupList') return pagedVisibleData.value.map((item) => ({ kind: 'item' as const, item }));
         const rows: Array<{ kind: 'group'; title: string } | { kind: 'item'; item: ResolvedDataItem }> = [];
         const seenGroups = new Set<string>();
-        for (const item of pagedVisibleData) {
+        for (const item of pagedVisibleData.value) {
             const title = item._parent?.title;
             if (title && !seenGroups.has(title)) {
                 seenGroups.add(title);
@@ -530,81 +545,89 @@ export function Transfer(&{
         return rows;
     });
 
-    let &[treeNodes] = track<TreeNodeData[]>(() => (type === 'treeList' ? toTreeNodeData(state.data) : []));
-    let &[treeCheckedKeys] = track<string[]>(() => [...state.selectedItems.keys()].map(String));
+    const treeNodes = track<TreeNodeData[]>(() => (type === 'treeList' ? toTreeNodeData(state.value.data) : []));
+    const treeCheckedKeys = track<string[]>(() => [...state.value.selectedItems.keys()].map(String));
 
-    let &[virtualRange] = track(() => {
+    const virtualRange = track(() => {
         if (!effectiveVirtualize) return null;
         return calcVirtualRange({
-            itemCount: selectedList.length,
+            itemCount: selectedList.value.length,
             itemHeight: virtualize!.itemSize,
             containerHeight: virtualize!.height ?? 280,
-            scrollTop,
+            scrollTop: scrollTop.value,
         });
     });
 
-    let &[virtualVisibleItems] = track<Array<{ item: ResolvedDataItem; index: number }>>(() => {
-        if (!virtualRange) return [];
+    const virtualVisibleItems = track<Array<{ item: ResolvedDataItem; index: number }>>(() => {
+        if (!virtualRange.value) return [];
         const result: Array<{ item: ResolvedDataItem; index: number }> = [];
-        for (let i = virtualRange.startIndex; i <= virtualRange.endIndex; i++) {
-            const item = selectedList[i];
+        const list = selectedList.value;
+        for (let i = virtualRange.value.startIndex; i <= virtualRange.value.endIndex; i++) {
+            const item = list[i];
             if (item) result.push({ item, index: i });
         }
         return result;
     });
 
-    let &[classes] = track<string>(() =>
-        ['lotus-transfer', disabled ? 'lotus-transfer-disabled' : '', className ?? ''].filter(Boolean).join(' '),
+    const classes = track<string>(() =>
+        ['lotus-transfer', disabled.value ? 'lotus-transfer-disabled' : '', className ?? ''].filter(Boolean).join(' '),
     );
 
+    // 供虚拟化路径的 SelectedItem 传递静态“非拖拽”状态——虚拟化与拖拽互斥
+    // （见顶部设计说明），这两个字段在虚拟化分支永远不变，但 SelectedItem
+    // 的 props 类型是 Tracked<T>（同一组件两条渲染路径共用签名），故仍需
+    // 包一层 track() 而非传裸字面量。
+    const staticFalse = track<boolean>(false);
+    const staticZero = track<number>(0);
+
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} aria-label={ariaLabel}>
             <div class="lotus-transfer-panel lotus-transfer-panel-left">
                 {renderSourcePanel ? renderSourcePanel({
-                    visibleData,
-                    selectedItems: state.selectedItems,
-                    inputValue: state.inputValue,
+                    visibleData: visibleData.value,
+                    selectedItems: state.value.selectedItems,
+                    inputValue: state.value.inputValue,
                     onSearch: handleSearchInput,
                     onAllClick: handleAllClick,
                     onSelectOrRemove: handleToggle,
-                    allChecked: selectAllStatus.allChecked,
-                    loading,
+                    allChecked: selectAllStatus.value.allChecked,
+                    loading: loading.value,
                 }) : (
                 <>
                 {renderSourceHeader ? renderSourceHeader({
-                    num: visibleData.length,
-                    showButton: selectAllStatus.showButton && type !== 'treeList',
-                    allChecked: selectAllStatus.allChecked,
+                    num: visibleData.value.length,
+                    showButton: selectAllStatus.value.showButton && type !== 'treeList',
+                    allChecked: selectAllStatus.value.allChecked,
                     onAllClick: handleAllClick,
                 }) : (
                     <div class="lotus-transfer-header">
-                        <span class="lotus-transfer-header-title">{locale.Transfer.itemCount(visibleData.length)}</span>
-                        @if (selectAllStatus.showButton && type !== 'treeList') {
+                        <span class="lotus-transfer-header-title">{locale.value.Transfer.itemCount(visibleData.value.length)}</span>
+                        @if (selectAllStatus.value.showButton && type !== 'treeList') {
                             <Button theme="borderless" type="tertiary" size="small" onClick={handleAllClick} disabled={disabled}>
-                                {selectAllStatus.allChecked ? locale.Transfer.clearAll : locale.Transfer.selectAll}
+                                {selectAllStatus.value.allChecked ? locale.value.Transfer.clearAll : locale.value.Transfer.selectAll}
                             </Button>
                         }
                     </div>
                 )}
                 @if (filter !== false && type !== 'treeList') {
-                    <div class="lotus-transfer-search" role="search" aria-label={locale.Transfer.filterLabel}>
+                    <div class="lotus-transfer-search" role="search" aria-label={locale.value.Transfer.filterLabel}>
                         <Input
                             prefix={<IconSearch />}
                             showClear
                             {...(inputProps ?? {})}
-                            placeholder={locale.Transfer.searchPlaceholder}
-                            value={state.inputValue}
+                            placeholder={locale.value.Transfer.searchPlaceholder}
+                            value={track(() => state.value.inputValue)}
                             disabled={disabled}
                             onChange={handleSearchInput}
                         />
                     </div>
                 }
                 <div class="lotus-transfer-body">
-                    @if (loading) {
+                    @if (loading.value) {
                         <div class="lotus-transfer-loading"><Spin /></div>
                     } @else if (type === 'treeList') {
-                        @if (treeNodes.length === 0) {
-                            <Empty description={emptyContent.left ?? locale.Transfer.emptyLeft} />
+                        @if (treeNodes.value.length === 0) {
+                            <Empty description={emptyContent.left ?? locale.value.Transfer.emptyLeft} />
                         } @else {
                             <Tree
                                 {...(treeProps ?? {})}
@@ -617,18 +640,18 @@ export function Transfer(&{
                                 disabled={disabled}
                             />
                         }
-                    } @else if (pagedVisibleData.length === 0) {
-                        <Empty description={state.inputValue ? (emptyContent.search ?? locale.Transfer.emptySearch) : (emptyContent.left ?? locale.Transfer.emptyLeft)} />
+                    } @else if (pagedVisibleData.value.length === 0) {
+                        <Empty description={state.value.inputValue ? (emptyContent.search ?? locale.value.Transfer.emptySearch) : (emptyContent.left ?? locale.value.Transfer.emptyLeft)} />
                     } @else {
-                        <div class="lotus-transfer-list" role="list" aria-label={locale.Transfer.optionListLabel}>
-                            @for (const row of groupedRows; index ri) {
+                        <div class="lotus-transfer-list" role="list" aria-label={locale.value.Transfer.optionListLabel}>
+                            @for (const row of groupedRows.value; index ri) {
                                 @if (row.kind === 'group') {
                                     <div class="lotus-transfer-group-title">{row.title}</div>
                                 } @else {
                                     <SourceItem
                                         item={row.item}
-                                        checked={state.selectedItems.has(row.item.key)}
-                                        disabled={disabled || !!row.item.disabled}
+                                        checked={track(() => state.value.selectedItems.has(row.item.key))}
+                                        disabled={track(() => disabled.value || !!row.item.disabled)}
                                         onToggle={handleToggle}
                                         renderSourceItem={renderSourceItem}
                                     />
@@ -637,10 +660,10 @@ export function Transfer(&{
                         </div>
                     }
                 </div>
-                @if (pagination && type !== 'treeList' && visibleData.length > pageSizeState) {
+                @if (pagination && type !== 'treeList' && visibleData.value.length > pageSizeState.value) {
                     <div class="lotus-transfer-pagination">
                         <Pagination
-                            total={visibleData.length}
+                            total={track(() => visibleData.value.length)}
                             currentPage={currentPage}
                             pageSize={pageSizeState}
                             onPageChange={handlePageChange}
@@ -654,46 +677,46 @@ export function Transfer(&{
 
             <div class="lotus-transfer-panel lotus-transfer-panel-right">
                 {renderSelectedPanel ? renderSelectedPanel({
-                    selectedData: selectedList,
+                    selectedData: selectedList.value,
                     onClear: () => { const result = foundation.handleAll(false, isControlled); emitChange(result); },
                     onRemove: handleToggle,
                 }) : (
                 <>
                 {renderSelectedHeader ? renderSelectedHeader({
-                    length: selectedList.length,
+                    length: selectedList.value.length,
                     onClear: () => { const result = foundation.handleAll(false, isControlled); emitChange(result); },
                 }) : (
                     <div class="lotus-transfer-header">
-                        <span class="lotus-transfer-header-title">{locale.Transfer.itemCountSelected(selectedList.length)}</span>
-                        @if (selectedList.length > 0) {
+                        <span class="lotus-transfer-header-title">{locale.value.Transfer.itemCountSelected(selectedList.value.length)}</span>
+                        @if (selectedList.value.length > 0) {
                             <Button theme="borderless" type="tertiary" size="small" disabled={disabled} onClick={() => { const result = foundation.handleAll(false, isControlled); emitChange(result); }}>
-                                {locale.Transfer.clear}
+                                {locale.value.Transfer.clear}
                             </Button>
                         }
                     </div>
                 )}
                 <div class="lotus-transfer-body">
-                    @if (selectedList.length === 0) {
-                        <Empty description={emptyContent.right ?? locale.Transfer.emptyRight} />
+                    @if (selectedList.value.length === 0) {
+                        <Empty description={emptyContent.right ?? locale.value.Transfer.emptyRight} />
                     } @else if (effectiveVirtualize) {
                         <div
                             class="lotus-transfer-list lotus-transfer-list-virtual"
                             role="list"
-                            aria-label={locale.Transfer.selectedListLabel}
+                            aria-label={locale.value.Transfer.selectedListLabel}
                             style={{ height: `${virtualize!.height ?? 280}px` }}
                             onScroll={handleVirtualScroll}
                             ref={(node: HTMLElement) => { virtualContainerNode = node; }}
                         >
-                            <div class="lotus-transfer-virtual-spacer" style={{ height: `${virtualRange?.totalHeight ?? 0}px` }}>
-                                <div style={{ transform: `translateY(${virtualRange?.offsetY ?? 0}px)` }}>
-                                    @for (const entry of virtualVisibleItems; index vi; key entry.item.key) {
+                            <div class="lotus-transfer-virtual-spacer" style={{ height: `${virtualRange.value?.totalHeight ?? 0}px` }}>
+                                <div style={{ transform: `translateY(${virtualRange.value?.offsetY ?? 0}px)` }}>
+                                    @for (const entry of virtualVisibleItems.value; index vi; key entry.item.key) {
                                         <div style={{ height: `${virtualize!.itemSize}px` }}>
                                             <SelectedItem
                                                 item={entry.item}
                                                 showPath={showPath}
                                                 draggable={false}
-                                                dragging={false}
-                                                dragOffset={0}
+                                                dragging={staticFalse}
+                                                dragOffset={staticZero}
                                                 onRemove={handleToggle}
                                                 onDragStart={() => {}}
                                                 renderSelectedItem={renderSelectedItem}
@@ -704,14 +727,14 @@ export function Transfer(&{
                             </div>
                         </div>
                     } @else {
-                        <div class="lotus-transfer-list" role="list" aria-label={locale.Transfer.selectedListLabel}>
-                            @for (const item of selectedList; index si; key item.key) {
+                        <div class="lotus-transfer-list" role="list" aria-label={locale.value.Transfer.selectedListLabel}>
+                            @for (const item of selectedList.value; index si; key item.key) {
                                 <SelectedItem
                                     item={item}
                                     showPath={showPath}
                                     draggable={effectiveDraggable}
-                                    dragging={dragState.draggingIndex === si}
-                                    dragOffset={getDragOffset(dragState)}
+                                    dragging={track(() => dragState.value.draggingIndex === si)}
+                                    dragOffset={track(() => getDragOffset(dragState.value))}
                                     onRemove={handleToggle}
                                     onDragStart={(e: MouseEvent) => handleDragStart(si, e)}
                                     renderSelectedItem={renderSelectedItem}

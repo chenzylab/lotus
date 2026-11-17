@@ -6,31 +6,34 @@ import { MarkdownRender } from '../markdown-render/index.tsrx';
 import { IconAiSearchLevel2, IconAiLoading } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface ReasoningBlockProps {
-    item: AiReasoningContentItem;
+    item: MaybeTracked<AiReasoningContentItem>;
     /** 消息整体状态：非 completed 时默认展开（AI 仍在"思考中"，过程可感知原则）。 */
-    messageStatus?: AiMessageStatus;
+    messageStatus?: MaybeTracked<AiMessageStatus>;
 }
 
 /**
  * AI 推理（thinking）过程折叠块，直接复用已有 Collapse 承载展开/折叠语义
  * （对齐 Semi ReasoningWidget：默认展开条件是 `status !== 'completed'`）。
  */
-export function ReasoningBlock(&{ item, messageStatus }: ReasoningBlockProps) @{
+export function ReasoningBlock({ item: itemProp, messageStatus: messageStatusProp }: ReasoningBlockProps) @{
+    const item = track(() => resolveProp(itemProp));
+    const messageStatus = track(() => resolveProp(messageStatusProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[isThinking] = track<boolean>(() => messageStatus !== undefined && messageStatus !== 'completed');
-    let &[text] = track<string>(() => (item.summary ?? item.content ?? []).join('\n\n'));
+    const isThinking = track<boolean>(() => messageStatus.value !== undefined && messageStatus.value !== 'completed');
+    const text = track<string>(() => (item.value.summary ?? item.value.content ?? []).join('\n\n'));
 
     <>
         <div class="lotus-ai-reasoning">
-            <Collapse defaultActiveKey={isThinking ? 'reasoning' : undefined}>
+            <Collapse defaultActiveKey={isThinking.value ? 'reasoning' : undefined}>
                 <CollapsePanel itemKey="reasoning" header={
                     <span class="lotus-ai-reasoning-header">
-                        {isThinking ? <IconAiLoading /> : <IconAiSearchLevel2 />}
-                        <span>{isThinking ? locale.AiChatDialogue.thinking : locale.AiChatDialogue.thoughtCompleted}</span>
+                        {isThinking.value ? <IconAiLoading /> : <IconAiSearchLevel2 />}
+                        <span>{isThinking.value ? locale.value.AiChatDialogue.thinking : locale.value.AiChatDialogue.thoughtCompleted}</span>
                     </span>
                 }>
                     <div class="lotus-ai-reasoning-content">

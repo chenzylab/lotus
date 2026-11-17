@@ -30,6 +30,7 @@ export interface SelectLocale {
 export interface ModalLocale {
   okText: string;
   cancelText: string;
+  close: string;
 }
 
 export interface CalendarLocale {
@@ -38,6 +39,8 @@ export interface CalendarLocale {
   weekdays: [string, string, string, string, string, string, string];
   months: [string, string, string, string, string, string, string, string, string, string, string, string];
   formatHour: (hour: number) => string;
+  /** 日期单元格的完整读屏名称 */
+  formatDate: (date: Date) => string;
   close: string;
 }
 
@@ -46,6 +49,7 @@ export interface UserGuideLocale {
   prev: string;
   skip: string;
   finish: string;
+  stepIndicator: string;
 }
 
 export interface TimePickerLocale {
@@ -188,6 +192,8 @@ export interface TableLocale {
   filterConfirm: string;
   filterLabel: string;
   emptyTitle: string;
+  expandRow: string;
+  collapseRow: string;
 }
 
 export interface TagInputLocale {
@@ -227,7 +233,7 @@ export interface BreadcrumbLocale {
 }
 
 export interface TagLocale {
-  close: string;
+  closable: (text: string) => string;
 }
 
 export interface CarouselLocale {
@@ -270,6 +276,12 @@ export interface BadgeLocale {
 
 export interface TabsLocale {
   closeTab: string;
+  scrollPrev: string;
+  scrollNext: string;
+}
+
+export interface RatingLocale {
+  star: (value: number) => string;
 }
 
 export interface BackTopLocale {
@@ -284,14 +296,21 @@ export interface BannerLocale {
   close: string;
 }
 
-export interface ImagePreviewLocale {
-  prev: string;
-  next: string;
-  zoomIn: string;
-  zoomOut: string;
-  rotate: string;
-  download: string;
+export interface ImageLocale {
+  preview: string;
+  loading: string;
+  loadError: string;
+  prevTip: string;
+  nextTip: string;
+  zoomInTip: string;
+  zoomOutTip: string;
+  rotateTip: string;
+  downloadTip: string;
+  adaptiveTip: string;
+  originTip: string;
+  /** 关闭按钮与缩放滑条的读屏名称 */
   close: string;
+  zoomRatio: string;
 }
 
 export interface NavLocale {
@@ -366,15 +385,30 @@ export interface ChatLocale {
   quickHints: string;
   inputLabel: string;
   sendLabel: string;
-  sendButton: string;
+  /** 删除消息的二次确认文案 */
+  deleteConfirm: string;
+  /** 清空上下文后分隔线上的文字 */
+  clearContext: string;
+  /** 清空上下文按钮的可访问名称 */
+  clearContextLabel: string;
+  copySuccess: string;
+  stop: string;
+  /** 代码块顶部的复制 / 已复制 */
+  copy: string;
+  copied: string;
+  dropAreaText: string;
+  backBottom: string;
+  upload: string;
+  removeAttachment: string;
+  uploadFailed: string;
 }
 
 export interface ChatMessageLocale {
-  contextDivider: string;
   generating: string;
   copy: string;
   like: string;
   dislike: string;
+  reset: string;
   delete: string;
 }
 
@@ -423,6 +457,7 @@ export interface LocaleShape {
   Modal: ModalLocale;
   Calendar: CalendarLocale;
   UserGuide: UserGuideLocale;
+  Rating: RatingLocale;
   TimePicker: TimePickerLocale;
   DatePicker: DatePickerLocale;
   Upload: UploadLocale;
@@ -449,7 +484,7 @@ export interface LocaleShape {
   BackTop: BackTopLocale;
   Notification: NotificationLocale;
   Banner: BannerLocale;
-  ImagePreview: ImagePreviewLocale;
+  Image: ImageLocale;
   Nav: NavLocale;
   PinCode: PinCodeLocale;
   Resizable: ResizableLocale;

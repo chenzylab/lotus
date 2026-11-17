@@ -1,12 +1,14 @@
-import { formatFileSize, isReasoningItem, isToolCallItem, isMCPCallItem, isImageItem, isFileItem, isAnnotationItem, type AiContentItem, type AiMessageStatus } from '@lotus/foundation/show/ai-chat-dialogue';
+import { track } from 'ripple';
+import { formatFileSize, isMessageItem, isReasoningItem, isToolCallItem, isMCPCallItem, isImageItem, isFileItem, isAnnotationItem, type AiContentItem, type AiMessageContentItem, type AiMessageStatus } from '@lotus/foundation/show/ai-chat-dialogue';
 import { MarkdownRender } from '../markdown-render/index.tsrx';
 import { ReasoningBlock } from './reasoning-block.tsrx';
 import { ToolCallBlock } from './tool-call-block.tsrx';
 import { IconFile, IconDownload, IconLink } from '@lotus/icons';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface ContentItemRendererProps {
-    item: AiContentItem;
-    messageStatus?: AiMessageStatus;
+    item: MaybeTracked<AiContentItem>;
+    messageStatus?: MaybeTracked<AiMessageStatus>;
     onFileClick?: (item: AiContentItem) => void;
     onImageClick?: (item: AiContentItem) => void;
     onAnnotationClick?: (item: AiContentItem) => void;
@@ -19,37 +21,51 @@ export interface ContentItemRendererProps {
  * reasoning/tool_call/mcp_call 委托给各自的专用块组件；图片/文件/引用注释
  * 就地渲染卡片。
  */
-export function ContentItemRenderer(&{ item, messageStatus, onFileClick, onImageClick, onAnnotationClick, disabledFileItemClick = false }: ContentItemRendererProps) @{
+export function ContentItemRenderer({ item: itemProp, messageStatus: messageStatusProp, onFileClick, onImageClick, onAnnotationClick, disabledFileItemClick = false }: ContentItemRendererProps) @{
+    const item = track(() => resolveProp(itemProp));
+    const messageStatus = track(() => resolveProp(messageStatusProp));
     <>
-        @if (isReasoningItem(item)) {
-            <ReasoningBlock item={item} messageStatus={messageStatus} />
-        } @else if (isToolCallItem(item) || isMCPCallItem(item)) {
-            <ToolCallBlock item={item} />
-        } @else if (isImageItem(item)) {
-            <div class="lotus-ai-content-image" role="button" tabIndex={0} onClick={() => onImageClick?.(item)}>
-                <img src={item.image_url} alt="" />
+        @if (isMessageItem(item.value)) {
+            // Responses API 输出消息块：逐个渲染内层文本/图片/文件块（对齐 Semi renderMessage）
+            @for (const inner of item.value.content; index i) {
+                <ContentItemRenderer
+                    item={track(() => (item.value as AiMessageContentItem).content[i] ?? inner)}
+                    messageStatus={messageStatus}
+                    onFileClick={onFileClick}
+                    onImageClick={onImageClick}
+                    onAnnotationClick={onAnnotationClick}
+                    disabledFileItemClick={disabledFileItemClick}
+                />
+            }
+        } @else if (isReasoningItem(item.value)) {
+            <ReasoningBlock item={item as any} messageStatus={messageStatus} />
+        } @else if (isToolCallItem(item.value) || isMCPCallItem(item.value)) {
+            <ToolCallBlock item={item as any} />
+        } @else if (isImageItem(item.value)) {
+            <div class="lotus-ai-content-image" role="button" tabIndex={0} onClick={() => onImageClick?.(item.value)}>
+                <img src={item.value.image_url} alt="" />
             </div>
-        } @else if (isFileItem(item)) {
+        } @else if (isFileItem(item.value)) {
             <div
                 class="lotus-ai-content-file"
                 role="button"
                 tabIndex={disabledFileItemClick ? -1 : 0}
-                onClick={() => { if (!disabledFileItemClick) onFileClick?.(item); }}
+                onClick={() => { if (!disabledFileItemClick) onFileClick?.(item.value); }}
             >
                 <IconFile />
                 <div class="lotus-ai-content-file-info">
-                    <div class="lotus-ai-content-file-name">{item.file_name}</div>
-                    <div class="lotus-ai-content-file-size">{formatFileSize(item.file_size)}</div>
+                    <div class="lotus-ai-content-file-name">{item.value.file_name}</div>
+                    <div class="lotus-ai-content-file-size">{formatFileSize(item.value.file_size)}</div>
                 </div>
                 <IconDownload />
             </div>
-        } @else if (isAnnotationItem(item)) {
-            <div class="lotus-ai-content-annotation" role="button" tabIndex={0} onClick={() => onAnnotationClick?.(item)}>
+        } @else if (isAnnotationItem(item.value)) {
+            <div class="lotus-ai-content-annotation" role="button" tabIndex={0} onClick={() => onAnnotationClick?.(item.value)}>
                 <IconLink />
-                <span>{item.title ?? item.url}</span>
+                <span>{item.value.title ?? item.value.url}</span>
             </div>
         } @else {
-            <MarkdownRender raw={'text' in item ? item.text : ''} />
+            <MarkdownRender raw={track(() => ('text' in item.value ? item.value.text : ''))} />
         }
 
         <style>

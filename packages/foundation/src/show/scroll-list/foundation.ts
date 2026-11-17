@@ -2,6 +2,8 @@ export interface ScrollListItemData<T = any> {
   value: T;
   text?: string;
   disabled?: boolean;
+  /** 选中时的文本变换，优先于 ScrollItem 的 transform。 */
+  transform?: (value: T, text?: string) => string;
 }
 
 /** 找到几何位置离选择框（中心线）最近的、非 disabled 的项索引。对齐 Semi 的吸附判定：

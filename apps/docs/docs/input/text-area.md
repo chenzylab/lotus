@@ -56,6 +56,7 @@ import { TextArea } from '@lotus/ripple';
 | composition | 中文输入法组合输入期间是否也触发 `onChange` | boolean | `false` |
 | defaultValue | 非受控模式下的默认值 | string | `''` |
 | disabled | 是否禁用 | boolean | `false` |
+| disabledEnterStartNewLine | 为 `true` 时单独按 Enter 不换行（Shift+Enter 仍换行） | boolean | `false` |
 | id | 原生 id，配合 `Form.Field` 的 `<label for>` 建立语义关联 | string | - |
 | lineNumberClassName | 行号栏自定义类名，配合 `showLineNumber` 使用 | string | - |
 | lineNumberStart | 行号栏起始行号，配合 `showLineNumber` 使用 | number | `1` |
@@ -77,7 +78,8 @@ import { TextArea } from '@lotus/ripple';
 | onChange | 值变化时的回调 | `(value: string, event: Event) => void` | - |
 | onClear | 点击清除按钮时的回调 | `(event: MouseEvent) => void` | - |
 | onCompositionEnd / onCompositionStart / onCompositionUpdate | 中文输入法组合事件回调 | `(event: CompositionEvent) => void` | - |
-| onEnterPress | 按下 Enter（非 Shift+Enter）时的回调 | `(event: KeyboardEvent) => void` | - |
+| onEnterPress | 按下 Enter 时的回调（含 Shift+Enter，需要区分时读 `event.shiftKey`），对齐 Semi | `(event: KeyboardEvent) => void` | - |
+| onPaste | 粘贴时的回调 | `(event: ClipboardEvent) => void` | - |
 | onFocus | 获得焦点时的回调 | `(event: FocusEvent) => void` | - |
 | onKeyDown | 按键时的回调 | `(event: KeyboardEvent) => void` | - |
 | onResize | `autosize` 高度变化时的回调 | `(size: { height: number }) => void` | - |

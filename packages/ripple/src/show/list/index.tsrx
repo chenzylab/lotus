@@ -4,6 +4,7 @@ import { Spin } from '../../feedback/spin/index.tsrx';
 import { ListContext, type ListContextValue } from './list-context.js';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type ListLayout = 'vertical' | 'horizontal';
 export type ListSize = 'small' | 'default' | 'large';
@@ -25,7 +26,7 @@ export interface ListGrid {
 
 export interface ListProps<T = any> {
     children?: any;
-    dataSource?: T[];
+    dataSource?: MaybeTracked<T[]>;
     renderItem?: (item: T, index: number) => any;
     bordered?: boolean;
     header?: any;
@@ -35,7 +36,7 @@ export interface ListProps<T = any> {
     split?: boolean;
     emptyContent?: any;
     grid?: ListGrid;
-    loading?: boolean;
+    loading?: MaybeTracked<boolean>;
     loadMore?: any;
     onClick?: (event: MouseEvent) => void;
     onRightClick?: (event: MouseEvent) => void;
@@ -44,9 +45,9 @@ export interface ListProps<T = any> {
     'aria-label'?: string;
 }
 
-export function List(&{
+export function List({
     children,
-    dataSource,
+    dataSource: dataSourceProp,
     renderItem,
     bordered = false,
     header,
@@ -56,7 +57,7 @@ export function List(&{
     split = true,
     emptyContent,
     grid,
-    loading = false,
+    loading: loadingProp = false,
     loadMore,
     onClick,
     onRightClick,
@@ -64,13 +65,15 @@ export function List(&{
     class: className,
     'aria-label': ariaLabel,
 }: ListProps) @{
+    const dataSource = track(() => resolveProp(dataSourceProp));
+    const loading = track(() => !!resolveProp(loadingProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
-    let &[dataItems] = track<any[]>(() => (dataSource && dataSource.length && renderItem ? dataSource : []));
-    let &[isEmpty] = track<boolean>(() => dataItems.length === 0 && children === undefined);
+    const locale = track(() => localeTracked?.value ?? zhCN);
+    const dataItems = track<any[]>(() => (dataSource.value && dataSource.value.length && renderItem ? dataSource.value : []));
+    const isEmpty = track<boolean>(() => dataItems.value.length === 0 && children === undefined);
     const isGrid = grid !== undefined;
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-list',
             bordered ? 'lotus-list-bordered' : '',
@@ -81,7 +84,7 @@ export function List(&{
         ].filter(Boolean).join(' '),
     );
 
-    let &[, contextTracked] = track<ListContextValue>(() => ({
+    const contextTracked = track<ListContextValue>(() => ({
         grid,
         onClick,
         onRightClick,
@@ -89,18 +92,18 @@ export function List(&{
     ListContext.set(contextTracked);
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} aria-label={ariaLabel}>
             @if (header !== undefined) {
                 <div class="lotus-list-header">{header}</div>
             }
 
             <Spin spinning={loading} size="large">
-                @if (isEmpty) {
-                    <div class="lotus-list-empty">{emptyContent ?? locale.List.emptyContent}</div>
+                @if (isEmpty.value) {
+                    <div class="lotus-list-empty">{emptyContent ?? locale.value.List.emptyContent}</div>
                 }
-                @if (!isEmpty && isGrid) {
+                @if (!isEmpty.value && isGrid) {
                     <Row gutter={grid!.gutter} align={grid!.align} justify={grid!.justify} class="lotus-list-items-grid" style={{}}>
-                        @for (const item of dataItems; index i) {
+                        @for (const item of dataItems.value; index i) {
                             <Col span={grid!.span} xs={grid!.xs} sm={grid!.sm} md={grid!.md} lg={grid!.lg} xl={grid!.xl} xxl={grid!.xxl}>
                                 {renderItem!(item, i)}
                             </Col>
@@ -108,9 +111,9 @@ export function List(&{
                         {children}
                     </Row>
                 }
-                @if (!isEmpty && !isGrid) {
+                @if (!isEmpty.value && !isGrid) {
                     <ul class="lotus-list-items" role="list">
-                        @for (const item of dataItems; index i) {
+                        @for (const item of dataItems.value; index i) {
                             <li class="lotus-list-item-wrapper" role="listitem">{renderItem!(item, i)}</li>
                         }
                         {children}
@@ -167,7 +170,7 @@ export function List(&{
                 flex-wrap: wrap;
             }
 
-            .lotus-list-items-grid {
+            .lotus-list :global(.lotus-list-items-grid) {
                 margin: 0 !important;
             }
 

@@ -6,9 +6,11 @@ export interface DividerProps {
     margin?: number | string;
     style?: Record<string, any>;
     class?: string;
+    /** 其余属性（aria-*、data-*、事件等）透传到根节点。 */
+    [key: string]: any;
 }
 
-export function Divider(&{
+export function Divider({
     children,
     layout = 'horizontal',
     align = 'center',
@@ -16,6 +18,7 @@ export function Divider(&{
     margin,
     style,
     class: className,
+    ...rest
 }: DividerProps) @{
     const marginValue = typeof margin === 'number' ? `${margin}px` : (margin ?? '');
     const hasText = layout === 'horizontal' && children != null;
@@ -31,11 +34,15 @@ export function Divider(&{
 
     <>
         @if (hasText) {
-            <div class={classes} style={{ ...style, '--lotus-divider-margin': marginValue }}>
-                <span class="lotus-divider-inner-text">{children}</span>
+            <div {...rest} class={classes} style={{ ...style, '--lotus-divider-margin': marginValue }}>
+                @if (typeof children === 'string') {
+                    <span class="lotus-divider-inner-text">{children}</span>
+                } @else {
+                    <>{children}</>
+                }
             </div>
         } @else {
-            <div class={classes} style={{ ...style, '--lotus-divider-margin': marginValue }} />
+            <div {...rest} class={classes} style={{ ...style, '--lotus-divider-margin': marginValue }} />
         }
 
         <style>

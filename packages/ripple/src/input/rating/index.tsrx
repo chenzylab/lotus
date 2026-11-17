@@ -4,6 +4,7 @@ import { IconStar } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { Tooltip } from '../../show/tooltip/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type RatingSize = 'small' | 'default' | number;
 
@@ -16,12 +17,12 @@ export interface RatingApi {
 }
 
 export interface RatingProps {
-    value?: number;
+    value?: MaybeTracked<number>;
     defaultValue?: number;
     count?: number;
     allowHalf?: boolean;
     allowClear?: boolean;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     character?: any;
     size?: RatingSize;
     /** 挂载后是否自动聚焦（对齐 Semi autoFocus），disabled 时不生效。 */
@@ -66,13 +67,13 @@ function fractionWithin(clientX: number, rect: DOMRect): number {
  * overflow:hidden 实现半星视觉效果，比 Semi 原始的 first/second 双 role=radio
  * 结构简化——整组只用一个可聚焦容器 + 方向键操作，不做逐星 roving tabindex。
  */
-export function Rating(&{
-    value,
+export function Rating({
+    value: valueProp,
     defaultValue = 0,
     count = 5,
     allowHalf = false,
     allowClear = true,
-    disabled = false,
+    disabled: disabledProp = false,
     character,
     size = 'default',
     autoFocus = false,
@@ -96,30 +97,32 @@ export function Rating(&{
     style,
     class: className,
 }: RatingProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const isControlled = value !== undefined;
+    const isControlled = valueProp !== undefined;
 
-    let &[state] = track<RatingState>({
-        value: isControlled ? value! : defaultValue,
+    const state = track<RatingState>({
+        value: isControlled ? value.value! : defaultValue,
         hoverValue: undefined,
         clearedValue: null,
     });
 
-    const foundationOpts: RatingFoundationOptions = { count, allowHalf, allowClear, isRtl: untrack(() => locale).dir === 'rtl' };
+    const foundationOpts: RatingFoundationOptions = { count, allowHalf, allowClear, isRtl: untrack(() => locale.value).dir === 'rtl' };
 
     // 方向是运行时可能切换的全局状态（ConfigProvider.direction 或 locale
     // 切换），固化挂载时的方向会导致切换语言方向后键盘操作方向感知与
     // 视觉镜像不再对应（同 Slider isRtl 已验证的既定同步模式）。
     effect(() => {
-        foundationOpts.isRtl = locale.dir === 'rtl';
+        foundationOpts.isRtl = locale.value.dir === 'rtl';
     });
 
     const foundation = new RatingFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<RatingState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<RatingState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         foundationOpts,
     );
@@ -127,35 +130,35 @@ export function Rating(&{
     let rootNode: HTMLElement | null = null;
 
     getRatingApi?.({
-        focus: (options) => { if (!disabled) rootNode?.focus(options); },
+        focus: (options) => { if (!disabled.value) rootNode?.focus(options); },
         blur: () => rootNode?.blur(),
     });
 
     effect(() => {
-        if (!autoFocus || disabled) return;
+        if (!autoFocus || disabled.value) return;
         untrack(() => rootNode?.focus({ preventScroll }));
     });
 
     let starNodes: Array<HTMLElement | null> = [];
 
     function handleStarMouseMove(index: number, event: MouseEvent) {
-        if (disabled) return;
+        if (disabled.value) return;
         const node = starNodes[index];
         if (!node) return;
         const rect = node.getBoundingClientRect();
         const fraction = fractionWithin(event.clientX, rect);
         const changed = foundation.handleHover(index, fraction);
-        if (changed) onHoverChange?.(untrack(() => state).hoverValue);
+        if (changed) onHoverChange?.(untrack(() => state.value).hoverValue);
     }
 
     function handleMouseLeave() {
-        if (disabled) return;
+        if (disabled.value) return;
         foundation.handleLeave();
         onHoverChange?.(undefined);
     }
 
     function handleStarClick(index: number, event: MouseEvent) {
-        if (disabled) return;
+        if (disabled.value) return;
         const node = starNodes[index];
         if (!node) return;
         const rect = node.getBoundingClientRect();
@@ -166,7 +169,7 @@ export function Rating(&{
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-        if (disabled) return;
+        if (disabled.value) return;
         if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
         // 外部 onKeyDown 回调只在方向键分支内触发（对齐 Semi handleKeyDown：
         // notifyKeyDown 只在这四个键命中时调用，其它按键完全不通知）。
@@ -181,26 +184,26 @@ export function Rating(&{
     // 纠正回受控值”这条路径在父组件 onChange 拒绝更新时完全失效（那个纠正
     // effect 只在 value prop 本身变化时才会被重新调度）。committedValue 与
     // Select 的 `isControlled ? value : state.value` 是同一个正确模式。
-    let &[committedValue] = track<number>(() => (isControlled ? value! : state.value));
-    let &[displayValue] = track<number>(() => (state.hoverValue === undefined ? committedValue : state.hoverValue));
+    const committedValue = track<number>(() => (isControlled ? value.value! : state.value.value));
+    const displayValue = track<number>(() => (state.value.hoverValue === undefined ? committedValue.value : state.value.hoverValue));
 
     // hoverIndex：当前 hover 预览值对应落在哪一颗星上（0-based），仅用于
     // tooltips 的显隐判断——对齐 Semi `hoverValue - 1 === ind` 的语义，
     // half 值（如 2.5）向上取整到第 3 颗星（index 2）展示提示。
-    let &[hoverIndex] = track<number | undefined>(() =>
-        state.hoverValue === undefined ? undefined : Math.ceil(state.hoverValue) - 1,
+    const hoverIndex = track<number | undefined>(() =>
+        state.value.hoverValue === undefined ? undefined : Math.ceil(state.value.hoverValue) - 1,
     );
 
-    let &[stars] = track<Array<{ index: number; fill: 'empty' | 'half' | 'full' }>>(() =>
-        Array.from({ length: count }, (_v, index) => ({ index, fill: starFillState(displayValue, index, allowHalf) })),
+    const stars = track<Array<{ index: number; fill: 'empty' | 'half' | 'full' }>>(() =>
+        Array.from({ length: count }, (_v, index) => ({ index, fill: starFillState(displayValue.value, index, allowHalf) })),
     );
 
-    let &[fontSize] = track<string>(() => (typeof size === 'number' ? `${size}px` : ''));
+    const fontSize = track<string>(() => (typeof size === 'number' ? `${size}px` : ''));
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-rating',
-            disabled ? 'lotus-rating-disabled' : '',
+            disabled.value ? 'lotus-rating-disabled' : '',
             typeof size === 'string' ? `lotus-rating-${size}` : '',
             className ?? '',
         ].filter(Boolean).join(' '),
@@ -209,7 +212,7 @@ export function Rating(&{
     <>
         <ul
             id={id}
-            class={classes}
+            class={classes.value}
             style={style}
             role="radiogroup"
             aria-label={ariaLabel}
@@ -218,21 +221,22 @@ export function Rating(&{
             aria-errormessage={ariaErrorMessage}
             aria-invalid={ariaInvalid}
             aria-required={ariaRequired}
-            tabIndex={disabled ? -1 : (tabIndex ?? 0)}
+            tabIndex={disabled.value ? -1 : (tabIndex ?? 0)}
             ref={(node: HTMLElement) => { rootNode = node; }}
             onKeyDown={handleKeyDown}
             onMouseLeave={handleMouseLeave}
             onFocus={(e: FocusEvent) => onFocus?.(e)}
             onBlur={(e: FocusEvent) => onBlur?.(e)}
         >
-            @for (const star of stars; index si; key star.index) {
+            @for (const star of stars.value; index si; key star.index) {
                 <li
                     class={['lotus-rating-star', `lotus-rating-star-${star.fill}`].join(' ')}
-                    style={fontSize ? { fontSize } : undefined}
+                    style={fontSize.value ? { fontSize: fontSize.value } : undefined}
                     role="radio"
                     aria-checked={star.fill === 'full'}
                     aria-posinset={star.index + 1}
                     aria-setsize={count}
+                    aria-label={locale.value.Rating.star(star.index + 1)}
                     ref={(node: HTMLElement) => { starNodes[star.index] = node; }}
                     onMouseMove={(e: MouseEvent) => handleStarMouseMove(star.index, e)}
                     onClick={(e: MouseEvent) => handleStarClick(star.index, e)}
@@ -241,7 +245,7 @@ export function Rating(&{
                         <>
                         <Tooltip
                             trigger="custom"
-                            visible={hoverIndex === star.index}
+                            visible={track(() => hoverIndex.value === star.index)}
                             content={tooltips[star.index]}
                             position="top"
                         >

@@ -23,7 +23,7 @@ export interface TypographyParagraphProps extends TypographySharedProps {
 }
 
 /** 同 TypographyText：ellipsis/copyable 需要读取文本内容时，调用方必须用 `children={'...'}` 显式 prop 写法。 */
-export function TypographyParagraph(&{
+export function TypographyParagraph({
     children,
     type = 'primary',
     size = 'normal',
@@ -44,18 +44,18 @@ export function TypographyParagraph(&{
     'aria-label': ariaLabel,
 }: TypographyParagraphProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const linkConfig = resolveLinkConfig(link);
     const copyableConfig = resolveCopyableConfig(copyable);
     const isPlainText = typeof children === 'string';
     const ellipsisConfig = isPlainText ? resolveEllipsisConfig(ellipsis) : null;
 
-    let &[expanded] = track<boolean>(false);
-    let &[containerNode] = track<HTMLElement | null>(null);
-    let &[expandNode] = track<HTMLElement | null>(null);
-    let &[copyNode] = track<HTMLElement | null>(null);
-    let &[measuredText] = track<string>(isPlainText ? children : '');
+    const expanded = track<boolean>(false);
+    const containerNode = track<HTMLElement | null>(null);
+    const expandNode = track<HTMLElement | null>(null);
+    const copyNode = track<HTMLElement | null>(null);
+    const measuredText = track<string>(isPlainText ? children : '');
 
     const needsJsTruncate = ellipsisConfig
         ? EllipsisFoundation.needsJsTruncate(ellipsisConfig, !!copyableConfig)
@@ -63,10 +63,10 @@ export function TypographyParagraph(&{
 
     effect(() => {
         if (!ellipsisConfig || !isPlainText || !needsJsTruncate) return;
-        const node = untrack(() => containerNode);
+        const node = untrack(() => containerNode.value);
         if (!node) return;
-        if (untrack(() => expanded)) {
-            measuredText = children;
+        if (untrack(() => expanded.value)) {
+            measuredText.value = children;
             return;
         }
         const rows = ellipsisConfig.rows ?? 1;
@@ -74,14 +74,14 @@ export function TypographyParagraph(&{
             node,
             rows,
             children,
-            { expand: untrack(() => expandNode), copy: untrack(() => copyNode) },
+            { expand: untrack(() => expandNode.value), copy: untrack(() => copyNode.value) },
             ellipsisConfig.suffix ?? '',
             ellipsisConfig.pos ?? 'end',
         );
-        measuredText = result;
+        measuredText.value = result;
     });
 
-    const classes = sharedClasses(
+    const classes = track(() => sharedClasses(
         { type, disabled, mark, delete: strikethrough, underline, strong, link, class: className },
         [
             `lotus-typography-size-${size}`,
@@ -89,7 +89,7 @@ export function TypographyParagraph(&{
             ellipsisConfig && !needsJsTruncate && !ellipsisConfig.rows ? 'lotus-typography-ellipsis-line' : '',
             ellipsisConfig && !needsJsTruncate && ellipsisConfig.rows && ellipsisConfig.rows > 1 ? 'lotus-typography-ellipsis-multiline' : '',
         ],
-    );
+    ));
 
     const rowsStyle: Record<string, string | number> = (!needsJsTruncate && ellipsisConfig?.rows && ellipsisConfig.rows > 1)
         ? { WebkitLineClamp: String(ellipsisConfig.rows) }
@@ -99,7 +99,7 @@ export function TypographyParagraph(&{
 
     <>
         @if (linkConfig) {
-            <{component} class={classes} style={mergedStyle} aria-label={ariaLabel}>
+            <{component} class={classes.value} style={mergedStyle} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
                 <a {...linkConfig}>
                     @if (icon) {
                         <span class="lotus-typography-icon">{icon}</span>
@@ -107,66 +107,66 @@ export function TypographyParagraph(&{
                     <span>{children}</span>
                 </a>
             </{component}>
-        } @else if (ellipsisConfig?.showTooltip && !expanded) {
+        } @else if (ellipsisConfig?.showTooltip && !expanded.value) {
             <Tooltip content={children} block>
                 <{component}
-                    class={classes}
+                    class={classes.value}
                     style={mergedStyle}
-                    aria-label={ariaLabel}
+                    role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}
                     onClick={onClick}
-                    ref={(node: HTMLElement) => { containerNode = node; }}
+                    ref={(node: HTMLElement) => { containerNode.value = node; }}
                 >
                     @if (icon) {
                         <span class="lotus-typography-icon">{icon}</span>
                     }
-                    <span>{needsJsTruncate ? measuredText : children}</span>
+                    <span>{needsJsTruncate ? measuredText.value : children}</span>
                     @if (ellipsisConfig?.expandable || ellipsisConfig?.collapsible) {
                         <button
                             type="button"
                             class="lotus-typography-expand-toggle"
-                            ref={(node: HTMLElement) => { expandNode = node; }}
+                            ref={(node: HTMLElement) => { expandNode.value = node; }}
                             onClick={(event: MouseEvent) => {
                                 event.stopPropagation();
-                                expanded = !expanded;
-                                ellipsisConfig?.onExpand?.(expanded, event);
+                                expanded.value = !expanded.value;
+                                ellipsisConfig?.onExpand?.(expanded.value, event);
                             }}
                         >
-                            {expanded ? (ellipsisConfig.collapseText ?? locale.Typography.collapseText) : (ellipsisConfig.expandText ?? locale.Typography.expandText)}
+                            {expanded.value ? (ellipsisConfig.collapseText ?? locale.value.Typography.collapseText) : (ellipsisConfig.expandText ?? locale.value.Typography.expandText)}
                         </button>
                     }
                     @if (copyableConfig) {
-                        <CopyableAction config={copyableConfig} textContent={isPlainText ? children : ''} nodeRef={(node: HTMLElement) => { copyNode = node; }} />
+                        <CopyableAction config={copyableConfig} textContent={isPlainText ? children : ''} nodeRef={(node: HTMLElement) => { copyNode.value = node; }} />
                     }
                 </{component}>
             </Tooltip>
         } @else {
             <{component}
-                class={classes}
+                class={classes.value}
                 style={mergedStyle}
-                aria-label={ariaLabel}
+                role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}
                 onClick={onClick}
-                ref={(node: HTMLElement) => { containerNode = node; }}
+                ref={(node: HTMLElement) => { containerNode.value = node; }}
             >
                 @if (icon) {
                     <span class="lotus-typography-icon">{icon}</span>
                 }
-                <span>{needsJsTruncate ? measuredText : children}</span>
+                <span>{needsJsTruncate ? measuredText.value : children}</span>
                 @if (ellipsisConfig?.expandable || ellipsisConfig?.collapsible) {
                     <button
                         type="button"
                         class="lotus-typography-expand-toggle"
-                        ref={(node: HTMLElement) => { expandNode = node; }}
+                        ref={(node: HTMLElement) => { expandNode.value = node; }}
                         onClick={(event: MouseEvent) => {
                             event.stopPropagation();
-                            expanded = !expanded;
-                            ellipsisConfig?.onExpand?.(expanded, event);
+                            expanded.value = !expanded.value;
+                            ellipsisConfig?.onExpand?.(expanded.value, event);
                         }}
                     >
-                        {expanded ? (ellipsisConfig.collapseText ?? locale.Typography.collapseText) : (ellipsisConfig.expandText ?? locale.Typography.expandText)}
+                        {expanded.value ? (ellipsisConfig.collapseText ?? locale.value.Typography.collapseText) : (ellipsisConfig.expandText ?? locale.value.Typography.expandText)}
                     </button>
                 }
                 @if (copyableConfig) {
-                    <CopyableAction config={copyableConfig} textContent={isPlainText ? children : ''} nodeRef={(node: HTMLElement) => { copyNode = node; }} />
+                    <CopyableAction config={copyableConfig} textContent={isPlainText ? children : ''} nodeRef={(node: HTMLElement) => { copyNode.value = node; }} />
                 }
             </{component}>
         }
@@ -230,7 +230,7 @@ export function TypographyParagraph(&{
                 margin-inline-end: 6px;
             }
 
-            .lotus-typography-copy {
+            .lotus-typography :global(.lotus-typography-copy) {
                 display: inline-flex;
                 align-items: center;
                 justify-content: center;
@@ -242,7 +242,7 @@ export function TypographyParagraph(&{
                 cursor: pointer;
                 vertical-align: middle;
             }
-            .lotus-typography-copy:hover { color: var(--lotus-color-text-0); }
+            .lotus-typography :global(.lotus-typography-copy:hover) { color: var(--lotus-color-text-0); }
 
             .lotus-typography-expand-toggle {
                 display: inline;

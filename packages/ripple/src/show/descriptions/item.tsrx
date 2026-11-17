@@ -16,7 +16,7 @@ export interface DescriptionsItemProps {
  * 下受支持——渲染跟 data 数组模式完全同构的 <tr> 结构（复用同一套 CSS 类名），
  * horizontal 布局下不支持这种写法（见 index.tsrx 顶部注释的架构限制说明）。
  */
-export function DescriptionsItem(&{
+export function DescriptionsItem({
     itemKey,
     children,
     hidden = false,
@@ -26,7 +26,7 @@ export function DescriptionsItem(&{
     style,
 }: DescriptionsItemProps) @{
     const contextTracked = DescriptionsContext.get();
-    let &[align] = track(() => contextTracked?.value.align ?? 'center');
+    const align = track(() => contextTracked?.value.align ?? 'center');
 
     function resolveValue(value: any): any {
         return typeof value === 'function' ? value() : value;
@@ -35,7 +35,7 @@ export function DescriptionsItem(&{
     <>
         @if (!hidden) {
             <tr class={['lotus-descriptions-row', className ?? ''].filter(Boolean).join(' ')} style={style}>
-                @if (align !== 'plain') {
+                @if (align.value !== 'plain') {
                     <>
                         <th class="lotus-descriptions-item-th" style={keyStyle}>
                             <span class="lotus-descriptions-key">{itemKey}</span>
@@ -45,7 +45,7 @@ export function DescriptionsItem(&{
                         </td>
                     </>
                 }
-                @if (align === 'plain') {
+                @if (align.value === 'plain') {
                     <td class="lotus-descriptions-item-plain" colspan={span}>
                         <span class="lotus-descriptions-key" style={keyStyle}>{itemKey}:</span>
                         <span class="lotus-descriptions-value">{resolveValue(children)}</span>

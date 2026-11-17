@@ -4,9 +4,10 @@ import { TextArea } from '../../input/text-area/index.tsrx';
 import { Button } from '../../basic/button/index.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface MessageEditorProps {
-    message: AiChatMessage;
+    message: MaybeTracked<AiChatMessage>;
     onSave: (content: string) => void;
     onCancel: () => void;
 }
@@ -16,22 +17,23 @@ export interface MessageEditorProps {
  * 调用方完全接管这块渲染（用于对接 AIChatInput 这类富编辑器），本组件只是
  * 未传时的默认回退实现。
  */
-export function MessageEditor(&{ message, onSave, onCancel }: MessageEditorProps) @{
+export function MessageEditor({ message: messageProp, onSave, onCancel }: MessageEditorProps) @{
+    const message = track(() => resolveProp(messageProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[draft] = track<string>(() => extractPlainText(message.content));
+    const draft = track<string>(() => extractPlainText(message.value.content), undefined, true);
 
     function handleSave() {
-        onSave(untrack(() => draft));
+        onSave(untrack(() => draft.value));
     }
 
     <>
         <div class="lotus-ai-message-editor">
-            <TextArea value={draft} autosize={true} onChange={(value: string) => { draft = value; }} />
+            <TextArea value={draft} autosize={true} onChange={(value: string) => { draft.value = value; }} />
             <div class="lotus-ai-message-editor-actions">
-                <Button theme="light" size="small" onClick={onCancel}>{locale.AiChatDialogue.cancel}</Button>
-                <Button theme="solid" size="small" onClick={handleSave}>{locale.AiChatDialogue.save}</Button>
+                <Button theme="light" size="small" onClick={onCancel}>{locale.value.AiChatDialogue.cancel}</Button>
+                <Button theme="solid" size="small" onClick={handleSave}>{locale.value.AiChatDialogue.save}</Button>
             </div>
         </div>
 

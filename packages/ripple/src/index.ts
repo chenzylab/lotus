@@ -185,6 +185,7 @@ export {
     type UploadProps,
     type UploadHeaders,
     type CustomRequestArgs,
+    type UploadApi,
     type ListType,
     type UploadTrigger,
     type FileItem,
@@ -297,11 +298,13 @@ export {
 export {
     Image,
     type ImageProps,
+    type ImagePreviewOptions,
 } from './show/image/index.tsrx';
 export {
-    ImagePreviewGroup,
-    type ImagePreviewGroupProps,
-} from './show/image/preview-group.tsrx';
+    ImagePreview,
+    type ImagePreviewProps,
+} from './show/image/preview.tsrx';
+export { type PreviewMenuProps, type PreviewRatio } from './show/image/preview-inner.tsrx';
 export {
     Carousel,
     type CarouselProps,
@@ -372,6 +375,7 @@ export {
 export {
     MarkdownRender,
     type MarkdownRenderProps,
+    type MarkdownComponents,
 } from './show/markdown-render/index.tsrx';
 export {
     JsonViewer,
@@ -382,6 +386,15 @@ export {
     type ChatProps,
     type ChatMessage,
     type ChatRoleConfig,
+    type ChatRoleMeta,
+    type ChatContent,
+    type ChatAttachment,
+    type ChatApi,
+    type ChatBoxRenderConfig,
+    type RenderActionProps,
+    type RenderInputAreaProps,
+    type RenderHintBox,
+    type EnableUploadProps,
     type SendHotKey,
 } from './show/chat/index.tsrx';
 export {
@@ -499,7 +512,7 @@ export {
     type FloatingPosition,
 } from './show/tooltip/index.tsrx';
 export { Popover, type PopoverProps } from './show/popover/index.tsrx';
-export { Dropdown, type DropdownProps } from './show/dropdown/index.tsrx';
+export { Dropdown, type DropdownProps, type DropdownMenuItem } from './show/dropdown/index.tsrx';
 export { DropdownMenu, type DropdownMenuProps } from './show/dropdown/menu.tsrx';
 export { DropdownItem, type DropdownItemProps, type DropdownItemType } from './show/dropdown/item.tsrx';
 export { DropdownTitle, type DropdownTitleProps } from './show/dropdown/title.tsrx';
@@ -507,6 +520,7 @@ export { DropdownDivider, type DropdownDividerProps } from './show/dropdown/divi
 export {
     Table,
     type TableProps,
+    type TablePaginationOptions,
     type TableRowSelection,
     type TableExpandable,
     type TableSize,
@@ -643,3 +657,6 @@ export {
   type ResponsiveBreakpoint,
 } from './other/config-provider/config-context.js';
 export { zhCN, enUS, locales, type LocaleShape, type LocaleCode } from '@lotus/locale';
+
+// 受控/数据/状态类 prop 的通用约定：组件同时接受普通值与 track 容器（见 _shared/maybe-tracked.ts）
+export { resolveProp, isTracked, type MaybeTracked } from './_shared/maybe-tracked.js';

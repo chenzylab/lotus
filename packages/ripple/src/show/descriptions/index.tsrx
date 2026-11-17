@@ -1,6 +1,7 @@
 import { track } from 'ripple';
 import { groupByColumn, filterVisible, type DescriptionsItemData } from '@lotus/foundation/show/descriptions';
 import { DescriptionsContext } from './descriptions-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type DescriptionsAlign = 'center' | 'justify' | 'left' | 'plain';
 export type DescriptionsSize = 'small' | 'medium' | 'large';
@@ -22,7 +23,7 @@ export type DescriptionsLayout = 'horizontal' | 'vertical';
  */
 export interface DescriptionsProps {
     children?: any;
-    data?: DescriptionsItemData[];
+    data?: MaybeTracked<DescriptionsItemData[]>;
     align?: DescriptionsAlign;
     row?: boolean;
     size?: DescriptionsSize;
@@ -37,9 +38,9 @@ function resolveValue(value: any): any {
     return typeof value === 'function' ? value() : value;
 }
 
-export function Descriptions(&{
+export function Descriptions({
     children,
-    data = [],
+    data: dataProp = [],
     align = 'center',
     row = false,
     size = 'medium',
@@ -49,7 +50,8 @@ export function Descriptions(&{
     class: className,
     'aria-label': ariaLabel,
 }: DescriptionsProps) @{
-    let &[classes] = track<string>(() =>
+    const data = track(() => resolveProp(dataProp));
+    const classes = track<string>(() =>
         [
             'lotus-descriptions',
             row ? `lotus-descriptions-double lotus-descriptions-double-${size}` : `lotus-descriptions-${align}`,
@@ -61,24 +63,24 @@ export function Descriptions(&{
     // horizontal 布局的 children 声明式写法不支持（见上方架构限制说明），
     // 即使传了 children 也走 data 数组路径（此时 data 为空，渲染空表格，
     // 跟"没有可用数据"的自然结果一致，不是特殊分支）。
-    const useChildren = layout === 'vertical' && data.length === 0 && children !== undefined;
+    const useChildren = track(() => layout === 'vertical' && data.value.length === 0 && children !== undefined);
 
-    let &[rows] = track<DescriptionsItemData[][]>(() =>
-        layout === 'horizontal' ? groupByColumn(data, column) : filterVisible(data).map((item) => [item]),
+    const rows = track<DescriptionsItemData[][]>(() =>
+        layout === 'horizontal' ? groupByColumn(data.value, column) : filterVisible(data.value).map((item) => [item]),
     );
 
-    let &[, contextTracked] = track(() => ({ align }));
+    const contextTracked = track(() => ({ align }));
     DescriptionsContext.set(contextTracked);
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} aria-label={ariaLabel}>
             <table class="lotus-descriptions-table">
                 <tbody>
-                    @if (useChildren) {
+                    @if (useChildren.value) {
                         <>{children}</>
                     }
-                    @if (!useChildren) {
-                        @for (const group of rows; index rowIndex) {
+                    @if (!useChildren.value) {
+                        @for (const group of rows.value; index rowIndex) {
                             <tr class="lotus-descriptions-row">
                                 @for (const item of group; index colIndex; key item.key) {
                                     <>
@@ -114,51 +116,51 @@ export function Descriptions(&{
                 table-layout: auto;
             }
 
-            .lotus-descriptions-key {
+            .lotus-descriptions :global(.lotus-descriptions-key) {
                 white-space: nowrap;
                 color: var(--lotus-color-text-2);
                 font-size: var(--lotus-font-body-size);
                 font-weight: 400;
             }
 
-            .lotus-descriptions-value {
+            .lotus-descriptions :global(.lotus-descriptions-value) {
                 color: var(--lotus-color-text-0);
                 font-size: var(--lotus-font-body-size);
                 word-break: break-word;
             }
 
-            .lotus-descriptions-item-th,
-            .lotus-descriptions-item-td {
+            .lotus-descriptions :global(.lotus-descriptions-item-th),
+            .lotus-descriptions :global(.lotus-descriptions-item-td) {
                 padding: var(--lotus-spacing-tight) 0;
                 text-align: start;
                 vertical-align: top;
             }
 
-            .lotus-descriptions-item-th {
+            .lotus-descriptions :global(.lotus-descriptions-item-th) {
                 padding-inline-end: var(--lotus-spacing-base);
                 width: 1px;
             }
 
-            .lotus-descriptions-item-plain {
+            .lotus-descriptions :global(.lotus-descriptions-item-plain) {
                 padding-block: var(--lotus-spacing-tight);
                 padding-inline-end: var(--lotus-spacing-base);
                 vertical-align: top;
             }
 
-            .lotus-descriptions-item-plain .lotus-descriptions-key {
+            .lotus-descriptions :global(.lotus-descriptions-item-plain .lotus-descriptions-key) {
                 display: inline-block;
                 margin-inline-end: var(--lotus-spacing-extra-tight);
             }
 
-            .lotus-descriptions-item-plain .lotus-descriptions-value {
+            .lotus-descriptions :global(.lotus-descriptions-item-plain .lotus-descriptions-value) {
                 display: inline-block;
             }
 
-            .lotus-descriptions-justify .lotus-descriptions-item-th {
+            .lotus-descriptions-justify :global(.lotus-descriptions-item-th) {
                 text-align: justify;
             }
 
-            .lotus-descriptions-left .lotus-descriptions-item-th {
+            .lotus-descriptions-left :global(.lotus-descriptions-item-th) {
                 text-align: left;
             }
 
@@ -168,24 +170,24 @@ export function Descriptions(&{
                 flex-wrap: wrap;
             }
 
-            .lotus-descriptions-double .lotus-descriptions-row {
+            .lotus-descriptions-double :global(.lotus-descriptions-row) {
                 display: flex;
                 flex-direction: column;
                 margin-inline-end: var(--lotus-spacing-extra-loose);
                 margin-bottom: var(--lotus-spacing-tight);
             }
 
-            .lotus-descriptions-double .lotus-descriptions-value {
+            .lotus-descriptions-double :global(.lotus-descriptions-value) {
                 font-weight: 600;
             }
 
-            .lotus-descriptions-double-small .lotus-descriptions-key,
-            .lotus-descriptions-double-small .lotus-descriptions-value {
+            .lotus-descriptions-double-small :global(.lotus-descriptions-key),
+            .lotus-descriptions-double-small :global(.lotus-descriptions-value) {
                 font-size: var(--lotus-font-label-size);
             }
 
-            .lotus-descriptions-double-large .lotus-descriptions-key,
-            .lotus-descriptions-double-large .lotus-descriptions-value {
+            .lotus-descriptions-double-large :global(.lotus-descriptions-key),
+            .lotus-descriptions-double-large :global(.lotus-descriptions-value) {
                 font-size: var(--lotus-font-h6-size);
             }
         </style>

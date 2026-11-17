@@ -1,32 +1,41 @@
 import { track, effect } from 'ripple';
 import { compileToHast, type HastRoot, type UnifiedPluginEntry } from '@lotus/foundation/show/markdown-render';
-import { HastNode } from './hast-node.tsrx';
+import { HastNode, MarkdownComponentsContext, type MarkdownComponents } from './hast-node.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
-export type { UnifiedPluginEntry };
+export type { UnifiedPluginEntry, MarkdownComponents };
 
 export interface MarkdownRenderProps {
-    raw?: string;
+    raw?: MaybeTracked<string>;
     remarkGfm?: boolean;
     remarkPlugins?: UnifiedPluginEntry[];
     rehypePlugins?: UnifiedPluginEntry[];
+    /**
+     * 按标签名覆盖渲染（对齐 Semi `components`），如 `{ code: MyCode, a: MyLink }`。组件收到
+     * 元素属性 + `className` + `children`（`code` 为纯文本）+ 原始 hast `node`。
+     */
+    components?: MarkdownComponents;
     class?: string;
     style?: Record<string, any>;
 }
 
-export function MarkdownRender(&{
-    raw = '',
+export function MarkdownRender({
+    raw: rawProp = '',
     remarkGfm = true,
     remarkPlugins,
     rehypePlugins,
+    components,
     class: className,
     style,
 }: MarkdownRenderProps) @{
-    let &[hast] = track<HastRoot | null>(null);
+    MarkdownComponentsContext.set(components);
+    const raw = track(() => resolveProp(rawProp));
+    const hast = track<HastRoot | null>(null);
 
     // raw/remarkGfm/插件变化即重新编译；用 stale 标记丢弃过期的异步结果（对齐
     // 竞态防护惯例：连续快速修改 raw 时，只有最后一次发起的编译结果会被采用）。
     effect(() => {
-        const currentRaw = raw;
+        const currentRaw = raw.value;
         const currentGfm = remarkGfm;
         const currentRemarkPlugins = remarkPlugins;
         const currentRehypePlugins = rehypePlugins;
@@ -38,10 +47,10 @@ export function MarkdownRender(&{
             rehypePlugins: currentRehypePlugins,
         })
             .then((result) => {
-                if (!stale) hast = result;
+                if (!stale) hast.value = result;
             })
             .catch(() => {
-                if (!stale) hast = null;
+                if (!stale) hast.value = null;
             });
 
         return () => {
@@ -51,8 +60,8 @@ export function MarkdownRender(&{
 
     <>
         <div class={['lotus-markdown-render', className ?? ''].filter(Boolean).join(' ')} style={style}>
-            @if (hast) {
-                <HastNode node={hast} />
+            @if (hast.value) {
+                <HastNode node={hast as any} />
             }
         </div>
 

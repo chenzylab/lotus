@@ -3,19 +3,19 @@ import { ConfigProvider, ConfigContext, type BreakpointScreens } from '@lotus/ri
 
 function BreakpointWatcher() @{
     const configTracked = ConfigContext.get();
-    let &[screens] = track<BreakpointScreens | null>(null);
+    const screens = track<BreakpointScreens | null>(null);
 
     effect(() => {
         const onBreakpoint = configTracked?.value.onBreakpoint;
         if (!onBreakpoint) return;
-        return onBreakpoint((next) => { screens = next; });
+        return onBreakpoint((next) => { screens.value = next; });
     });
 
     <div>
         <p style={{ margin: '0 0 8px', color: 'var(--lotus-color-text-secondary)' }}>
             缩放浏览器窗口查看当前命中的断点：
         </p>
-        <pre style={{ margin: 0 }}>{JSON.stringify(screens, null, 2)}</pre>
+        <pre style={{ margin: 0 }}>{JSON.stringify(screens.value, null, 2)}</pre>
     </div>
 }
 

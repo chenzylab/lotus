@@ -1,7 +1,8 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import { CheckboxFoundation, type CheckboxState } from '@lotus/foundation/input/checkbox';
 import { IconTick, IconMinus } from '@lotus/icons';
 import { CheckboxContext } from './checkbox-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface CheckboxApi {
     /** 命令式聚焦原生 checkbox（对齐 Semi 的 ref.current.focus()；与 Input 的
@@ -15,10 +16,14 @@ export interface CheckboxProps {
     /** 最外层 label 的原生 id（对齐 Semi）。 */
     id?: string;
     children?: any;
-    checked?: boolean;
+    /** 传入 `track()` 返回的 Tracked 容器本身（而非 `.value` 解出的静态值）
+     * 才能让 Checkbox 持续响应外部状态变化——尤其是在 `@for` 循环内被容器
+     * 组件透传的场景（如 TreeSelect/Cascader 的节点勾选态）。 */
+    checked?: MaybeTracked<boolean>;
     defaultChecked?: boolean;
-    disabled?: boolean;
-    indeterminate?: boolean;
+    disabled?: MaybeTracked<boolean>;
+    /** 同 `checked`：需要外部状态持续驱动时传 Tracked 容器本身。 */
+    indeterminate?: MaybeTracked<boolean>;
     extra?: any;
     /** extra 副文本的 id，配合 aria-describedby 建立语义关联；不传则自动生成。 */
     extraId?: string;
@@ -44,13 +49,13 @@ export interface CheckboxProps {
 
 let checkboxIdCounter = 0;
 
-export function Checkbox(&{
+export function Checkbox({
     id,
     children,
     checked,
     defaultChecked = false,
-    disabled = false,
-    indeterminate = false,
+    disabled: disabledProp = false,
+    indeterminate,
     extra,
     extraId,
     addonId,
@@ -66,6 +71,7 @@ export function Checkbox(&{
     style,
     class: className,
 }: CheckboxProps) @{
+    const disabled = track(() => !!resolveProp(disabledProp));
     const contextTracked = CheckboxContext.get();
     let checkboxEl: HTMLInputElement | null = null;
     const resolvedExtraId = extraId ?? (extra != null ? `lotus-checkbox-extra-${++checkboxIdCounter}` : undefined);
@@ -78,28 +84,28 @@ export function Checkbox(&{
 
     // Group 内使用时，选中态与 disabled 都由 Context 接管，自身 props 被忽略
     // （对齐 Semi："在 Group 中使用时无效"）；单独使用时才走自身 state。
-    let &[inGroup] = track(() => contextTracked != null);
-    let &[groupChecked] = track(() => value !== undefined && (contextTracked?.value.value.includes(value) ?? false));
-    let &[groupDisabled] = track(() => contextTracked?.value.disabled ?? false);
+    const inGroup = track(() => contextTracked != null);
+    const groupChecked = track(() => value !== undefined && (contextTracked?.value.value.includes(value) ?? false));
+    const groupDisabled = track(() => contextTracked?.value.disabled ?? false);
     // Group 内使用时 type 由 Context 接管，自身 type prop 被忽略（同 checked/
     // disabled 的既有规则）；单独使用时用自己的 type，默认 default（对齐
     // Semi 单体 Checkbox 也能独立设置 type，此前 lotus 曾把这个能力限定为
     // 只能通过 CheckboxGroup 设置，现按 Semi 行为重新开放）。
-    let &[effectiveType] = track(() => inGroup ? (contextTracked?.value.type ?? 'default') : type);
-    let &[isCardType] = track(() => effectiveType !== 'default');
-    let &[isPureCardType] = track(() => effectiveType === 'pureCard');
+    const effectiveType = track(() => inGroup.value ? (contextTracked?.value.type ?? 'default') : type);
+    const isCardType = track(() => effectiveType.value !== 'default');
+    const isPureCardType = track(() => effectiveType.value === 'pureCard');
 
     // track() 而非普通 const——见 input/index.tsrx 同名注释，受控身份要能随
     // checked 的 undefined↔有值 变化重新判定，否则外部表单 reset 无法清空展示值。
-    let &[isControlled] = track<boolean>(() => inGroup || checked !== undefined);
-    let &[state] = track<CheckboxState>({
-        checked: isControlled ? !!checked : defaultChecked,
-        disabled,
+    const isControlled = track<boolean>(() => inGroup.value || resolveProp(checked) !== undefined);
+    const state = track<CheckboxState>({
+        checked: isControlled.value ? !!resolveProp(checked) : defaultChecked,
+        disabled: disabled.value,
     });
 
     const foundation = new CheckboxFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<CheckboxState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => ({ ...state.value, disabled: effectiveDisabled.value })),
+        setState: (patch: Partial<CheckboxState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     // 一旦组件经历过"非受控切换 state.checked → 被外部 checked 变为受控 →
@@ -108,38 +114,40 @@ export function Checkbox(&{
     // 由 Context 接管，displayChecked 在 inGroup 时不读 state.checked）。
     // 详见 input-number/index.tsrx 同名注释与
     // specs/cross-cutting/foundation-adapter-pattern.md。
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (checked !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, checked }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, checked: false }; });
+        const resolvedChecked = resolveProp(checked);
+        if (resolvedChecked !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, checked: resolvedChecked }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, checked: false }; });
         }
     });
 
-    let &[displayChecked] = track<boolean>(() => (inGroup ? groupChecked : isControlled ? !!checked : state.checked));
-    let &[effectiveDisabled] = track<boolean>(() => inGroup ? groupDisabled || disabled : disabled);
+    const displayChecked = track<boolean>(() => (inGroup.value ? groupChecked.value : isControlled.value ? !!resolveProp(checked) : state.value.checked));
+    const effectiveDisabled = track<boolean>(() => inGroup.value ? groupDisabled.value || disabled.value : disabled.value);
+    const resolvedIndeterminate = track<boolean>(() => !!resolveProp(indeterminate));
 
     const handleClick = () => {
-        if (inGroup) {
-            if (effectiveDisabled || value === undefined) return;
+        if (inGroup.value) {
+            if (effectiveDisabled.value || value === undefined) return;
             const ctx = untrack(() => contextTracked);
             ctx?.value.onItemToggle(value);
             return;
         }
-        foundation.handleToggle(isControlled, onChange);
+        foundation.handleToggle(isControlled.value, onChange);
     };
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-checkbox',
-            displayChecked ? 'lotus-checkbox-checked' : '',
-            indeterminate ? 'lotus-checkbox-indeterminate' : '',
-            effectiveDisabled ? 'lotus-checkbox-disabled' : '',
-            isCardType ? 'lotus-checkbox-cardType' : '',
-            isCardType && displayChecked ? 'lotus-checkbox-cardType-checked' : '',
-            isCardType && effectiveDisabled ? 'lotus-checkbox-cardType-disabled' : '',
+            displayChecked.value ? 'lotus-checkbox-checked' : '',
+            resolvedIndeterminate.value ? 'lotus-checkbox-indeterminate' : '',
+            effectiveDisabled.value ? 'lotus-checkbox-disabled' : '',
+            isCardType.value ? 'lotus-checkbox-cardType' : '',
+            isCardType.value && displayChecked.value ? 'lotus-checkbox-cardType-checked' : '',
+            isCardType.value && effectiveDisabled.value ? 'lotus-checkbox-cardType-disabled' : '',
             className ?? '',
         ]
             .filter(Boolean)
@@ -149,9 +157,9 @@ export function Checkbox(&{
     <>
         <label
             id={id}
-            class={classes}
+            class={classes.value}
             style={style}
-            role={role ?? (inGroup ? 'listitem' : undefined)}
+            role={role ?? (inGroup.value ? 'listitem' : undefined)}
             tabIndex={tabIndex}
             onMouseEnter={onMouseEnter}
             onMouseLeave={onMouseLeave}
@@ -169,17 +177,17 @@ export function Checkbox(&{
                 ref={(node: HTMLInputElement) => { checkboxEl = node; }}
                 type="checkbox"
                 class="lotus-checkbox-native"
-                checked={displayChecked}
-                disabled={effectiveDisabled}
+                checked={displayChecked.value}
+                disabled={effectiveDisabled.value}
                 aria-label={ariaLabel}
                 aria-labelledby={resolvedAddonId}
                 aria-describedby={resolvedExtraId}
             />
-            <span class={['lotus-checkbox-box', isPureCardType ? 'lotus-checkbox-box-pureCardType' : ''].filter(Boolean).join(' ')}>
-                @if (indeterminate) {
+            <span class={['lotus-checkbox-box', isPureCardType.value ? 'lotus-checkbox-box-pureCardType' : ''].filter(Boolean).join(' ')}>
+                @if (resolvedIndeterminate.value) {
                     <IconMinus />
                 } @else {
-                    @if (displayChecked) {
+                    @if (displayChecked.value) {
                         <IconTick />
                     }
                 }
@@ -190,7 +198,7 @@ export function Checkbox(&{
                         <span class="lotus-checkbox-label">{children}</span>
                     }
                     @if (extra != null) {
-                        <span id={resolvedExtraId} class={['lotus-checkbox-extra', isCardType && children == null ? 'lotus-checkbox-extra-noChildren' : ''].filter(Boolean).join(' ')}>{extra}</span>
+                        <span id={resolvedExtraId} class={['lotus-checkbox-extra', isCardType.value && children == null ? 'lotus-checkbox-extra-noChildren' : ''].filter(Boolean).join(' ')}>{extra}</span>
                     }
                 </span>
             }

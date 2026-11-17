@@ -14,7 +14,7 @@ export interface SelectOptionProps {
     disabled?: boolean;
 }
 
-export function Option(&{ value, label, disabled }: SelectOptionProps) @{
+export function Option({ value, label, disabled }: SelectOptionProps) @{
     const groupCtx = GroupSelectOptionsContext.get();
     const rootCtx = RootSelectOptionsContext.get();
     const ctx = groupCtx ?? rootCtx;

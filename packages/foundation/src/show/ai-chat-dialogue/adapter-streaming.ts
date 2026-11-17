@@ -38,7 +38,21 @@ function deepCloneChunk(obj: any): any {
 
 const MAX_GAP = 10;
 
-function processResponseChunk(chunk: any, state: StreamingResponseState): void {
+/**
+ * 写时复制：本次调用内某个输出项第一次被修改前先深拷贝并放回 outputs，保证
+ * prevState 不被改动（真正的纯函数），且只有发生变化的项获得新引用——下游按
+ * 引用判等的细粒度渲染（如 AiChatDialogue）才能感知到增量，未变化的项不重渲染。
+ */
+function writableOutput(state: StreamingResponseState, index: number, touched: Set<number>): any {
+  const item = state.outputs.get(index);
+  if (item === undefined || item === null || touched.has(index)) return item;
+  const copy = deepCloneChunk(item);
+  state.outputs.set(index, copy);
+  touched.add(index);
+  return copy;
+}
+
+function processResponseChunk(chunk: any, state: StreamingResponseState, touched: Set<number> = new Set()): void {
   switch (chunk.type) {
     case 'response.created': {
       const r = chunk.response;
@@ -52,35 +66,36 @@ function processResponseChunk(chunk: any, state: StreamingResponseState): void {
     }
     case 'response.output_item.added': {
       const outIdx = typeof chunk.output_index === 'number' ? chunk.output_index : 0;
-      if (!state.outputs.has(outIdx)) state.outputs.set(outIdx, deepCloneChunk(chunk.item ?? {}));
+      if (!state.outputs.has(outIdx)) { state.outputs.set(outIdx, deepCloneChunk(chunk.item ?? {})); touched.add(outIdx); }
       break;
     }
     case 'response.output_item.done':
       state.outputs.set(chunk.output_index, deepCloneChunk(chunk.item));
+      touched.add(chunk.output_index);
       break;
     case 'response.content_part.added':
     case 'response.content_part.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = deepCloneChunk(chunk.part);
       break;
     }
     case 'response.output_text.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = item.content[chunk.content_index] ?? { type: 'output_text', text: '' };
       item.content[chunk.content_index].text = (item.content[chunk.content_index].text ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.output_text.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = item.content[chunk.content_index] ?? { type: 'output_text', text: '' };
       item.content[chunk.content_index].text = chunk.text;
       break;
     }
     case 'response.output_text.annotation.added': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = item.content[chunk.content_index] ?? { type: 'output_text', text: '', annotations: [] };
       item.content[chunk.content_index].annotations = item.content[chunk.content_index].annotations ?? [];
@@ -88,14 +103,14 @@ function processResponseChunk(chunk: any, state: StreamingResponseState): void {
       break;
     }
     case 'response.refusal.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = item.content[chunk.content_index] ?? { type: 'refusal', refusal: '' };
       item.content[chunk.content_index].refusal = (item.content[chunk.content_index].refusal ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.refusal.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = item.content[chunk.content_index] ?? { type: 'refusal', refusal: '' };
       item.content[chunk.content_index].refusal = chunk.refusal;
@@ -103,67 +118,67 @@ function processResponseChunk(chunk: any, state: StreamingResponseState): void {
     }
     case 'response.reasoning_summary_part.added':
     case 'response.reasoning_summary_part.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.summary = item.summary ?? [];
       item.summary[chunk.summary_index] = deepCloneChunk(chunk.part);
       break;
     }
     case 'response.reasoning_summary_text.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.summary = item.summary ?? [];
       item.summary[chunk.summary_index] = item.summary[chunk.summary_index] ?? { type: 'reasoning', text: '' };
       item.summary[chunk.summary_index].text = (item.summary[chunk.summary_index].text ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.reasoning_summary_text.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.summary = item.summary ?? [];
       item.summary[chunk.summary_index] = item.summary[chunk.summary_index] ?? { type: 'reasoning', text: '' };
       item.summary[chunk.summary_index].text = chunk.text;
       break;
     }
     case 'response.reasoning_text.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = item.content[chunk.content_index] ?? { type: 'reasoning', text: '' };
       item.content[chunk.content_index].text = (item.content[chunk.content_index].text ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.reasoning_text.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.content = item.content ?? [];
       item.content[chunk.content_index] = item.content[chunk.content_index] ?? { type: 'reasoning', text: '' };
       item.content[chunk.content_index].text = chunk.text;
       break;
     }
     case 'response.function_call_arguments.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.arguments = (item.arguments ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.function_call_arguments.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.arguments = chunk.arguments;
       item.name = chunk.name;
       break;
     }
     case 'response.custom_tool_call_input.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.input = (item.input ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.custom_tool_call_input.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.input = chunk.input;
       break;
     }
     case 'response.mcp_call_arguments.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.arguments = (item.arguments ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.mcp_call_arguments.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.arguments = chunk.arguments;
       break;
     }
@@ -173,13 +188,13 @@ function processResponseChunk(chunk: any, state: StreamingResponseState): void {
     case 'response.mcp_call.in_progress':
     case 'response.mcp_list_tools.in_progress':
     case 'response.code_interpreter_call.in_progress': {
-      const out = state.outputs.get(chunk.output_index);
+      const out = writableOutput(state, chunk.output_index, touched);
       if (out) out.status = 'in_progress';
       break;
     }
     case 'response.mcp_call.failed':
     case 'response.mcp_list_tools.failed': {
-      const out = state.outputs.get(chunk.output_index);
+      const out = writableOutput(state, chunk.output_index, touched);
       if (out) out.status = 'failed';
       break;
     }
@@ -189,22 +204,22 @@ function processResponseChunk(chunk: any, state: StreamingResponseState): void {
     case 'response.mcp_call.completed':
     case 'response.mcp_list_tools.completed':
     case 'response.code_interpreter_call.completed': {
-      const out = state.outputs.get(chunk.output_index);
+      const out = writableOutput(state, chunk.output_index, touched);
       if (out) out.status = 'completed';
       break;
     }
     case 'response.code_interpreter_call_code.delta': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.code = (item.code ?? '') + (chunk.delta ?? '');
       break;
     }
     case 'response.code_interpreter_call_code.done': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       item.code = chunk.code;
       break;
     }
     case 'response.image_generation_call.partial_image': {
-      const item = state.outputs.get(chunk.output_index);
+      const item = writableOutput(state, chunk.output_index, touched);
       if (item) item.result = chunk.partial_image_b64;
       break;
     }
@@ -233,7 +248,8 @@ export function streamingResponseToMessage(
   if (!chunks?.length) return null;
 
   const tail = chunks[chunks.length - 1] as any;
-  if (tail?.type === 'response.completed' && tail.response) {
+  // 快速路径仅在末块携带完整 output 时成立；只带 status 的 completed 块走正常归约，保留已累积内容
+  if (tail?.type === 'response.completed' && tail.response?.output !== undefined) {
     const { id, model, status, output, output_text, created_at } = tail.response;
     const message: AiChatMessage = { id, role: 'assistant' };
     if (output !== undefined) message.content = output;
@@ -272,13 +288,14 @@ export function streamingResponseToMessage(
     else state.buffer.set(state.lastProcessedSeq + 0.5, chunk);
   }
 
+  const touched = new Set<number>();
   let nextExpected = state.lastProcessedSeq + 1;
   let processed: boolean;
   do {
     processed = false;
     const chunk = state.buffer.get(nextExpected);
     if (chunk) {
-      processResponseChunk(chunk, state);
+      processResponseChunk(chunk, state, touched);
       state.processedSeq.add(nextExpected);
       state.buffer.delete(nextExpected);
       state.lastProcessedSeq = nextExpected;
@@ -288,7 +305,7 @@ export function streamingResponseToMessage(
       const decimalKey = state.lastProcessedSeq + 0.5;
       const noSeqChunk = state.buffer.get(decimalKey);
       if (noSeqChunk) {
-        processResponseChunk(noSeqChunk, state);
+        processResponseChunk(noSeqChunk, state, touched);
         state.buffer.delete(decimalKey);
         state.lastProcessedSeq = nextExpected;
         nextExpected++;
@@ -306,7 +323,7 @@ export function streamingResponseToMessage(
       if (seq === lastSeq + 1) {
         const chunk = state.buffer.get(seq);
         if (chunk) {
-          processResponseChunk(chunk, state);
+          processResponseChunk(chunk, state, touched);
           state.processedSeq.add(seq);
           state.buffer.delete(seq);
           state.lastProcessedSeq = seq;

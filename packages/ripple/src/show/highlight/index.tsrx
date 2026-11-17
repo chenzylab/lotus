@@ -4,13 +4,15 @@ import {
     type HighlightSearchWordInput,
     type HighlightChunk,
 } from '@lotus/foundation/show/highlight';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { HighlightSearchWordInput };
-export type HighlightComponent = 'mark' | 'span' | 'strong' | 'em';
+/** 高亮片段使用的标签名，默认 mark；与 Semi 一致可传任意标签。 */
+export type HighlightComponent = 'mark' | 'span' | 'strong' | 'em' | (string & {});
 
 export interface HighlightProps {
-    sourceString?: string;
-    searchWords?: HighlightSearchWordInput[];
+    sourceString?: MaybeTracked<string>;
+    searchWords?: MaybeTracked<HighlightSearchWordInput[]>;
     component?: HighlightComponent;
     highlightClassName?: string;
     highlightStyle?: Record<string, any>;
@@ -29,9 +31,9 @@ function chunkStyle(chunk: HighlightChunk, highlightStyle?: Record<string, any>)
     return { ...highlightStyle, ...chunk.style };
 }
 
-export function Highlight(&{
-    sourceString = '',
-    searchWords = [],
+export function Highlight({
+    sourceString: sourceStringProp = '',
+    searchWords: searchWordsProp = [],
     component = 'mark',
     highlightClassName,
     highlightStyle,
@@ -41,36 +43,23 @@ export function Highlight(&{
     style,
     'aria-label': ariaLabel,
 }: HighlightProps) @{
-    let &[chunks] = track<HighlightChunk[]>(() =>
-        findHighlightChunks(sourceString, searchWords, caseSensitive, autoEscape),
+    const sourceString = track(() => resolveProp(sourceStringProp));
+    const searchWords = track(() => resolveProp(searchWordsProp));
+    const chunks = track<HighlightChunk[]>(() =>
+        findHighlightChunks(sourceString.value, searchWords.value, caseSensitive, autoEscape),
     );
 
     <>
         <span class={['lotus-highlight', className ?? ''].filter(Boolean).join(' ')} style={style} aria-label={ariaLabel}>
-            @for (const chunk of chunks; index i) {
+            @for (const chunk of chunks.value; index i) {
                 <>
                     @if (!chunk.highlight) {
-                        <>{sourceString.slice(chunk.start, chunk.end)}</>
+                        <>{sourceString.value.slice(chunk.start, chunk.end)}</>
                     }
-                    @if (chunk.highlight && component === 'mark') {
-                        <mark class={chunkClassName(chunk, highlightClassName)} style={chunkStyle(chunk, highlightStyle)}>
-                            {sourceString.slice(chunk.start, chunk.end)}
-                        </mark>
-                    }
-                    @if (chunk.highlight && component === 'span') {
-                        <span class={chunkClassName(chunk, highlightClassName)} style={chunkStyle(chunk, highlightStyle)}>
-                            {sourceString.slice(chunk.start, chunk.end)}
-                        </span>
-                    }
-                    @if (chunk.highlight && component === 'strong') {
-                        <strong class={chunkClassName(chunk, highlightClassName)} style={chunkStyle(chunk, highlightStyle)}>
-                            {sourceString.slice(chunk.start, chunk.end)}
-                        </strong>
-                    }
-                    @if (chunk.highlight && component === 'em') {
-                        <em class={chunkClassName(chunk, highlightClassName)} style={chunkStyle(chunk, highlightStyle)}>
-                            {sourceString.slice(chunk.start, chunk.end)}
-                        </em>
+                    @if (chunk.highlight) {
+                        <{component} class={chunkClassName(chunk, highlightClassName)} style={chunkStyle(chunk, highlightStyle)}>
+                            {sourceString.value.slice(chunk.start, chunk.end)}
+                        </{component}>
                     }
                 </>
             }

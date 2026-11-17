@@ -38,4 +38,12 @@ test.describe('Timeline', () => {
     await expect(items.nth(1)).toHaveClass(/lotus-timeline-item-right/);
     await expect(items.nth(2)).toHaveClass(/lotus-timeline-item-left/);
   });
+
+  test('children 写法不传 index 时 alternate 仍按 DOM 顺序左右交替（对齐 Semi）', async ({ page }) => {
+    await page.goto('/');
+    const items = page.getByLabel('alternate children Timeline').locator('.lotus-timeline-item');
+    await expect(items.nth(0)).toHaveClass(/lotus-timeline-item-left/);
+    await expect(items.nth(1)).toHaveClass(/lotus-timeline-item-right/);
+    await expect(items.nth(2)).toHaveClass(/lotus-timeline-item-left/);
+  });
 });

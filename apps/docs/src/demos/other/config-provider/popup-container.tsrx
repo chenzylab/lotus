@@ -2,11 +2,11 @@ import { track } from 'ripple';
 import { ConfigProvider, Select } from '@lotus/ripple';
 
 export function PopupContainerConfigProviderDemo() @{
-    let &[containerNode] = track<HTMLDivElement | null>(null);
+    const containerNode = track<HTMLDivElement | null>(null);
 
-    <ConfigProvider getPopupContainer={() => containerNode}>
+    <ConfigProvider getPopupContainer={() => containerNode.value}>
         <div
-            ref={containerNode}
+            ref={containerNode.value}
             style={{
                 position: 'relative',
                 padding: '16px',

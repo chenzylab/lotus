@@ -3,21 +3,22 @@ import { IconChevronRight } from '@lotus/icons';
 import { parseLeafEditInput, type JsonNode } from '@lotus/foundation/show/json-viewer';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface JsonNodeViewProps {
-    node: JsonNode;
-    expandedPaths: Set<string>;
+    node: MaybeTracked<JsonNode>;
+    expandedPaths: MaybeTracked<Set<string>>;
     onToggleExpand: (path: string) => void;
-    isLast: boolean;
+    isLast: MaybeTracked<boolean>;
     /** 叶子节点是否可原地编辑（点击值区域进入编辑态）。 */
     editable?: boolean;
     /** 当前处于编辑态的节点路径，同一时间只允许一个节点编辑。 */
-    editingPath?: string | null;
+    editingPath?: MaybeTracked<string | null>;
     onStartEdit?: (path: string) => void;
     onCommitEdit?: (path: string, rawInput: string) => void;
     onCancelEdit?: () => void;
     /** 当前搜索命中并高亮的节点路径。 */
-    activeMatchPath?: string | null;
+    activeMatchPath?: MaybeTracked<string | null>;
 }
 
 function valueClassName(node: JsonNode): string {
@@ -45,87 +46,92 @@ function formatEditableValue(node: JsonNode): string {
  * 做着色，不需要动态标签语法（不像 hast 树标签名是运行时变量，JSON 节点固定
  * 用 li/span 结构，只是 class 名按类型变化）。
  */
-export function JsonNodeView(&{
-    node,
-    expandedPaths,
+export function JsonNodeView({
+    node: nodeProp,
+    expandedPaths: expandedPathsProp,
     onToggleExpand,
-    isLast,
+    isLast: isLastProp,
     editable = false,
-    editingPath = null,
+    editingPath: editingPathProp = null,
     onStartEdit,
     onCommitEdit,
     onCancelEdit,
-    activeMatchPath = null,
+    activeMatchPath: activeMatchPathProp = null,
 }: JsonNodeViewProps) @{
+    const isLast = track(() => !!resolveProp(isLastProp));
+    const node = track(() => resolveProp(nodeProp));
+    const expandedPaths = track(() => resolveProp(expandedPathsProp));
+    const editingPath = track(() => resolveProp(editingPathProp));
+    const activeMatchPath = track(() => resolveProp(activeMatchPathProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const isContainer = node.type === 'object' || node.type === 'array';
-    const bracketOpen = node.type === 'object' ? '{' : '[';
-    const bracketClose = node.type === 'object' ? '}' : ']';
+    const isContainer = track(() => node.value.type === 'object' || node.value.type === 'array');
+    const bracketOpen = track(() => (node.value.type === 'object' ? '{' : '['));
+    const bracketClose = track(() => (node.value.type === 'object' ? '}' : ']'));
     // expandedPaths 是父组件传下来的响应式 Set，随展开/折叠操作整体替换引用；
     // 必须用 track() 包裹才能在其变化时重新求值——顶层 const 只在组件首次
     // 挂载时计算一次，之后 expandedPaths 换了新引用也不会重新读取 .has()。
-    let &[expanded] = track<boolean>(() => expandedPaths.has(node.path));
-    let &[draftValue] = track<string>('');
-    let &[isActiveMatch] = track<boolean>(() => activeMatchPath === node.path);
+    const expanded = track<boolean>(() => expandedPaths.value.has(node.value.path));
+    const draftValue = track<string>('');
+    const isActiveMatch = track<boolean>(() => activeMatchPath.value === node.value.path);
     // Escape/Enter 键盘处理后紧跟的浏览器原生 blur 事件不应该再重复提交
     // 一次——不是响应式状态，只是同一次编辑会话内的同步标记，随 input
     // 每次重新挂载（ref 回调触发）复位。
     let keyHandled = false;
 
     function scrollActiveIntoView(el: HTMLElement | null) {
-        if (el && untrack(() => isActiveMatch)) el.scrollIntoView({ block: 'nearest' });
+        if (el && untrack(() => isActiveMatch.value)) el.scrollIntoView({ block: 'nearest' });
     }
 
     <>
     <li
-        class={['lotus-json-viewer-node', isActiveMatch ? 'lotus-json-viewer-node-active-match' : ''].filter(Boolean).join(' ')}
-        data-path={node.path}
-        ref={isActiveMatch ? scrollActiveIntoView : undefined}
+        class={['lotus-json-viewer-node', isActiveMatch.value ? 'lotus-json-viewer-node-active-match' : ''].filter(Boolean).join(' ')}
+        data-path={node.value.path}
+        ref={isActiveMatch.value ? scrollActiveIntoView : undefined}
     >
-        @if (isContainer) {
+        @if (isContainer.value) {
             <>
                 <span
-                    class={['lotus-json-viewer-switcher', expanded ? 'lotus-json-viewer-switcher-expanded' : ''].filter(Boolean).join(' ')}
+                    class={['lotus-json-viewer-switcher', expanded.value ? 'lotus-json-viewer-switcher-expanded' : ''].filter(Boolean).join(' ')}
                     role="button"
                     tabIndex={0}
-                    aria-expanded={expanded}
-                    aria-label={expanded ? locale.JsonViewer.collapseNode : locale.JsonViewer.expandNode}
-                    onClick={() => onToggleExpand(node.path)}
+                    aria-expanded={expanded.value}
+                    aria-label={expanded.value ? locale.value.JsonViewer.collapseNode : locale.value.JsonViewer.expandNode}
+                    onClick={() => onToggleExpand(node.value.path)}
                     onKeyDown={(e: KeyboardEvent) => {
                         if (e.key === 'Enter' || e.key === ' ') {
                             e.preventDefault();
-                            onToggleExpand(node.path);
+                            onToggleExpand(node.value.path);
                         }
                     }}
                 >
                     <IconChevronRight />
                 </span>
-                @if (node.parentKind === 'object') {
+                @if (node.value.parentKind === 'object') {
                     <>
-                        <span class="lotus-json-viewer-key">{node.key}</span>
+                        <span class="lotus-json-viewer-key">{node.value.key}</span>
                         <span class="lotus-json-viewer-colon">:</span>
                     </>
                 }
-                <span class="lotus-json-viewer-bracket">{bracketOpen}</span>
-                @if (!expanded) {
+                <span class="lotus-json-viewer-bracket">{bracketOpen.value}</span>
+                @if (!expanded.value) {
                     <>
                         <span class="lotus-json-viewer-collapsed-summary">
-                            {node.type === 'object' ? locale.JsonViewer.propertyCount(node.children.length) : locale.JsonViewer.itemCount(node.children.length)}
+                            {node.value.type === 'object' ? locale.value.JsonViewer.propertyCount(node.value.children.length) : locale.value.JsonViewer.itemCount(node.value.children.length)}
                         </span>
-                        <span class="lotus-json-viewer-bracket">{bracketClose}</span>
+                        <span class="lotus-json-viewer-bracket">{bracketClose.value}</span>
                     </>
                 }
-                @if (expanded) {
+                @if (expanded.value) {
                     <>
                         <ul class="lotus-json-viewer-children">
-                            @for (const child of node.children; key child.path) {
+                            @for (const child of node.value.children; key child.path) {
                                 <JsonNodeView
-                                    node={child}
+                                    node={track(() => child)}
                                     expandedPaths={expandedPaths}
                                     onToggleExpand={onToggleExpand}
-                                    isLast={child.path === node.children[node.children.length - 1]?.path}
+                                    isLast={track(() => child.path === node.value.children[node.value.children.length - 1]?.path)}
                                     editable={editable}
                                     editingPath={editingPath}
                                     onStartEdit={onStartEdit}
@@ -135,62 +141,62 @@ export function JsonNodeView(&{
                                 />
                             }
                         </ul>
-                        <span class="lotus-json-viewer-bracket lotus-json-viewer-bracket-close-line">{bracketClose}</span>
+                        <span class="lotus-json-viewer-bracket lotus-json-viewer-bracket-close-line">{bracketClose.value}</span>
                     </>
                 }
             </>
         } @else {
             <>
                 <span class="lotus-json-viewer-switcher lotus-json-viewer-switcher-placeholder" />
-                @if (node.parentKind === 'object') {
+                @if (node.value.parentKind === 'object') {
                     <>
-                        <span class="lotus-json-viewer-key">{node.key}</span>
+                        <span class="lotus-json-viewer-key">{node.value.key}</span>
                         <span class="lotus-json-viewer-colon">:</span>
                     </>
                 }
-                @if (editable && editingPath === node.path) {
+                @if (editable && editingPath.value === node.value.path) {
                     <input
                         type="text"
                         class="lotus-json-viewer-edit-input"
-                        value={draftValue}
-                        aria-label={locale.JsonViewer.editValue}
+                        value={draftValue.value}
+                        aria-label={locale.value.JsonViewer.editValue}
                         ref={(el: HTMLInputElement | null) => { if (el) { el.focus(); el.select(); keyHandled = false; } }}
-                        onInput={(e: Event) => { draftValue = (e.target as HTMLInputElement).value; }}
-                        onBlur={() => { if (!keyHandled) onCommitEdit?.(node.path, untrack(() => draftValue)); }}
+                        onInput={(e: Event) => { draftValue.value = (e.target as HTMLInputElement).value; }}
+                        onBlur={() => { if (!keyHandled) onCommitEdit?.(node.value.path, untrack(() => draftValue.value)); }}
                         onKeyDown={(e: KeyboardEvent) => {
                             if (e.key === 'Enter') {
                                 e.preventDefault();
                                 keyHandled = true;
-                                onCommitEdit?.(node.path, untrack(() => draftValue));
+                                onCommitEdit?.(node.value.path, untrack(() => draftValue.value));
                             } else if (e.key === 'Escape') {
                                 e.preventDefault();
                                 keyHandled = true;
-                                onCancelEdit?.();
+                                if (onCancelEdit) onCancelEdit();
                             }
                         }}
                     />
                 }
-                @if (!(editable && editingPath === node.path)) {
+                @if (!(editable && editingPath.value === node.value.path)) {
                     <span
-                        class={[valueClassName(node), editable ? 'lotus-json-viewer-value-editable' : ''].filter(Boolean).join(' ')}
+                        class={[valueClassName(node.value), editable ? 'lotus-json-viewer-value-editable' : ''].filter(Boolean).join(' ')}
                         role={editable ? 'button' : undefined}
                         tabIndex={editable ? 0 : undefined}
-                        aria-label={editable ? locale.JsonViewer.editValue : undefined}
-                        onClick={() => { if (editable) { draftValue = formatEditableValue(node); onStartEdit?.(node.path); } }}
+                        aria-label={editable ? locale.value.JsonViewer.editValue : undefined}
+                        onClick={() => { if (editable) { draftValue.value = formatEditableValue(node.value); onStartEdit?.(node.value.path); } }}
                         onKeyDown={(e: KeyboardEvent) => {
                             if (editable && (e.key === 'Enter' || e.key === ' ')) {
                                 e.preventDefault();
-                                draftValue = formatEditableValue(node);
-                                onStartEdit?.(node.path);
+                                draftValue.value = formatEditableValue(node.value);
+                                onStartEdit?.(node.value.path);
                             }
                         }}
                     >
-                        {formatLeafValue(node)}
+                        {formatLeafValue(node.value)}
                     </span>
                 }
             </>
         }
-        @if (!isLast) {
+        @if (!isLast.value) {
             <span class="lotus-json-viewer-comma">,</span>
         }
     </li>

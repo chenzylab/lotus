@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { Steps, Button, Space } from '@lotus/ripple';
 
 export function BasicStepsDemo() @{
-    let &[current] = track<number>(0);
+    const current = track<number>(0);
 
     <div>
         <Steps
@@ -13,12 +13,12 @@ export function BasicStepsDemo() @{
                 { title: '第三步', description: '完成支付' },
                 { title: '第四步', description: '交易完成' },
             ]}
-            onChange={(c) => { current = c; }}
+            onChange={(c) => { current.value = c; }}
             aria-label="基础步骤条"
         />
         <Space style={{ marginTop: '12px' }}>
-            <Button onClick={() => { current = Math.max(0, current - 1); }}>上一步</Button>
-            <Button onClick={() => { current = Math.min(3, current + 1); }}>下一步</Button>
+            <Button onClick={() => { current.value = Math.max(0, current.value - 1); }}>上一步</Button>
+            <Button onClick={() => { current.value = Math.min(3, current.value + 1); }}>下一步</Button>
         </Space>
     </div>
 }

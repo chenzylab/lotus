@@ -10,6 +10,7 @@ import {
 import { DialogueBox, type DialogueRoleConfig } from './dialogue-box.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { DialogueRoleConfig };
 export * from '@lotus/foundation/show/ai-chat-dialogue';
@@ -23,13 +24,13 @@ export interface AiChatDialogueApi {
 
 export interface AiChatDialogueProps {
     /** 消息数组，传入即受控（对齐 Semi 完全受控模式）。 */
-    chats?: AiChatMessage[];
+    chats?: MaybeTracked<AiChatMessage[]>;
     defaultChats?: AiChatMessage[];
     roleConfig?: DialogueRoleConfig;
     align?: 'leftRight' | 'leftAlign';
     mode?: 'bubble' | 'noBubble' | 'userBubble';
     hints?: string[];
-    selecting?: boolean;
+    selecting?: MaybeTracked<boolean>;
     showReset?: boolean;
     showReference?: boolean;
     disabledFileItemClick?: boolean;
@@ -64,7 +65,7 @@ export interface AiChatDialogueProps {
  * 通过 getAiChatDialogueApi 回调交出（对齐 Cropper 的 getCropperApi 既有模式，
  * Ripple 没有 ref 转发到自定义实例的机制）。
  */
-export function AiChatDialogue(&{
+export function AiChatDialogue({
     chats: chatsProp,
     defaultChats = [],
     roleConfig,
@@ -96,35 +97,36 @@ export function AiChatDialogue(&{
     'aria-label': ariaLabel,
 }: AiChatDialogueProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isControlled = chatsProp !== undefined;
 
-    let &[state] = track<AiChatDialogueState>(() => ({
-        chats: chatsProp ?? defaultChats,
-        selecting: selectingProp ?? false,
+    const state = track<AiChatDialogueState>({
+        chats: untrack(() => resolveProp(chatsProp)) ?? defaultChats,
+        selecting: untrack(() => resolveProp(selectingProp)) ?? false,
         selectedIds: new Set<string>(),
-    }));
+    });
 
     const foundation = new AiChatDialogueFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<AiChatDialogueState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<AiChatDialogueState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     effect(() => {
         if (!isControlled) return;
-        const next = chatsProp ?? [];
-        if (next === untrack(() => state).chats) return;
-        foundation.syncChats(next);
+        const next = resolveProp(chatsProp) ?? [];
+        if (next === untrack(() => state.value).chats) return;
+        untrack(() => foundation.syncChats(next));
     });
 
     effect(() => {
-        if (selectingProp === undefined) return;
-        foundation.setSelecting(selectingProp);
+        const next = resolveProp(selectingProp);
+        if (next === undefined) return;
+        untrack(() => foundation.setSelecting(next));
     });
 
     let listEl: HTMLElement | null = null;
-    let &[showBackToBottom] = track<boolean>(false);
+    const showBackToBottom = track<boolean>(false);
 
     // 无障碍：流式生成期间（存在 status === 'in_progress' 的消息）暂时把
     // aria-live 降级为 'off'，不让屏幕阅读器逐 token 打断朗读——ARIA 规范
@@ -134,13 +136,13 @@ export function AiChatDialogue(&{
     // 打断的体验对屏幕阅读器用户而言等同于不可用。这是 a11y-audit 走完整
     // 流程时发现的真实问题，此前只在挂载时常驻 aria-live="polite" 没有
     // 考虑流式场景的特殊性。
-    let &[listAriaLive] = track<'polite' | 'off'>(() => (isAnyMessageStreaming(state.chats) ? 'off' : 'polite'));
+    const listAriaLive = track<'polite' | 'off'>(() => (isAnyMessageStreaming(state.value.chats) ? 'off' : 'polite'));
 
     effect(() => {
-        const count = state.chats.length;
+        const count = state.value.chats.length;
         const el = untrack(() => listEl);
         if (!el) return;
-        if (!untrack(() => showBackToBottom)) el.scrollTop = el.scrollHeight;
+        if (!untrack(() => showBackToBottom.value)) el.scrollTop = el.scrollHeight;
     });
 
     function scrollToBottom() {
@@ -155,7 +157,7 @@ export function AiChatDialogue(&{
         const el = listEl;
         if (!el) return;
         const distanceToBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
-        showBackToBottom = distanceToBottom > 80;
+        showBackToBottom.value = distanceToBottom > 80;
     }
 
     getAiChatDialogueApi?.({
@@ -221,22 +223,22 @@ export function AiChatDialogue(&{
 
     <>
         <div class={['lotus-ai-chat-dialogue', className ?? ''].filter(Boolean).join(' ')} style={style}>
-            <ul
+            <div
                 class="lotus-ai-chat-dialogue-list"
                 role="log"
-                aria-live={listAriaLive}
-                aria-label={ariaLabel ?? locale.AiChatDialogue.messageListLabel}
+                aria-live={listAriaLive.value}
+                aria-label={ariaLabel ?? locale.value.AiChatDialogue.messageListLabel}
                 ref={(node: HTMLElement | null) => { listEl = node; }}
                 onScroll={handleScroll}
             >
-                @for (const message of state.chats; key message.id) {
+                @for (const message of state.value.chats; key message.id) {
                     <DialogueBox
-                        message={message}
+                        message={track(() => message)}
                         roleConfig={roleConfig}
                         align={align}
                         mode={mode}
-                        selecting={state.selecting}
-                        selected={state.selectedIds.has(message.id)}
+                        selecting={track(() => state.value.selecting)}
+                        selected={track(() => state.value.selectedIds.has(message.id))}
                         showReset={showReset}
                         showReference={showReference}
                         messageEditRender={messageEditRender}
@@ -255,14 +257,14 @@ export function AiChatDialogue(&{
                         disabledFileItemClick={disabledFileItemClick}
                     />
                 }
-            </ul>
+            </div>
 
-            @if (showBackToBottom) {
-                <button type="button" class="lotus-ai-chat-dialogue-back-bottom" aria-label={locale.AiChatDialogue.backToBottom} onClick={scrollToBottom}>↓</button>
+            @if (showBackToBottom.value) {
+                <button type="button" class="lotus-ai-chat-dialogue-back-bottom" aria-label={locale.value.AiChatDialogue.backToBottom} onClick={scrollToBottom}>↓</button>
             }
 
             @if (hints.length > 0) {
-                <div class="lotus-ai-chat-dialogue-hints" role="group" aria-label={locale.AiChatDialogue.suggestionHints}>
+                <div class="lotus-ai-chat-dialogue-hints" role="group" aria-label={locale.value.AiChatDialogue.suggestionHints}>
                     @for (const hint of hints; index i) {
                         @if (renderHintBox) {
                             <>{renderHintBox({ content: hint, index: i, onHintClick: () => handleHintClick(hint) })}</>

@@ -16,9 +16,9 @@ function mockUploadRequest(args: CustomRequestArgs) {
 }
 
 export function AdvancedHooksUploadDemo() @{
-    let &[fileList] = track<FileItem[]>([]);
-    let &[log] = track<string>('');
-    let &[customFileList] = track<FileItem[]>([
+    const fileList = track<FileItem[]>([]);
+    const log = track<string>('');
+    const customFileList = track<FileItem[]>([
         { uid: 'demo-1', name: 'report.pdf', size: 20480, status: 'success', percent: 100 },
     ]);
 
@@ -32,21 +32,21 @@ export function AdvancedHooksUploadDemo() @{
             prompt="支持任意文件，单个文件不超过 5MB"
             promptPosition="bottom"
             fileList={fileList}
-            onChange={(list) => { fileList = list; }}
-            beforeRemove={(file) => { log = `尝试移除：${file.name}`; return true; }}
-            beforeClear={() => { log = '尝试清空'; return true; }}
-            onClear={() => { log = '已清空'; }}
-            onSizeError={(file) => { log = `文件过大：${file.name}`; }}
-            onPreviewClick={(file) => { log = `预览：${file.name}`; }}
+            onChange={(list) => { fileList.value = list; }}
+            beforeRemove={(file) => { log.value = `尝试移除：${file.name}`; return true; }}
+            beforeClear={() => { log.value = '尝试清空'; return true; }}
+            onClear={() => { log.value = '已清空'; }}
+            onSizeError={(file) => { log.value = `文件过大：${file.name}`; }}
+            onPreviewClick={(file) => { log.value = `预览：${file.name}`; }}
             aria-label="Upload beforeRemove 高级钩子演示"
         />
-        <TypographyText type="secondary" aria-label="Upload 高级钩子事件日志">{log}</TypographyText>
+        <TypographyText type="secondary" aria-label="Upload 高级钩子事件日志">{log.value}</TypographyText>
 
         <Upload
             action="https://example.com/upload"
             customRequest={mockUploadRequest}
             fileList={customFileList}
-            onChange={(list) => { customFileList = list; }}
+            onChange={(list) => { customFileList.value = list; }}
             renderFileItem={(props) => (
                 <div style={{ display: 'flex', alignItems: 'center', gap: '8px', padding: '8px', border: '1px dashed var(--lotus-color-primary)' }}>
                     <span>★ {props.name}（{props.status}）</span>

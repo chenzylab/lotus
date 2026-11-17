@@ -52,7 +52,7 @@ interface RegisteredItem {
  * 的实现思路），不经过响应式 track——每次指针移动都要写 DOM，包一层 track
  * 只会多一次无意义的 diff。
  */
-export function ResizeGroup(&{ children, direction = 'horizontal', items, style, class: className, 'aria-label': ariaLabel }: ResizeGroupProps) @{
+export function ResizeGroup({ children, direction = 'horizontal', items, style, class: className, 'aria-label': ariaLabel }: ResizeGroupProps) @{
     let groupNode: HTMLElement | null = null;
     const registeredItems: RegisteredItem[] = [];
     const handlerNodes: HTMLElement[] = [];

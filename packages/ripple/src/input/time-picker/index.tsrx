@@ -23,6 +23,7 @@ import { Input, type InputSize, type InputValidateStatus } from '../input/index.
 import { ScrollList } from '../../show/scroll-list/index.tsrx';
 import { ScrollItem, type ScrollItemProps, type ScrollListItemData } from '../../show/scroll-list/item.tsrx';
 import { IconClock } from '@lotus/icons';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type TimePickerType = 'time' | 'timeRange';
 export type TimePickerSize = InputSize;
@@ -37,16 +38,16 @@ export interface DisabledTimeRules {
 
 export interface TimePickerProps {
     type?: TimePickerType;
-    value?: TimePickerValue | [TimePickerValue, TimePickerValue];
+    value?: MaybeTracked<TimePickerValue | [TimePickerValue, TimePickerValue]>;
     defaultValue?: TimePickerValue | [TimePickerValue, TimePickerValue];
     format?: string;
-    open?: boolean;
+    open?: MaybeTracked<boolean>;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
     placeholder?: string;
     size?: TimePickerSize;
-    validateStatus?: TimePickerValidateStatus;
-    disabled?: boolean;
+    validateStatus?: MaybeTracked<TimePickerValidateStatus>;
+    disabled?: MaybeTracked<boolean>;
     borderless?: boolean;
     showClear?: boolean;
     position?: FloatingPosition;
@@ -143,7 +144,7 @@ function pad2(n: number): string {
 }
 
 export interface ColumnsProps {
-    date: Date | null;
+    date: MaybeTracked<Date | null>;
     format: string;
     use12Hours: boolean;
     hourStep: number;
@@ -172,7 +173,7 @@ export interface ColumnsProps {
 }
 
 /** 单侧时间列面板：ampm?/hour/minute/second，对齐参考实现 Combobox（照搬 Semi ComboxFoundation）。 */
-export function TimeColumns(&{
+export function TimeColumns({
     date,
     format,
     use12Hours,
@@ -198,36 +199,37 @@ export function TimeColumns(&{
     panelFooter,
     class: className,
 }: ColumnsProps) @{
-    let &[spec] = track(() => parseFormatSpec(format));
-    let &[current] = track<Date>(() => {
-        if (date) return date;
+    const spec = track(() => parseFormatSpec(format));
+    const current = track<Date>(() => {
+        const d = resolveProp(date);
+        if (d) return d;
         const now = new Date();
         return new Date(now.getFullYear(), now.getMonth(), now.getDate());
     });
-    let &[isAM] = track<boolean>(() => meridiemOf(current.getHours()) === 'am');
+    const isAM = track<boolean>(() => meridiemOf(current.value.getHours()) === 'am');
 
-    let &[hourOptions] = track<TimeOption[]>(() =>
-        applyHideDisabled(buildHourOptions(hourStep, use12Hours, isAM ? 'am' : 'pm', disabledHours), hideDisabledOptions),
+    const hourOptions = track<TimeOption[]>(() =>
+        applyHideDisabled(buildHourOptions(hourStep, use12Hours, isAM.value ? 'am' : 'pm', disabledHours), hideDisabledOptions),
     );
-    let &[minuteOptions] = track<TimeOption[]>(() =>
-        applyHideDisabled(buildMinuteOptions(minuteStep, current.getHours(), disabledMinutes), hideDisabledOptions),
+    const minuteOptions = track<TimeOption[]>(() =>
+        applyHideDisabled(buildMinuteOptions(minuteStep, current.value.getHours(), disabledMinutes), hideDisabledOptions),
     );
-    let &[secondOptions] = track<TimeOption[]>(() =>
-        applyHideDisabled(buildSecondOptions(secondStep, current.getHours(), current.getMinutes(), disabledSeconds), hideDisabledOptions),
+    const secondOptions = track<TimeOption[]>(() =>
+        applyHideDisabled(buildSecondOptions(secondStep, current.value.getHours(), current.value.getMinutes(), disabledSeconds), hideDisabledOptions),
     );
 
-    let &[hourDisplay] = track<number>(() => (use12Hours ? to12Hour(current.getHours()) : current.getHours()));
+    const hourDisplay = track<number>(() => (use12Hours ? to12Hour(current.value.getHours()) : current.value.getHours()));
 
-    let &[hourList] = track<ScrollListItemData<number>[]>(() =>
-        hourOptions.map((o) => ({ value: o.value, text: `${pad2(o.value)}${hourUnit}`, disabled: o.disabled })),
+    const hourList = track<ScrollListItemData<number>[]>(() =>
+        hourOptions.value.map((o) => ({ value: o.value, text: `${pad2(o.value)}${hourUnit}`, disabled: o.disabled })),
     );
-    let &[minuteList] = track<ScrollListItemData<number>[]>(() =>
-        minuteOptions.map((o) => ({ value: o.value, text: `${pad2(o.value)}${minuteUnit}`, disabled: o.disabled })),
+    const minuteList = track<ScrollListItemData<number>[]>(() =>
+        minuteOptions.value.map((o) => ({ value: o.value, text: `${pad2(o.value)}${minuteUnit}`, disabled: o.disabled })),
     );
-    let &[secondList] = track<ScrollListItemData<number>[]>(() =>
-        secondOptions.map((o) => ({ value: o.value, text: `${pad2(o.value)}${secondUnit}`, disabled: o.disabled })),
+    const secondList = track<ScrollListItemData<number>[]>(() =>
+        secondOptions.value.map((o) => ({ value: o.value, text: `${pad2(o.value)}${secondUnit}`, disabled: o.disabled })),
     );
-    let &[ampmList] = track<ScrollListItemData<'AM' | 'PM'>[]>(() => [
+    const ampmList = track<ScrollListItemData<'AM' | 'PM'>[]>(() => [
         { value: 'AM' as const, text: amText },
         { value: 'PM' as const, text: pmText },
     ]);
@@ -238,20 +240,20 @@ export function TimeColumns(&{
 
     function handleHourSelect(item: ScrollListItemData<number> & { index: number }) {
         let h = item.value;
-        if (use12Hours) h = isAM ? h % 12 : (h % 12) + 12;
-        commit(h, current.getMinutes(), current.getSeconds());
+        if (use12Hours) h = untrack(() => isAM.value) ? h % 12 : (h % 12) + 12;
+        untrack(() => commit(h, current.value.getMinutes(), current.value.getSeconds()));
     }
     function handleMinuteSelect(item: ScrollListItemData<number> & { index: number }) {
-        commit(current.getHours(), item.value, current.getSeconds());
+        untrack(() => commit(current.value.getHours(), item.value, current.value.getSeconds()));
     }
     function handleSecondSelect(item: ScrollListItemData<number> & { index: number }) {
-        commit(current.getHours(), current.getMinutes(), item.value);
+        untrack(() => commit(current.value.getHours(), current.value.getMinutes(), item.value));
     }
     function handleAmPmSelect(item: ScrollListItemData<'AM' | 'PM'> & { index: number }) {
-        let h = current.getHours();
+        let h = untrack(() => current.value.getHours());
         if (item.value === 'PM' && h < 12) h += 12;
         if (item.value === 'AM' && h >= 12) h -= 12;
-        commit(h, current.getMinutes(), current.getSeconds());
+        untrack(() => commit(h, current.value.getMinutes(), current.value.getSeconds()));
     }
 
     <ScrollList class={className} bodyHeight={224} header={panelHeader} footer={panelFooter}>
@@ -259,37 +261,37 @@ export function TimeColumns(&{
             <ScrollItem
                 mode="normal"
                 list={ampmList}
-                selectedIndex={isAM ? 0 : 1}
+                selectedIndex={track(() => isAM.value ? 0 : 1)}
                 onSelect={handleAmPmSelect}
                 aria-label={triggerLabel}
                 {...(scrollItemProps ?? {})}
             />
         }
-        @if (spec.showHour) {
+        @if (spec.value.showHour) {
             <ScrollItem
                 mode="normal"
                 list={hourList}
-                selectedIndex={hourOptions.findIndex((o) => o.value === hourDisplay)}
+                selectedIndex={track(() => hourOptions.value.findIndex((o) => o.value === hourDisplay.value))}
                 onSelect={handleHourSelect}
                 aria-label={hourLabel}
                 {...(scrollItemProps ?? {})}
             />
         }
-        @if (spec.showMinute) {
+        @if (spec.value.showMinute) {
             <ScrollItem
                 mode="normal"
                 list={minuteList}
-                selectedIndex={minuteOptions.findIndex((o) => o.value === current.getMinutes())}
+                selectedIndex={track(() => minuteOptions.value.findIndex((o) => o.value === current.value.getMinutes()))}
                 onSelect={handleMinuteSelect}
                 aria-label={minuteLabel}
                 {...(scrollItemProps ?? {})}
             />
         }
-        @if (spec.showSecond) {
+        @if (spec.value.showSecond) {
             <ScrollItem
                 mode="normal"
                 list={secondList}
-                selectedIndex={secondOptions.findIndex((o) => o.value === current.getSeconds())}
+                selectedIndex={track(() => secondOptions.value.findIndex((o) => o.value === current.value.getSeconds()))}
                 onSelect={handleSecondSelect}
                 aria-label={secondLabel}
                 {...(scrollItemProps ?? {})}
@@ -305,18 +307,18 @@ export function TimeColumns(&{
  * 浮层开关复用 Cascader/AutoComplete 已验证的 Popover(trigger="custom") 模式；触发器本身
  * 可编辑，采用"仅关闭态点击才打开"语义（对齐 AutoComplete 踩坑 #76，不能无条件 toggle）。
  */
-export function TimePicker(&{
+export function TimePicker({
     type = 'time',
-    value,
+    value: valueProp,
     defaultValue,
     format,
-    open,
+    open: openProp,
     defaultOpen = false,
     onOpenChange,
     placeholder,
     size = 'default',
     validateStatus = 'default',
-    disabled = false,
+    disabled: disabledProp = false,
     borderless = false,
     showClear = true,
     position = 'bottomLeft',
@@ -358,6 +360,9 @@ export function TimePicker(&{
     style,
     class: className,
 }: TimePickerProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const open = track(() => resolveProp(openProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
     function panelHeaderAt(index: 0 | 1): any {
         return Array.isArray(panelHeader) ? panelHeader[index] : panelHeader;
     }
@@ -365,46 +370,49 @@ export function TimePicker(&{
         return Array.isArray(panelFooter) ? panelFooter[index] : panelFooter;
     }
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
     const configTracked = ConfigContext.get();
-    let &[effTimeZone] = track(() => timeZone ?? configTracked?.value.timeZone);
+    const effTimeZone = track(() => timeZone ?? configTracked?.value.timeZone);
 
     const isRange = type === 'timeRange';
-    const isControlled = value !== undefined;
-    const isOpenControlled = open !== undefined;
+    const isControlled = valueProp !== undefined;
+    const isOpenControlled = openProp !== undefined;
 
-    let &[effFormat] = track<string>(() => format ?? (use12Hours ? 'a h:mm:ss' : 'HH:mm:ss'));
+    const effFormat = track<string>(() => format ?? (use12Hours ? 'a h:mm:ss' : 'HH:mm:ss'));
 
-    let &[state] = track<TimePickerState>({
-        pair: isControlled ? toPair(value, untrack(() => effTimeZone)) : toPair(defaultValue, untrack(() => effTimeZone)),
-        visible: isOpenControlled ? !!open : defaultOpen,
+    const state = track<TimePickerState>({
+        pair: isControlled ? toPair(value.value, untrack(() => effTimeZone.value)) : toPair(defaultValue, untrack(() => effTimeZone.value)),
+        visible: isOpenControlled ? !!open.value : defaultOpen,
         inputDraft: null,
         invalid: false,
     });
 
     const foundation = new TimePickerFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<TimePickerState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<TimePickerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, pair: toPair(value, effTimeZone) }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, pair: [null, null] }; });
+        const next = value.value;
+        const tz = effTimeZone.value;
+        if (next !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, pair: toPair(next, tz) }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, pair: [null, null] }; });
         }
     });
 
     effect(() => {
-        if (open !== undefined) {
-            untrack(() => { state = { ...state, visible: open }; });
+        const next = open.value;
+        if (next !== undefined) {
+            untrack(() => { state.value = { ...state.value, visible: next }; });
         }
     });
 
-    let &[rootNode] = track<HTMLElement | null>(null);
-    let &[panelNode] = track<HTMLElement | null>(null);
+    const rootNode = track<HTMLElement | null>(null);
+    const panelNode = track<HTMLElement | null>(null);
     let inputApi: { focus: (options?: { preventScroll?: boolean }) => void; blur: () => void } | null = null;
 
     // focusOnOpen 对齐 Semi TimeInput.componentDidMount：挂载后立即聚焦输入框
@@ -412,7 +420,7 @@ export function TimePicker(&{
     // 调研已核实）。lotus Input 的 getInputApi 未暴露 select() 方法，只做
     // 聚焦这一半——诚实的设计取舍，全选内容不是这个 prop 的核心价值。
     effect(() => {
-        if (!focusOnOpen || disabled) return;
+        if (!focusOnOpen || disabled.value) return;
         untrack(() => {
             inputApi?.focus(preventScroll !== undefined ? { preventScroll } : undefined);
         });
@@ -420,11 +428,11 @@ export function TimePicker(&{
 
     function notify(pair: TimePickerPair) {
         if (!onChange) return;
-        const outPair: TimePickerPair = isValidTimeZone(untrack(() => effTimeZone))
-            ? [pair[0] ? zonedTimeToUtc(pair[0], untrack(() => effTimeZone) as string | number) : null, pair[1] ? zonedTimeToUtc(pair[1], untrack(() => effTimeZone) as string | number) : null]
+        const outPair: TimePickerPair = isValidTimeZone(untrack(() => effTimeZone.value))
+            ? [pair[0] ? zonedTimeToUtc(pair[0], untrack(() => effTimeZone.value) as string | number) : null, pair[1] ? zonedTimeToUtc(pair[1], untrack(() => effTimeZone.value) as string | number) : null]
             : pair;
         const outValue = isRange ? outPair : outPair[0];
-        const fmt = (d: Date | null) => (d ? formatTime({ hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() }, untrack(() => effFormat)) : null);
+        const fmt = (d: Date | null) => (d ? formatTime({ hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() }, untrack(() => effFormat.value)) : null);
         const strs = [fmt(outPair[0]), fmt(outPair[1])].filter((s): s is string => s !== null);
         const dateString = isRange ? strs : (strs[0] ?? '');
         // onChangeWithDateFirst：回调参数顺序交换为 (dateString, value)（对齐
@@ -436,14 +444,14 @@ export function TimePicker(&{
     }
 
     function handleTriggerClick() {
-        if (disabled) return;
-        if (untrack(() => state).visible) return;
+        if (disabled.value) return;
+        if (untrack(() => state.value).visible) return;
         foundation.open();
         onOpenChange?.(true);
     }
 
     function closePanel() {
-        if (!untrack(() => state).visible) return;
+        if (!untrack(() => state.value).visible) return;
         foundation.close();
         onOpenChange?.(false);
     }
@@ -453,7 +461,7 @@ export function TimePicker(&{
     }
 
     function commitDraftIfAny() {
-        const draft = untrack(() => state).inputDraft;
+        const draft = untrack(() => state.value).inputDraft;
         if (draft === null) return;
         const { pair } = foundation.commitDraft(draft, isRange, rangeSeparator, isControlled);
         if (pair) notify(pair);
@@ -471,21 +479,21 @@ export function TimePicker(&{
     function handleClear() {
         const next = foundation.clear(isControlled);
         notify(next);
-        onClear?.();
+        if (onClear) onClear();
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-        if (disabled) return;
+        if (disabled.value) return;
         if (event.key === 'Enter') {
             commitDraftIfAny();
-            if (!untrack(() => state).visible) {
+            if (!untrack(() => state.value).visible) {
                 foundation.open();
                 onOpenChange?.(true);
             }
             return;
         }
         if (event.key === 'ArrowDown') {
-            if (!untrack(() => state).visible) {
+            if (!untrack(() => state.value).visible) {
                 event.preventDefault();
                 foundation.open();
                 onOpenChange?.(true);
@@ -504,11 +512,11 @@ export function TimePicker(&{
 
     effect(() => {
         const handleDocumentMouseDown = (event: MouseEvent) => {
-            if (!untrack(() => state).visible) return;
+            if (!untrack(() => state.value).visible) return;
             if (!(event.target instanceof Node)) return;
-            const root = untrack(() => rootNode);
+            const root = untrack(() => rootNode.value);
             if (root?.contains(event.target)) return;
-            const panel = untrack(() => panelNode);
+            const panel = untrack(() => panelNode.value);
             if (panel?.contains(event.target)) return;
             closePanel();
         };
@@ -516,40 +524,42 @@ export function TimePicker(&{
         return () => document.removeEventListener('mousedown', handleDocumentMouseDown);
     });
 
-    let &[displayValue] = track<string>(() => {
-        const draft = state.inputDraft;
+    const displayValue = track<string>(() => {
+        const draft = state.value.inputDraft;
         if (draft !== null) return draft;
-        const [s, e] = state.pair;
-        if (!isRange) return s ? formatTime({ hour: s.getHours(), minute: s.getMinutes(), second: s.getSeconds() }, effFormat) : '';
-        const fmt = (d: Date | null) => (d ? formatTime({ hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() }, effFormat) : '');
+        const [s, e] = state.value.pair;
+        if (!isRange) return s ? formatTime({ hour: s.getHours(), minute: s.getMinutes(), second: s.getSeconds() }, effFormat.value) : '';
+        const fmt = (d: Date | null) => (d ? formatTime({ hour: d.getHours(), minute: d.getMinutes(), second: d.getSeconds() }, effFormat.value) : '');
         if (!s && !e) return '';
         return `${fmt(s)}${rangeSeparator}${fmt(e)}`;
     });
 
-    let &[effPlaceholder] = track<string>(() =>
-        placeholder ?? (isRange ? locale.TimePicker.placeholderRange : locale.TimePicker.placeholder),
+    const effPlaceholder = track<string>(() =>
+        placeholder ?? (isRange ? locale.value.TimePicker.placeholderRange : locale.value.TimePicker.placeholder),
     );
 
-    let &[disabledRulesLeft] = track<DisabledTimeRules | undefined>(() => {
+    const disabledRulesLeft = track<DisabledTimeRules | undefined>(() => {
         if (!isRange || !disabledTime) return undefined;
-        const dates = state.pair.filter((d): d is Date => d != null);
+        const dates = state.value.pair.filter((d): d is Date => d != null);
         return disabledTime(dates, 'left');
     });
-    let &[disabledRulesRight] = track<DisabledTimeRules | undefined>(() => {
+    const disabledRulesRight = track<DisabledTimeRules | undefined>(() => {
         if (!isRange || !disabledTime) return undefined;
-        const dates = state.pair.filter((d): d is Date => d != null);
+        const dates = state.value.pair.filter((d): d is Date => d != null);
         return disabledTime(dates, 'right');
     });
 
-    let &[classes] = track<string>(() =>
-        ['lotus-time-picker', disabled ? 'lotus-time-picker-disabled' : '', isRange ? 'lotus-time-picker-range' : '', className ?? ''].filter(Boolean).join(' '),
+    const classes = track<string>(() =>
+        ['lotus-time-picker', disabled.value ? 'lotus-time-picker-disabled' : '', isRange ? 'lotus-time-picker-range' : '', className ?? ''].filter(Boolean).join(' '),
     );
 
+    const isVisible = track<boolean>(() => state.value.visible);
+
     <>
-        <div class={classes} style={style} ref={(node: HTMLElement) => { rootNode = node; }} onKeyDown={handleKeyDown}>
+        <div class={classes.value} style={style} ref={(node: HTMLElement) => { rootNode.value = node; }} onKeyDown={handleKeyDown}>
             <Popover
                 trigger="custom"
-                visible={state.visible}
+                visible={isVisible}
                 position={position}
                 spacing={dropdownMargin ?? 4}
                 closeOnEsc={false}
@@ -561,30 +571,30 @@ export function TimePicker(&{
                     <div
                         class={['lotus-time-picker-panel', popupClassName ?? ''].filter(Boolean).join(' ')}
                         style={popupStyle}
-                        ref={(node: HTMLElement) => { panelNode = node; }}
+                        ref={(node: HTMLElement) => { panelNode.value = node; }}
                     >
                         @if (isRange) {
                             <div class="lotus-time-picker-lists">
                                 <TimeColumns
-                                    date={state.pair[0]}
-                                    format={effFormat}
+                                    date={track(() => state.value.pair[0])}
+                                    format={effFormat.value}
                                     use12Hours={use12Hours}
                                     hourStep={hourStep}
                                     minuteStep={minuteStep}
                                     secondStep={secondStep}
                                     hideDisabledOptions={hideDisabledOptions}
-                                    disabledHours={disabledRulesLeft?.disabledHours ?? disabledHours}
-                                    disabledMinutes={disabledRulesLeft?.disabledMinutes ?? disabledMinutes}
-                                    disabledSeconds={disabledRulesLeft?.disabledSeconds ?? disabledSeconds}
-                                    hourLabel={locale.TimePicker.hourLabel}
-                                    minuteLabel={locale.TimePicker.minuteLabel}
-                                    secondLabel={locale.TimePicker.secondLabel}
-                                    hourUnit={locale.TimePicker.hour}
-                                    minuteUnit={locale.TimePicker.minute}
-                                    secondUnit={locale.TimePicker.second}
-                                    amText={locale.TimePicker.AM}
-                                    pmText={locale.TimePicker.PM}
-                                    triggerLabel={locale.TimePicker.begin}
+                                    disabledHours={() => (disabledRulesLeft.value?.disabledHours ?? disabledHours)?.() ?? []}
+                                    disabledMinutes={(h: number) => (disabledRulesLeft.value?.disabledMinutes ?? disabledMinutes)?.(h) ?? []}
+                                    disabledSeconds={(h: number, m: number) => (disabledRulesLeft.value?.disabledSeconds ?? disabledSeconds)?.(h, m) ?? []}
+                                    hourLabel={locale.value.TimePicker.hourLabel}
+                                    minuteLabel={locale.value.TimePicker.minuteLabel}
+                                    secondLabel={locale.value.TimePicker.secondLabel}
+                                    hourUnit={locale.value.TimePicker.hour}
+                                    minuteUnit={locale.value.TimePicker.minute}
+                                    secondUnit={locale.value.TimePicker.second}
+                                    amText={locale.value.TimePicker.AM}
+                                    pmText={locale.value.TimePicker.PM}
+                                    triggerLabel={locale.value.TimePicker.begin}
                                     onSelect={(h, m, s) => handleColumnSelect(0, h, m, s)}
                                     scrollItemProps={scrollItemProps}
                                     panelHeader={panelHeaderAt(0)}
@@ -592,25 +602,25 @@ export function TimePicker(&{
                                     class="lotus-time-picker-list-left"
                                 />
                                 <TimeColumns
-                                    date={state.pair[1]}
-                                    format={effFormat}
+                                    date={track(() => state.value.pair[1])}
+                                    format={effFormat.value}
                                     use12Hours={use12Hours}
                                     hourStep={hourStep}
                                     minuteStep={minuteStep}
                                     secondStep={secondStep}
                                     hideDisabledOptions={hideDisabledOptions}
-                                    disabledHours={disabledRulesRight?.disabledHours ?? disabledHours}
-                                    disabledMinutes={disabledRulesRight?.disabledMinutes ?? disabledMinutes}
-                                    disabledSeconds={disabledRulesRight?.disabledSeconds ?? disabledSeconds}
-                                    hourLabel={locale.TimePicker.hourLabel}
-                                    minuteLabel={locale.TimePicker.minuteLabel}
-                                    secondLabel={locale.TimePicker.secondLabel}
-                                    hourUnit={locale.TimePicker.hour}
-                                    minuteUnit={locale.TimePicker.minute}
-                                    secondUnit={locale.TimePicker.second}
-                                    amText={locale.TimePicker.AM}
-                                    pmText={locale.TimePicker.PM}
-                                    triggerLabel={locale.TimePicker.end}
+                                    disabledHours={() => (disabledRulesRight.value?.disabledHours ?? disabledHours)?.() ?? []}
+                                    disabledMinutes={(h: number) => (disabledRulesRight.value?.disabledMinutes ?? disabledMinutes)?.(h) ?? []}
+                                    disabledSeconds={(h: number, m: number) => (disabledRulesRight.value?.disabledSeconds ?? disabledSeconds)?.(h, m) ?? []}
+                                    hourLabel={locale.value.TimePicker.hourLabel}
+                                    minuteLabel={locale.value.TimePicker.minuteLabel}
+                                    secondLabel={locale.value.TimePicker.secondLabel}
+                                    hourUnit={locale.value.TimePicker.hour}
+                                    minuteUnit={locale.value.TimePicker.minute}
+                                    secondUnit={locale.value.TimePicker.second}
+                                    amText={locale.value.TimePicker.AM}
+                                    pmText={locale.value.TimePicker.PM}
+                                    triggerLabel={locale.value.TimePicker.end}
                                     onSelect={(h, m, s) => handleColumnSelect(1, h, m, s)}
                                     scrollItemProps={scrollItemProps}
                                     panelHeader={panelHeaderAt(1)}
@@ -620,8 +630,8 @@ export function TimePicker(&{
                             </div>
                         } @else {
                             <TimeColumns
-                                date={state.pair[0]}
-                                format={effFormat}
+                                date={track(() => state.value.pair[0])}
+                                format={effFormat.value}
                                 use12Hours={use12Hours}
                                 hourStep={hourStep}
                                 minuteStep={minuteStep}
@@ -630,15 +640,15 @@ export function TimePicker(&{
                                 disabledHours={disabledHours}
                                 disabledMinutes={disabledMinutes}
                                 disabledSeconds={disabledSeconds}
-                                hourLabel={locale.TimePicker.hourLabel}
-                                minuteLabel={locale.TimePicker.minuteLabel}
-                                secondLabel={locale.TimePicker.secondLabel}
-                                hourUnit={locale.TimePicker.hour}
-                                minuteUnit={locale.TimePicker.minute}
-                                secondUnit={locale.TimePicker.second}
-                                amText={locale.TimePicker.AM}
-                                pmText={locale.TimePicker.PM}
-                                triggerLabel={locale.TimePicker.hourLabel}
+                                hourLabel={locale.value.TimePicker.hourLabel}
+                                minuteLabel={locale.value.TimePicker.minuteLabel}
+                                secondLabel={locale.value.TimePicker.secondLabel}
+                                hourUnit={locale.value.TimePicker.hour}
+                                minuteUnit={locale.value.TimePicker.minute}
+                                secondUnit={locale.value.TimePicker.second}
+                                amText={locale.value.TimePicker.AM}
+                                pmText={locale.value.TimePicker.PM}
+                                triggerLabel={locale.value.TimePicker.hourLabel}
                                 onSelect={(h, m, s) => handleColumnSelect(0, h, m, s)}
                                 scrollItemProps={scrollItemProps}
                                 panelHeader={panelHeaderAt(0)}
@@ -649,18 +659,18 @@ export function TimePicker(&{
                 }
             >
                 <div onClick={handleTriggerClick}>
-                    {triggerRender ? triggerRender({ value: displayValue, placeholder: effPlaceholder, open: state.visible, disabled }) : (
+                    {triggerRender ? triggerRender({ value: displayValue.value, placeholder: effPlaceholder.value, open: state.value.visible, disabled: disabled.value }) : (
                         <Input
                             value={displayValue}
                             disabled={disabled}
                             readOnly={inputReadOnly}
                             size={size}
-                            validateStatus={state.invalid ? 'error' : validateStatus}
+                            validateStatus={track(() => state.value.invalid ? 'error' : resolveProp(validateStatus))}
                             borderless={borderless}
                             showClear={showClear}
                             clearIcon={clearIcon}
                             prefix={insetLabel ? <span id={insetLabelId}>{insetLabel}</span> : undefined}
-                            placeholder={effPlaceholder}
+                            placeholder={effPlaceholder.value}
                             suffix={<IconClock />}
                             style={inputStyle}
                             aria-label={ariaLabel}

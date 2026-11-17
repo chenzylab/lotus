@@ -16,7 +16,7 @@ function mockUploadRequest(args: CustomRequestArgs) {
 }
 
 export function LimitUploadDemo() @{
-    let &[log] = track<string>('');
+    const log = track<string>('');
 
     <div>
         <Upload
@@ -25,9 +25,9 @@ export function LimitUploadDemo() @{
             multiple
             limit={2}
             maxSize={5000}
-            onExceed={() => { log = '超出数量限制'; }}
+            onExceed={() => { log.value = '超出数量限制'; }}
             aria-label="Upload 限制"
         />
-        <TypographyText type="secondary" aria-label="Upload 限制事件日志">{log}</TypographyText>
+        <TypographyText type="secondary" aria-label="Upload 限制事件日志">{log.value}</TypographyText>
     </div>
 }

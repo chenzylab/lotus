@@ -35,6 +35,14 @@ import { Steps } from '@lotus/ripple';
 ../../src/demos/navigation/steps/vertical-error.tsrx
 ```
 
+### 自定义图标
+
+通过 `items[].icon` 替换默认的序号/状态图标。
+
+```tsrx demo
+../../src/demos/navigation/steps/custom-icon.tsrx
+```
+
 ### nav 类型
 
 `type="nav"` 是极简的导航条形态（对齐 Semi NavStep）：只渲染 `title`，不支持 `icon`/`description`/`status`，项间用分隔图标区分（最后一项不显示）。适合用作页面顶部的分段导航，而非流程进度展示。

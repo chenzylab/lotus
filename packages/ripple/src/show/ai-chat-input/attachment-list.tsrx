@@ -1,11 +1,13 @@
-import { track } from 'ripple';
+import { track, type Tracked } from 'ripple';
 import { getAttachmentType, getContentType, isImageType, type AiInputAttachment } from '@lotus/foundation/show/ai-chat-input';
 import { IconClose, IconFile, IconLoading } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 
 export interface AttachmentListProps {
-    attachments: AiInputAttachment[];
+    /** 列表在有附件期间常驻挂载，增删/上传状态变化须传 Tracked 容器才能持续响应
+     * （见 feedback_ripple_tracked_prop_must_pass_container）。 */
+    attachments: Tracked<AiInputAttachment[]>;
     onRemove: (attachment: AiInputAttachment) => void;
 }
 
@@ -15,13 +17,13 @@ export interface AttachmentListProps {
  * 的 `onChange(fileList)` 回调结果映射成 `AiInputAttachment[]`——本组件只负责
  * 展示与删除，真实 XHR 上传流程完全交给 Upload 组件处理。
  */
-export function AttachmentList(&{ attachments, onRemove }: AttachmentListProps) @{
+export function AttachmentList({ attachments, onRemove }: AttachmentListProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     <>
-        <div class="lotus-ai-input-attachment-list" role="list" aria-label={locale.AiChatInput.attachmentList}>
-            @for (const attachment of attachments; key attachment.uid) {
+        <div class="lotus-ai-input-attachment-list" role="list" aria-label={locale.value.AiChatInput.attachmentList}>
+            @for (const attachment of attachments.value; key attachment.uid) {
                 <div class="lotus-ai-input-attachment-item" role="listitem">
                     @if (isImageType(attachment)) {
                         <img class="lotus-ai-input-attachment-thumb" src={attachment.url} alt="" />
@@ -38,7 +40,7 @@ export function AttachmentList(&{ attachments, onRemove }: AttachmentListProps) 
                     <button
                         type="button"
                         class="lotus-ai-input-attachment-remove"
-                        aria-label={locale.AiChatInput.removeAttachment}
+                        aria-label={locale.value.AiChatInput.removeAttachment}
                         onClick={() => onRemove(attachment)}
                     ><IconClose /></button>
                 </div>

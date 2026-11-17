@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { Card, CardMeta, Avatar, Button } from '@lotus/ripple';
 
 export function MetaAndLoadingCardDemo() @{
-    let &[loading] = track<boolean>(true);
+    const loading = track<boolean>(true);
 
     <div style={{ width: '320px', display: 'flex', flexDirection: 'column', gap: '12px' }}>
         <Card loading={loading} shadows="hover">
@@ -12,6 +12,6 @@ export function MetaAndLoadingCardDemo() @{
                 description="精心打磨每一个组件的用户体验"
             />
         </Card>
-        <Button onClick={() => { loading = !loading; }}>切换 loading</Button>
+        <Button onClick={() => { loading.value = !loading.value; }}>切换 loading.value</Button>
     </div>
 }

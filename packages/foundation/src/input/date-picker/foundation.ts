@@ -295,7 +295,10 @@ export class DatePickerFoundation extends Foundation<DatePickerState> {
 
     const isDateTime = this.opts.type === 'dateTime';
     const newDates = [...newSelected].map((ds) => (isDateTime ? mergeDateAndTime(fullDateToDate(ds), time) : fullDateToDate(ds)));
-    this._updatePanelDetail(panelType, { showDate: time, pickerDate: time });
+    // 对齐 Semi：选中后值回流触发 _initDatePickerFromValue，面板定位到所选日期，
+    // 后续时间列 handleTimeChange 以 showDate 为日期基准
+    const anchor = !multiple && newDates[0] ? newDates[0] : time;
+    this._updatePanelDetail(panelType, { showDate: anchor, pickerDate: anchor });
     this.setState({ selected: newSelected });
 
     const value: Date | Date[] | null = multiple ? newDates : (newDates[0] ?? null);

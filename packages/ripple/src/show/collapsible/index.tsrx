@@ -1,4 +1,5 @@
-import { track, effect, untrack } from 'ripple';
+import { track, effect, untrack, type Tracked } from 'ripple';
+
 import {
     CollapsibleFoundation,
     shouldRenderCollapsibleChildren,
@@ -6,9 +7,12 @@ import {
     shouldFadeOut,
     type CollapsibleState,
 } from '@lotus/foundation/show/collapsible';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface CollapsibleProps {
-    isOpen?: boolean;
+    /** 受控展开态。随外部状态变化时须传 `track()` 容器本身——Ripple 0.4.0 后普通 prop
+     * 只在挂载时读一次，effect 无法订阅（见 feedback_ripple_tracked_prop_must_pass_container）。 */
+    isOpen?: MaybeTracked<boolean>;
     children?: any;
     duration?: number;
     motion?: boolean;
@@ -16,7 +20,7 @@ export interface CollapsibleProps {
     lazyRender?: boolean;
     collapseHeight?: number;
     collapseHeightAdaptive?: boolean;
-    reCalcKey?: number | string;
+    reCalcKey?: MaybeTracked<number | string>;
     fade?: boolean;
     onMotionEnd?: () => void;
     style?: Record<string, any>;
@@ -39,7 +43,7 @@ export interface CollapsibleProps {
  * 缺陷，不是可接受的近似。真实高度测量 + 状态机判断收纳进
  * CollapsibleFoundation 的纯函数，DOM 测量/事件绑定留在这里。
  */
-export function Collapsible(&{
+export function Collapsible({
     isOpen = false,
     children,
     duration = 250,
@@ -56,16 +60,20 @@ export function Collapsible(&{
     id,
     'aria-label': ariaLabel,
 }: CollapsibleProps) @{
-    let &[state] = track<CollapsibleState>({
+    // open/recalc：把可能是 Tracked 的受控 prop 解成可订阅的派生值，下方所有读取
+    // 都经由它们，effect 才能在外部 isOpen/reCalcKey 变化时重跑。
+    const open = track<boolean>(() => !!resolveProp(isOpen));
+    const recalc = track(() => resolveProp(reCalcKey));
+    const state = track<CollapsibleState>({
         domHeight: 0,
-        visible: isOpen,
+        visible: untrack(() => open.value),
         isTransitioning: false,
         hasBeenRendered: false,
     });
 
     const foundation = new CollapsibleFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     let innerNode: HTMLElement | null = null;
@@ -90,70 +98,70 @@ export function Collapsible(&{
     // getDerivedStateFromProps）；reCalcKey 变化时强制重新测量（内容动态
     // 变化后外部主动通知）。两者都要跳过首次挂载（初始 state 已经在
     // track() 初值里对齐过 isOpen，不需要重复触发一次“翻转”）。
-    let prevIsOpen = isOpen;
-    let prevReCalcKey = reCalcKey;
+    let prevIsOpen = untrack(() => open.value);
+    let prevReCalcKey = untrack(() => recalc.value);
     let hasMounted = false;
     effect(() => {
-        void isOpen;
-        void reCalcKey;
+        const nextOpen = open.value;
+        const nextReCalcKey = recalc.value;
         untrack(() => {
             if (!hasMounted) {
                 hasMounted = true;
                 return;
             }
-            if (isOpen !== prevIsOpen) {
-                prevIsOpen = isOpen;
-                foundation.handleOpenChange(isOpen, motion);
+            if (nextOpen !== prevIsOpen) {
+                prevIsOpen = nextOpen;
+                foundation.handleOpenChange(nextOpen, motion);
             }
-            if (reCalcKey !== prevReCalcKey) {
-                prevReCalcKey = reCalcKey;
+            if (nextReCalcKey !== prevReCalcKey) {
+                prevReCalcKey = nextReCalcKey;
                 remeasure();
             }
         });
     });
 
-    let &[shouldRenderChildren] = track<boolean>(() =>
+    const shouldRenderChildren = track<boolean>(() =>
         shouldRenderCollapsibleChildren({
-            isOpen,
-            visible: state.visible,
+            isOpen: open.value,
+            visible: state.value.visible,
             keepDOM,
             lazyRender,
-            hasBeenRendered: state.hasBeenRendered,
+            hasBeenRendered: state.value.hasBeenRendered,
             collapseHeight,
         }),
     );
 
     effect(() => {
-        if (shouldRenderChildren) untrack(() => foundation.markRendered());
+        if (shouldRenderChildren.value) untrack(() => foundation.markRendered());
     });
 
-    let &[targetHeight] = track<number>(() =>
-        calcTargetHeight({ isOpen, domHeight: state.domHeight, collapseHeight, collapseHeightAdaptive }),
+    const targetHeight = track<number>(() =>
+        calcTargetHeight({ isOpen: open.value, domHeight: state.value.domHeight, collapseHeight, collapseHeightAdaptive }),
     );
 
-    let &[fadeOut] = track<boolean>(() => shouldFadeOut({ isOpen, fade, collapseHeight }));
+    const fadeOut = track<boolean>(() => shouldFadeOut({ isOpen: open.value, fade, collapseHeight }));
 
     function handleTransitionEnd() {
-        untrack(() => foundation.handleTransitionEnd(isOpen));
-        onMotionEnd?.();
+        untrack(() => foundation.handleTransitionEnd(open.value));
+        if (onMotionEnd) onMotionEnd();
     }
 
     <>
         <div
             id={id}
-            class={['lotus-collapsible', motion && state.isTransitioning ? 'lotus-collapsible-transitioning' : ''].filter(Boolean).join(' ')}
+            class={['lotus-collapsible', motion && state.value.isTransitioning ? 'lotus-collapsible-transitioning' : ''].filter(Boolean).join(' ')}
             style={{
                 ...style,
-                height: `${targetHeight}px`,
-                opacity: fadeOut ? 0 : 1,
-                transitionDuration: `${motion && state.isTransitioning ? duration : 0}ms`,
+                height: `${targetHeight.value}px`,
+                opacity: fadeOut.value ? 0 : 1,
+                transitionDuration: `${motion && state.value.isTransitioning ? duration : 0}ms`,
             }}
-            aria-hidden={!isOpen}
+            aria-hidden={!open.value}
             aria-label={ariaLabel}
             onTransitionEnd={handleTransitionEnd}
         >
             <div class={['lotus-collapsible-inner', className ?? ''].filter(Boolean).join(' ')} ref={handleInnerRef}>
-                @if (shouldRenderChildren) {
+                @if (shouldRenderChildren.value) {
                     <>{children}</>
                 }
             </div>

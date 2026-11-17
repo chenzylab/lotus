@@ -1,12 +1,14 @@
 import { test, expect } from '@playwright/test';
 
+// 页面上有加载即展开的 "Select defaultOpen 示例"，点击别处时它会短暂处于离场动画；定位只匹配未在离场的浮层，避免严格模式匹配到两个元素
+
 test.describe('Popover', () => {
   test('click 触发：点击后浮层出现，支持渲染任意 JSX 内容（不止文本）', async ({ page }) => {
     await page.goto('/');
     const trigger = page.getByRole('button', { name: 'click 打开卡片' });
     await trigger.click();
 
-    const popover = page.locator('.lotus-popover');
+    const popover = page.locator('.lotus-popover:not(.lotus-popover-leave)');
     await expect(popover).toBeVisible();
     await expect(popover).toContainText('自定义卡片内容');
     // 验证嵌套的 Tag 组件真实渲染（证明内容不局限于纯文本）
@@ -17,27 +19,27 @@ test.describe('Popover', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'click 打开卡片' }).click();
 
-    const dialog = page.getByRole('dialog');
+    const dialog = page.locator('.lotus-popover[role=dialog]:not(.lotus-popover-leave)');
     await expect(dialog).toBeVisible();
   });
 
   test('按 Esc 键关闭浮层', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: 'click 打开卡片' }).click();
-    await expect(page.locator('.lotus-popover')).toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).toBeVisible();
 
     await page.keyboard.press('Escape');
-    await expect(page.locator('.lotus-popover')).not.toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).not.toBeVisible();
   });
 
   test('按 Esc 键关闭浮层后，焦点归还到触发元素（回归防护：a11y.spec.md 要求浮层关闭后焦点归还）', async ({ page }) => {
     await page.goto('/');
     const trigger = page.getByRole('button', { name: 'click 打开卡片' });
     await trigger.click();
-    await expect(page.locator('.lotus-popover')).toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).toBeVisible();
 
     await page.keyboard.press('Escape');
-    await expect(page.locator('.lotus-popover')).not.toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).not.toBeVisible();
     await expect(trigger).toBeFocused();
   });
 
@@ -45,15 +47,15 @@ test.describe('Popover', () => {
     await page.goto('/');
     const trigger = page.getByRole('button', { name: 'click 打开卡片' });
     await trigger.click();
-    await expect(page.locator('.lotus-popover')).toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).toBeVisible();
 
     // 点击浮层内部不应关闭
-    await page.locator('.lotus-popover-content').click();
-    await expect(page.locator('.lotus-popover')).toBeVisible();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content').click();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).toBeVisible();
 
     // 点击页面空白区域应关闭
     await page.locator('body').click({ position: { x: 5, y: 5 } });
-    await expect(page.locator('.lotus-popover')).not.toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).not.toBeVisible();
   });
 
   test('hover 触发 + showArrow 时浮层带箭头样式', async ({ page }) => {
@@ -61,7 +63,9 @@ test.describe('Popover', () => {
     const trigger = page.getByRole('button', { name: 'hover + 箭头' });
     await trigger.hover();
 
-    const popover = page.locator('.lotus-popover');
+    // 悬停不会触发外部点击，defaultOpen 下拉此时仍展开，按触发器关联的浮层 id 定位
+    const popoverId = await trigger.locator('xpath=ancestor-or-self::*[@aria-haspopup][1]').getAttribute('aria-controls');
+    const popover = popoverId ? page.locator(`#${popoverId}`) : page.locator('.lotus-popover-arrow').locator('xpath=..');
     await expect(popover).toBeVisible();
     await expect(popover.locator('.lotus-popover-arrow')).toBeVisible();
   });
@@ -94,7 +98,7 @@ test.describe('Popover', () => {
     await page.goto('/');
     const trigger = page.getByRole('button', { name: 'onClickOutSide/onEscKeyDown' });
     await trigger.click();
-    await expect(page.locator('.lotus-popover')).toBeVisible();
+    await expect(page.locator('.lotus-popover:not(.lotus-popover-leave)')).toBeVisible();
 
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     expect(logs).toContain('popover onClickOutSide fired');
@@ -109,7 +113,7 @@ test.describe('Popover', () => {
     page.on('console', (msg) => logs.push(msg.text()));
 
     await page.goto('/');
-    const trigger = page.getByRole('button', { name: 'clickToHide' });
+    const trigger = page.getByRole('button', { name: 'clickToHide', exact: true });
     await trigger.click();
 
     const popover = page.locator('.lotus-popover', { hasText: '点我关闭' });
@@ -128,10 +132,15 @@ test.describe('Popover', () => {
     const popover = page.locator('.lotus-popover', { hasText: '默认开启 motion' });
     await expect(popover).toHaveClass(/lotus-popover-enter/);
 
+    // 固定时钟，避免繁忙机器在断言前就跑完 100ms 离场窗口。
+    await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2030-01-01T01:00:00Z'));
+
     await page.keyboard.press('Escape');
-    // leave 动画期间（100ms 内）浮层仍应挂载在 DOM 中，带 leave class。
     await expect(popover).toHaveClass(/lotus-popover-leave/);
-    // 动画结束后（略超过 100ms）浮层从 DOM 移除。
+    await page.clock.runFor(99);
+    await expect(popover).toHaveCount(1);
+    await page.clock.runFor(1);
     await expect(popover).toHaveCount(0, { timeout: 1000 });
   });
 
@@ -146,5 +155,83 @@ test.describe('Popover', () => {
 
     await page.keyboard.press('Escape');
     await expect(popover).toHaveCount(0);
+  });
+
+  test('交叉轴溢出：触发器贴视口左/右边缘时浮层改为左/右对齐，不超出视口（对齐 Semi；含关闭后再次打开）', async ({ page }) => {
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'click 打开卡片' });
+    const popover = page.locator('.lotus-popover:not(.lotus-popover-leave)', { hasText: '自定义卡片内容' });
+    // 先开关一次，覆盖"ref 仍指向已卸载旧节点"的情形
+    await trigger.click();
+    await expect(popover).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(popover).toHaveCount(0);
+
+    for (const side of ['left', 'right'] as const) {
+      await trigger.evaluate((btn, s) => {
+        const wrap = (btn.closest('.lotus-popover-trigger') || btn.parentElement) as HTMLElement;
+        Object.assign(wrap.style, { position: 'fixed', top: '300px', left: '', right: '', zIndex: '9999', display: 'inline-block' });
+        wrap.style[s] = '2px';
+      }, side);
+      await trigger.click();
+      await expect(popover).toBeVisible();
+      await expect.poll(async () => {
+        const box = await popover.boundingBox();
+        const vw = page.viewportSize()!.width;
+        return !!box && box.x >= 0 && box.x + box.width <= vw;
+      }).toBe(true);
+      await page.keyboard.press('Escape');
+      await expect(popover).toHaveCount(0);
+    }
+  });
+
+  test('hover：鼠标移进浮层时保持打开，移出后关闭；默认不响应键盘聚焦（Semi Popover disableFocusListener 默认 true）', async ({ page }) => {
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Popover hover 浮层示例触发器' });
+    await trigger.hover();
+    const link = page.getByRole('link', { name: 'Popover 浮层内链接' });
+    await expect(link).toBeVisible();
+    await link.hover();
+    await page.waitForTimeout(300);
+    await expect(link).toBeVisible();
+    await page.mouse.move(5, 5);
+    await expect(link).toHaveCount(0, { timeout: 1000 });
+
+    await trigger.focus();
+    await page.waitForTimeout(300);
+    await expect(link).toHaveCount(0);
+  });
+
+  test('click：再次点击触发器不关闭；clickTriggerToHide 时再次点击关闭', async ({ page }) => {
+    await page.goto('/');
+    const plain = page.getByRole('button', { name: 'Popover motion 关闭示例触发器' });
+    await plain.click();
+    await plain.click();
+    await expect(page.locator('.lotus-popover', { hasText: 'motion 关闭' })).toBeVisible();
+    await page.mouse.click(5, 5);
+
+    const toggle = page.getByRole('button', { name: 'Popover clickTriggerToHide 示例触发器' });
+    await toggle.click();
+    const card = page.locator('.lotus-popover', { hasText: 'clickTriggerToHide 卡片' });
+    await expect(card).toBeVisible();
+    await toggle.click();
+    await expect(card).toHaveCount(0, { timeout: 1000 });
+  });
+
+  test('contentClassName/arrowStyle/ArrowDown 移入浮层/afterClose', async ({ page }) => {
+    await page.goto('/');
+    const trigger = page.getByRole('button', { name: 'Popover afterClose 示例触发器' });
+    await trigger.click();
+    const card = page.locator('.lotus-popover.popover-custom-content');
+    await expect(card).toBeVisible();
+    const arrow = card.locator('.lotus-popover-arrow');
+    await expect(arrow).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+    await expect(arrow).toHaveCSS('border-top-color', 'rgb(0, 0, 255)');
+
+    await trigger.press('ArrowDown');
+    await expect(page.getByRole('button', { name: 'Popover 浮层按钮' })).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(card).toHaveCount(0, { timeout: 1000 });
+    await expect(page.getByTestId('popover-after-close-count')).toHaveText('afterClose:1');
   });
 });

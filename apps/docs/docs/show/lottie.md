@@ -29,7 +29,7 @@ import { Lottie } from '@lotus/ripple';
 | getAnimationInstance | 拿到 `lottie-web` 动画实例的回调，用于命令式控制播放 | `(instance: AnimationItem \| null) => void` | 无 |
 | getLottie | 拿到 `lottie-web` 库本身的回调 | `(lottiePKG) => void` | 无 |
 | height | 容器高度 | string | 无 |
-| params | 加载参数（`path`/`animationData` 等，透传给 `lottie-web` 的 `loadAnimation`） | `LottieLoadParams` | 必填 |
+| params | 加载参数（`path`/`animationData` 等，透传给 `lottie-web` 的 `loadAnimation`）；需要运行时切换动画时传 `track()` 容器，变化后自动销毁旧实例并重新加载 | `MaybeTracked<LottieLoadParams>` | 必填 |
 | style | 自定义样式 | object | 无 |
 | width | 容器宽度 | string | 无 |
 

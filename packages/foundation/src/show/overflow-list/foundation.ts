@@ -53,3 +53,22 @@ export function estimateMaxRenderCount(containerWidth: number, itemCount: number
   if (containerWidth <= 0) return 0;
   return Math.min(itemCount, Math.floor(containerWidth / MINIMUM_ITEM_WIDTH));
 }
+
+export type OverflowListRenderMode = 'collapse' | 'scroll';
+
+/**
+ * scroll 模式的溢出项（对齐 Semi getOverflowItem）：第一个可见项之前的是开头溢出，
+ * 最后一个可见项之后的是末尾溢出。没有任何可见项时结果不可靠（布局未就绪或列表不在视口内），
+ * 返回 null，由调用方沿用上一次结果避免闪烁。
+ */
+export function computeScrollOverflow<T>(
+  items: T[],
+  keys: string[],
+  visibleState: Map<string, boolean>,
+): [T[], T[]] | null {
+  const flags = keys.map((key) => visibleState.get(key) === true);
+  const start = flags.indexOf(true);
+  const end = flags.lastIndexOf(true);
+  if (start < 0 || end < 0) return null;
+  return [items.slice(0, start), items.slice(end + 1)];
+}

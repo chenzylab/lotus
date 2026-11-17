@@ -21,6 +21,14 @@ Ripple 没有 ref 转发到自定义实例的机制，改用 `getCropperApi` 回
 ../../src/demos/show/cropper/basic.tsrx
 ```
 
+### 实时预览
+
+`preview` 返回一个容器元素，组件会往里插入一张跟随裁切框、缩放和旋转实时变化的预览图；容器按裁切框比例自动收缩宽或高。
+
+```tsrx demo
+../../src/demos/show/cropper/preview.tsrx
+```
+
 ## API 参考
 
 | 属性 | 说明 | 类型 | 默认值 |
@@ -28,13 +36,17 @@ Ripple 没有 ref 转发到自定义实例的机制，改用 `getCropperApi` 回
 | aria-label | 设置 aria-label 属性 | string | - |
 | aspectRatio | 受控的裁切框宽高比 | number | - |
 | class | 类名 | string | - |
+| cropperBoxCls | 裁切框的类名 | string | - |
+| cropperBoxStyle | 裁切框的样式 | object | - |
 | defaultAspectRatio | 非受控模式下的默认宽高比 | number | `1` |
 | fill | 裁切框外遮罩颜色 | string | `'rgba(0,0,0,0)'` |
 | getCropperApi | 获取命令式 API（`getCropperCanvas`） | `(api: CropperApi) => void` | - |
+| imgProps | 透传给图片元素的属性 | object | - |
 | maxZoom | 最大缩放倍数 | number | `3` |
 | minZoom | 最小缩放倍数 | number | `0.1` |
 | onCrop | 裁切框/缩放/旋转任一变化后即时触发，携带一次性算好的 canvas（Semi 没有声明式裁切回调，这是 lotus 主动新增的能力） | `(canvas: HTMLCanvasElement) => void` | - |
 | onZoomChange | 缩放变化时的回调 | `(zoom: number) => void` | - |
+| preview | 实时预览容器 | `() => HTMLElement \| null` | - |
 | rotate | 旋转角度（度） | number | `0` |
 | shape | 裁切框形状 | `'rect' \| 'round' \| 'roundRect'` | `'rect'` |
 | showResizeBox | 是否显示裁切框缩放手柄 | boolean | `true` |

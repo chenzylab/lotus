@@ -3,6 +3,7 @@ import { IconClose } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { Avatar } from '../avatar/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type TagColor =
     | 'amber' | 'blue' | 'cyan' | 'green' | 'grey' | 'indigo' | 'lightBlue' | 'lightGreen'
@@ -21,8 +22,8 @@ export interface TagProps {
     type?: TagType;
     /** 标签外观形状：`square`（默认，方角）或 `circle`（胶囊形，完全圆角）。 */
     shape?: TagShape;
-    closable?: boolean;
-    visible?: boolean;
+    closable?: MaybeTracked<boolean>;
+    visible?: MaybeTracked<boolean>;
     /** AI 多彩风格（对齐 Semi `colorful`），生效时忽略 `color` 语义色，改用 AI 渐变色系。 */
     colorful?: boolean;
     /** 配合 `colorful` 使用：是否用渐变色而非纯色（对齐 Semi `gradient`），单独设置无效果。 */
@@ -44,14 +45,14 @@ export interface TagProps {
     'aria-label'?: string;
 }
 
-export function Tag(&{
+export function Tag({
     children,
     tagKey,
     size = 'default',
     color = 'grey',
     type = 'light',
     shape = 'square',
-    closable = false,
+    closable: closableProp = false,
     visible: visibleProp,
     colorful = false,
     gradient = false,
@@ -68,14 +69,15 @@ export function Tag(&{
     class: className,
     'aria-label': ariaLabel,
 }: TagProps) @{
+    const closable = track(() => !!resolveProp(closableProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isControlledVisible = visibleProp !== undefined;
-    let &[internalVisible] = track<boolean>(true);
-    let &[visible] = track<boolean>(() => (isControlledVisible ? !!visibleProp : internalVisible));
+    const internalVisible = track<boolean>(true);
+    const visible = track<boolean>(() => (isControlledVisible ? !!resolveProp(visibleProp) : internalVisible.value));
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-tag',
             `lotus-tag-${type}`,
@@ -93,12 +95,12 @@ export function Tag(&{
     // clickable 决定是否需要键盘可达性（role=button + tabIndex + 键盘事件）：
     // 对齐 Semi 只在真的可交互（有 onClick 或 closable）时才把 Tag 纳入 Tab
     // 序，纯展示用的 Tag 不应该抢占键盘焦点。
-    const clickable = onClick !== undefined || closable;
+    const clickable = track(() => onClick !== undefined || closable.value);
 
     function handleClose(event: MouseEvent | KeyboardEvent) {
         event.stopPropagation();
         if (!isControlledVisible) {
-            internalVisible = false;
+            internalVisible.value = false;
         }
         onClose?.(children, event, tagKey);
     }
@@ -110,7 +112,7 @@ export function Tag(&{
         switch (event.key) {
             case 'Backspace':
             case 'Delete':
-                if (closable) {
+                if (closable.value) {
                     event.preventDefault();
                     handleClose(event);
                 }
@@ -127,16 +129,17 @@ export function Tag(&{
     }
 
     <>
-        @if (visible) {
+        @if (visible.value) {
             <div
-                class={classes}
+                class={classes.value}
                 style={{ ...style, '--lotus-tag-color': colorful || color === 'white' ? '' : `var(--lotus-color-tag-${kebabCase(color)})` }}
                 onClick={onClick}
                 onMouseEnter={onMouseEnter}
-                aria-label={ariaLabel}
-                role={clickable ? 'button' : undefined}
-                tabIndex={clickable ? (tabIndex ?? 0) : tabIndex}
-                onKeyDown={clickable ? handleKeyDown : onKeyDown}
+                aria-label={ariaLabel ?? (closable.value && typeof children === 'string' ? locale.value.Tag.closable(children) : undefined)}
+                role={clickable.value ? 'button' : undefined}
+                tabIndex={clickable.value ? (tabIndex ?? 0) : tabIndex}
+                aria-keyshortcuts={closable.value ? 'Backspace Delete' : undefined}
+                onKeyDown={clickable.value ? handleKeyDown : onKeyDown}
             >
                 @if (prefixIcon) {
                     <span class="lotus-tag-prefix-icon">
@@ -149,20 +152,17 @@ export function Tag(&{
                     </span>
                 }
                 <span class="lotus-tag-content">{children}</span>
-                @if (suffixIcon && !closable) {
+                @if (suffixIcon && !closable.value) {
                     <span class="lotus-tag-suffix-icon">
                         {suffixIcon}
                     </span>
                 }
-                @if (closable) {
-                    <button
-                        type="button"
-                        class="lotus-tag-close"
-                        aria-label={locale.Tag.close}
-                        onClick={handleClose}
-                    >
+                @if (closable.value) {
+                    // 对齐 Semi：关闭图标不是独立按钮（Tag 本身已是 role=button，再嵌按钮构成嵌套交互），
+                    // 键盘用户在 Tag 上按 Backspace/Delete 关闭，见 aria-keyshortcuts
+                    <span class="lotus-tag-close" aria-hidden="true" onClick={handleClose}>
                         <IconClose />
-                    </button>
+                    </span>
                 }
             </div>
         }

@@ -17,7 +17,7 @@ test.describe('Sidebar', () => {
     await expect(page.locator('.lotus-sidebar-container')).toHaveClass(/lotus-sidebar-container-visible/);
 
     await page.locator('.lotus-sidebar-close').click();
-    await expect(page.locator('.lotus-sidebar-container')).not.toHaveClass(/lotus-sidebar-container-visible/);
+    await expect(page.locator('.lotus-sidebar-container')).not.toBeVisible();
   });
 
   test('打开代码详情：显示返回按钮 + JsonViewer（isJson=true 的 CodeItem）', async ({ page }) => {
@@ -68,6 +68,9 @@ test.describe('Sidebar', () => {
     await page.locator('button', { hasText: '打开主视图' }).click();
 
     const container = page.locator('.lotus-sidebar-container');
+    // 等进场滑入动画结束再量手柄位置
+    await expect(container).toHaveClass(/lotus-sidebar-container-visible/);
+    await expect.poll(() => container.evaluate((el) => getComputedStyle(el).transform)).toMatch(/^(none|matrix\(1, 0, 0, 1, 0, 0\))$/);
     const before = await container.evaluate((el) => el.getBoundingClientRect().width);
 
     const handle = page.locator('.lotus-sidebar-container-resize-handle');
@@ -81,5 +84,14 @@ test.describe('Sidebar', () => {
 
     const after = await container.evaluate((el) => el.getBoundingClientRect().width);
     expect(after).toBeGreaterThan(before);
+  });
+
+  test('关闭后退场动画结束即卸载面板（回归：transitionend 曾挂在不做过渡的内层，面板永不卸载）', async ({ page }) => {
+    await page.goto('/');
+    await page.locator('button', { hasText: '打开主视图' }).click();
+    const container = page.locator('.lotus-sidebar-container');
+    await expect(container).toHaveClass(/lotus-sidebar-container-visible/);
+    await page.keyboard.press('Escape');
+    await expect(container).toHaveCount(0);
   });
 });

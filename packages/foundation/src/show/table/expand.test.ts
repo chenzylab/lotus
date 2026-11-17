@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { flattenRows, toggleExpandedRow } from './expand.js';
+import { flattenRows, toggleExpandedRow, collectAllExpandableRowKeys } from './expand.js';
 
 describe('flattenRows', () => {
   it('无展开：只返回顶层行', () => {
@@ -91,5 +91,28 @@ describe('toggleExpandedRow', () => {
 
   it('已展开 -> 收起', () => {
     expect(toggleExpandedRow(new Set(['a']), 'a')).toEqual(new Set());
+  });
+});
+
+describe('collectAllExpandableRowKeys', () => {
+  it('只收集有子节点的行 key，叶子节点不收集', () => {
+    const data = [
+      { id: 'a', children: [{ id: 'a1' }, { id: 'a2' }] },
+      { id: 'b' },
+    ];
+    const keys = collectAllExpandableRowKeys(data, (r: any) => r.id, 'children');
+    expect(keys).toEqual(['a']);
+  });
+
+  it('多层嵌套：每一层含子节点的行都收集', () => {
+    const data = [
+      { id: 'a', children: [{ id: 'a1', children: [{ id: 'a1a' }] }] },
+    ];
+    const keys = collectAllExpandableRowKeys(data, (r: any) => r.id, 'children');
+    expect(keys).toEqual(['a', 'a1']);
+  });
+
+  it('无数据返回空数组', () => {
+    expect(collectAllExpandableRowKeys([], (r: any) => r.id, 'children')).toEqual([]);
   });
 });

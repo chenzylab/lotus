@@ -4,6 +4,7 @@ import { Popover } from '../../show/popover/index.tsrx';
 import { Tooltip } from '../../show/tooltip/index.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { BreadcrumbRoute, NormalizedRoute } from '@lotus/foundation/navigation/breadcrumb';
 export type BreadcrumbMoreType = 'default' | 'popover';
@@ -19,7 +20,7 @@ export interface BreadcrumbProps {
     /** 路由信息，由路由对象或字符串组成的数组。lotus 版本只支持 `routes` 声明式模式——
      * Ripple 没有 children 反射能力，做不到 Semi 的 `<Breadcrumb.Item>` children 模式，
      * 这是在 Ripple 约束下的诚实设计取舍（routes 模式本身也是 Semi 官方推荐且完整支持的用法）。 */
-    routes?: Array<BreadcrumbRoute | string>;
+    routes?: MaybeTracked<Array<BreadcrumbRoute | string>>;
     /** 是否紧凑显示（更小字号/间距），默认 true。 */
     compact?: boolean;
     /** 自定义分隔符，默认 `/`。 */
@@ -27,7 +28,7 @@ export interface BreadcrumbProps {
     /** 超出多少级自动折叠，默认 4。 */
     maxItemCount?: number;
     /** 指定哪一项是"当前页"（`aria-current="page"` + 高亮样式），默认最后一项。 */
-    activeIndex?: number;
+    activeIndex?: MaybeTracked<number>;
     /** 是否超出 maxItemCount 后自动折叠，默认 true。 */
     autoCollapse?: boolean;
     /** 省略号区域渲染类型，`default` 显示省略号图标点击展开，`popover` 悬浮展示折叠项列表。 */
@@ -53,7 +54,7 @@ function truncateMiddle(name: string, visibleChars: number): string {
     return `${name.slice(0, half)}...${name.slice(name.length - half)}`;
 }
 
-function BreadcrumbLabel(&{ name, showTooltip }: { name: string; showTooltip: boolean | BreadcrumbShowTooltipOptions }) {
+function BreadcrumbLabel({ name, showTooltip }: { name: string; showTooltip: boolean | BreadcrumbShowTooltipOptions }) {
     if (!showTooltip) {
         return <span>{name}</span>;
     }
@@ -74,12 +75,12 @@ function BreadcrumbLabel(&{ name, showTooltip }: { name: string; showTooltip: bo
     </Tooltip>;
 }
 
-export function Breadcrumb(&{
-    routes = [],
+export function Breadcrumb({
+    routes: routesProp = [],
     compact = true,
     separator = '/',
     maxItemCount = 4,
-    activeIndex,
+    activeIndex: activeIndexProp,
     autoCollapse = true,
     moreType = 'default',
     renderMore,
@@ -90,26 +91,28 @@ export function Breadcrumb(&{
     class: className,
     onClick,
 }: BreadcrumbProps) @{
+    const routes = track(() => resolveProp(routesProp));
+    const activeIndex = track(() => resolveProp(activeIndexProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[state] = track<BreadcrumbState>({ collapseExpanded: false });
+    const state = track<BreadcrumbState>({ collapseExpanded: false });
 
     const foundation = new BreadcrumbFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<BreadcrumbState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<BreadcrumbState>) => { state.value = { ...state.value, ...patch }; },
     });
 
-    let &[normalizedRoutes] = track<NormalizedRoute[]>(() => BreadcrumbFoundation.normalizeRoutes(routes));
-    let &[collapsedRange] = track<[number, number] | null>(() =>
-        BreadcrumbFoundation.computeCollapse(normalizedRoutes, maxItemCount, autoCollapse, state.collapseExpanded).collapsedRange,
+    const normalizedRoutes = track<NormalizedRoute[]>(() => BreadcrumbFoundation.normalizeRoutes(routes.value));
+    const collapsedRange = track<[number, number] | null>(() =>
+        BreadcrumbFoundation.computeCollapse(normalizedRoutes.value, maxItemCount, autoCollapse, state.value.collapseExpanded).collapsedRange,
     );
     // 预先摊平成单层展示列表（不含 @for 内部条件跳过），避免 keyed-diff 在折叠态
     // 切换时顺序错乱——完整踩坑记录见 foundation 侧 buildDisplayItems 的注释。
-    let &[displayItems] = track(() => {
-        const range = collapsedRange;
-        const restRoutes = range ? normalizedRoutes.slice(range[0], range[1] + 1) : [];
-        return BreadcrumbFoundation.buildDisplayItems(normalizedRoutes, range, restRoutes, activeIndex);
+    const displayItems = track(() => {
+        const range = collapsedRange.value;
+        const restRoutes = range ? normalizedRoutes.value.slice(range[0], range[1] + 1) : [];
+        return BreadcrumbFoundation.buildDisplayItems(normalizedRoutes.value, range, restRoutes, activeIndex.value);
     });
 
     const classes = ['lotus-breadcrumb', compact ? 'lotus-breadcrumb-compact' : 'lotus-breadcrumb-loose', className ?? '']
@@ -121,9 +124,9 @@ export function Breadcrumb(&{
     }
 
     <>
-        <nav class={classes} style={style} aria-label={ariaLabel ?? locale.Breadcrumb.navLabel}>
+        <nav class={classes} style={style} aria-label={ariaLabel ?? locale.value.Breadcrumb.navLabel}>
             <ol class="lotus-breadcrumb-list">
-                @for (const item of displayItems; key item.type === 'more' ? 'collapse-more' : `item-${item.index}`) {
+                @for (const item of displayItems.value; key item.type === 'more' ? 'collapse-more' : `item-${item.index}`) {
                     @if (item.type === 'more') {
                         <li class="lotus-breadcrumb-item-wrap">
                             @if (renderMore) {
@@ -144,7 +147,7 @@ export function Breadcrumb(&{
                                         <span
                                             role="button"
                                             tabIndex={0}
-                                            aria-label={locale.Breadcrumb.expandEllipsis}
+                                            aria-label={locale.value.Breadcrumb.expandEllipsis}
                                             class="lotus-breadcrumb-item lotus-breadcrumb-item-more"
                                         >
                                             •••
@@ -154,7 +157,7 @@ export function Breadcrumb(&{
                                     <span
                                         role="button"
                                         tabIndex={0}
-                                        aria-label={locale.Breadcrumb.expandEllipsis}
+                                        aria-label={locale.value.Breadcrumb.expandEllipsis}
                                         class="lotus-breadcrumb-item lotus-breadcrumb-item-more"
                                         onClick={() => foundation.toggleExpand()}
                                         onKeyDown={(event: KeyboardEvent) => { if (event.key === 'Enter') foundation.toggleExpand(); }}
@@ -285,12 +288,12 @@ export function Breadcrumb(&{
                 font-size: var(--lotus-font-body-size);
             }
 
-            .lotus-breadcrumb-label {
+            .lotus-breadcrumb :global(.lotus-breadcrumb-label) {
                 display: inline-block;
                 vertical-align: bottom;
             }
 
-            .lotus-breadcrumb-label-truncate-end {
+            .lotus-breadcrumb :global(.lotus-breadcrumb-label-truncate-end) {
                 overflow: hidden;
                 text-overflow: ellipsis;
                 white-space: nowrap;

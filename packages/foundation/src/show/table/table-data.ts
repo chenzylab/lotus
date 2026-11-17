@@ -25,7 +25,14 @@ export interface ColumnDef<T = any> {
   fixed?: FixedSide;
   align?: Align;
   className?: string;
-  render?: (text: any, record: T, index: number) => any;
+  /** 第 4 参数 RenderOptions 对齐 Semi render 签名——普通场景可忽略，
+   * expandIcon/isHovering 始终提供，selection/indentText 只在 useFullRender
+   * 开启时才有值（对齐 Semi：useFullRender 只影响 renderOptions 是否携带
+   * 这两个额外字段，不改变 render 本身的调用签名）。 */
+  render?: (text: any, record: T, index: number, options: RenderOptions) => any;
+  /** 单元格是否需要 selection/indentText 额外上下文（对齐 Semi useFullRender，
+   * 默认 false 时 renderOptions 不携带这两个字段）。 */
+  useFullRender?: boolean;
   sorter?: boolean | ((a: T, b: T) => number);
   sortOrder?: SortOrder;
   defaultSortOrder?: SortOrder;
@@ -39,6 +46,22 @@ export interface ColumnDef<T = any> {
   resize?: boolean;
   minWidth?: number;
   maxWidth?: number;
+  /** 返回该列每个数据单元格的自定义 props（对齐 Semi OnCell）。className 与
+   * 内置 class 叠加，style 浅合并（自定义 key 覆盖同名内置 key），其余属性
+   * （onClick 等事件/data-* 等）直接透传。 */
+  onCell?: (record: T, rowIndex: number) => Record<string, any> | undefined;
+  /** 返回该列表头单元格的自定义 props（对齐 Semi OnHeaderCell），合并规则同 onCell。 */
+  onHeaderCell?: (columnIndex: number) => Record<string, any> | undefined;
+}
+
+/** render 第 4 参数（对齐 Semi RenderOptions）。 */
+export interface RenderOptions {
+  expandIcon?: any;
+  isHovering: boolean;
+  /** 仅 column.useFullRender 开启时提供（对齐 Semi）。 */
+  selection?: any;
+  /** 仅 column.useFullRender 开启时提供（对齐 Semi）。 */
+  indentText?: any;
 }
 
 /** 取一列的稳定标识：优先 key，否则退回 dataIndex（对齐 Semi getColumnKey）。 */

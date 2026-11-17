@@ -3,6 +3,7 @@ import { FormFoundation, type FormState, type FormValues, type FormErrors, type 
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { FormContext, type LabelPosition, type FormLayout } from './form-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { FormRule, FormMessages } from '@lotus/foundation/input/form';
 export type { FormValues, FormErrors } from '@lotus/foundation/input/form';
@@ -39,7 +40,7 @@ export interface FormProps {
   /** 表单初始值（仅在 Form 挂载时消费一次），例如 `{ username: 'semi' }`。
    * 各 Field 的 `initValue` 优先级高于此处对应字段的值。 */
   initValues?: FormValues;
-  disabled?: boolean;
+  disabled?: MaybeTracked<boolean>;
   /** 统一配置 Field 中 label 的位置，可选 'top'/'left'。 */
   labelPosition?: LabelPosition;
   labelWidth?: string | number;
@@ -63,9 +64,9 @@ export interface FormProps {
   class?: string;
 }
 
-export function Form(&{
+export function Form({
     initValues = {},
-    disabled = false,
+    disabled: disabledProp = false,
     labelPosition = 'top',
     labelWidth,
     layout = 'vertical',
@@ -80,14 +81,14 @@ export function Form(&{
     class: className,
 }: FormProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
-    let &[messages] = track<FormMessages>(() => locale.Form);
+    const locale = track(() => localeTracked?.value ?? zhCN);
+    const messages = track<FormMessages>(() => locale.value.Form);
 
-    let &[state] = track<FormState>({ values: { ...initValues }, errors: {}, touched: {}, validating: {} });
+    const state = track<FormState>({ values: { ...initValues }, errors: {}, touched: {}, validating: {} });
 
     const foundation = new FormFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<FormState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<FormState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     let rootNode: HTMLElement | null = null;
@@ -98,25 +99,25 @@ export function Form(&{
     }
 
     function scrollToError(options?: ScrollIntoViewOptions) {
-        const errors = untrack(() => state).errors;
+        const errors = untrack(() => state.value).errors;
         const firstErrorField = Object.keys(errors).find((field) => errors[field]);
         if (firstErrorField) scrollToField(firstErrorField, options);
     }
 
     const formApi: FormApi = {
-        getValues: () => untrack(() => state).values,
+        getValues: () => untrack(() => state.value).values,
         getValue: (field: string) => foundation.getValue(field),
         setValue: (field: string, value: unknown) => foundation.setValue(field, value, onValueChange),
         setValues: (values: FormValues) => {
             Object.entries(values).forEach(([field, value]) => foundation.setValue(field, value, onValueChange));
         },
         validate: (fields?: string[]) => {
-            const currentMessages = untrack(() => messages);
+            const currentMessages = untrack(() => messages.value);
             if (!fields) return foundation.validateAll(currentMessages);
             return Promise.all(fields.map((field) => foundation.validateField(field, currentMessages))).then(() => {
                 const errors: FormErrors = {};
                 fields.forEach((field) => {
-                    const error = untrack(() => state).errors[field];
+                    const error = untrack(() => state.value).errors[field];
                     if (error) errors[field] = error;
                 });
                 return errors;
@@ -125,7 +126,7 @@ export function Form(&{
         submitForm: () => foundation.submit(onSubmit, (errors, values) => {
             onSubmitFail?.(errors, values);
             if (autoScrollToError) scrollToError();
-        }, untrack(() => messages)),
+        }, untrack(() => messages.value)),
         reset: () => foundation.reset(onReset),
         getInitValues: () => foundation.getInitValues(),
         getInitValue: (field: string) => foundation.getInitValue(field),
@@ -144,20 +145,20 @@ export function Form(&{
     // error 的字段重新跑一次校验——只有已存在错误的字段才需要重算，避免
     // 每次切换 locale 都对全部字段做一次不必要的重复校验。
     effect(() => {
-        const currentMessages = messages;
-        const fieldsWithError = Object.keys(untrack(() => state).errors).filter((field) => untrack(() => state).errors[field]);
+        const currentMessages = messages.value;
+        const fieldsWithError = Object.keys(untrack(() => state.value).errors).filter((field) => untrack(() => state.value).errors[field]);
         fieldsWithError.forEach((field) => {
             foundation.validateField(field, currentMessages);
         });
     });
 
-    let &[, contextTracked] = track(() => ({
-        state,
+    const contextTracked = track(() => ({
+        state: state.value,
         foundation,
-        disabled,
+        disabled: !!resolveProp(disabledProp),
         labelPosition,
         labelWidth,
-        messages,
+        messages: messages.value,
         onValueChange,
     }));
     FormContext.set(contextTracked);
@@ -167,7 +168,7 @@ export function Form(&{
         foundation.submit(onSubmit, (errors, values) => {
             onSubmitFail?.(errors, values);
             if (autoScrollToError) scrollToError();
-        }, untrack(() => messages));
+        }, untrack(() => messages.value));
     };
 
     const handleReset = (event: Event) => {
@@ -175,13 +176,13 @@ export function Form(&{
         foundation.reset(onReset);
     };
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         ['lotus-form', `lotus-form-${layout}`, className ?? ''].filter(Boolean).join(' '),
     );
 
     <>
     <form
-        class={classes}
+        class={classes.value}
         style={style}
         onSubmit={handleSubmit}
         onReset={handleReset}

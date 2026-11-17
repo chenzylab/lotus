@@ -1,4 +1,4 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     TreeSelectFoundation,
     buildKeyEntities,
@@ -28,6 +28,7 @@ import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { Popover } from '../../show/popover/index.tsrx';
 import { Checkbox } from '../checkbox/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type TreeSelectSize = 'large' | 'default' | 'small';
 export type TreeSelectValidateStatus = 'default' | 'warning' | 'error';
@@ -35,17 +36,17 @@ export type { TreeSelectCheckRelation };
 export type { TreeNodeData };
 
 export interface TreeSelectProps {
-    treeData?: TreeNodeData[];
+    treeData?: MaybeTracked<TreeNodeData[]>;
     /** 自定义字段名映射，适配字段名不是 key/label/value/children/disabled/isLeaf
      * 的数据源（对齐 Semi Tree/TreeSelect `keyMaps`）。 */
     keyMaps?: KeyMapProps;
-    value?: string | string[];
+    value?: MaybeTracked<string | string[]>;
     defaultValue?: string | string[];
     multiple?: boolean;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     placeholder?: any;
     size?: TreeSelectSize;
-    validateStatus?: TreeSelectValidateStatus;
+    validateStatus?: MaybeTracked<TreeSelectValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
     position?: FloatingPosition;
@@ -57,7 +58,7 @@ export interface TreeSelectProps {
     leafOnly?: boolean;
     /** 多选标签超出该数量后折叠为 "+N"。 */
     maxTagCount?: number;
-    expandedKeys?: string[];
+    expandedKeys?: MaybeTracked<string[]>;
     defaultExpandedKeys?: string[];
     defaultExpandAll?: boolean;
     autoExpandParent?: boolean;
@@ -155,15 +156,22 @@ function toKeyArray(value: string | string[] | undefined): string[] {
 interface TreeSelectNodeItemProps {
     node: FlatTreeNode;
     multiple: boolean;
-    selected: boolean;
-    checked: boolean;
-    halfChecked: boolean;
-    expanded: boolean;
-    active?: boolean;
-    id?: string;
-    loading: boolean;
+    /** `selected`/`checked`/`halfChecked`/`expanded`/`active` 必须传
+     * `Tracked<boolean>` 容器本身而非解出的 `.value`——这几个字段依赖父组件
+     * `state`/`activeIndex` 后续变化持续更新，而 Ripple 的自定义组件 props
+     * 只在挂载时捕获一次普通值，不会响应父组件重渲染（真机复现：多选勾选
+     * 父节点后，已挂载的父节点行 checkbox 不会勾上，但之后因勾选而新展开
+     * 出来的子节点却能正确显示勾选态——因为新挂载实例才会拿到最新值）。
+     * 详见 `feedback_ripple_tracked_prop_must_pass_container` 记录。 */
+    selected: Tracked<boolean>;
+    checked: Tracked<boolean>;
+    halfChecked: Tracked<boolean>;
+    expanded: Tracked<boolean>;
+    active: Tracked<boolean>;
+    id?: MaybeTracked<string>;
+    loading: Tracked<boolean>;
     loadData: boolean;
-    disabled: boolean;
+    disabled: MaybeTracked<boolean>;
     renderLabel?: (label: any, node: TreeNodeData) => any;
     renderFullLabel?: (props: { level: number; className: string; onExpand: (e: MouseEvent) => void; onClick: (e: MouseEvent) => void; expandIcon: any; checkStatus: { checked: boolean; halfChecked: boolean }; data: TreeNodeData; onCheck?: (e: MouseEvent) => void }) => any;
     expandAction: 'click' | 'doubleClick' | false;
@@ -177,14 +185,14 @@ interface TreeSelectNodeItemProps {
  * （对齐 Select/Cascader 已验证的同一模式）。`active` 是键盘导航的虚拟
  * 焦点（aria-activedescendant 模式），与 `selected`/`checked` 这类真正
  * 的选中态是两回事。 */
-function TreeSelectNodeItem(&{
+function TreeSelectNodeItem({
     node,
     multiple,
     selected,
     checked,
     halfChecked,
     expanded,
-    active = false,
+    active,
     id,
     loading,
     loadData,
@@ -197,7 +205,7 @@ function TreeSelectNodeItem(&{
     onToggleExpand,
     onSelectNode,
 }: TreeSelectNodeItemProps) @{
-    const nodeClassName = ['lotus-tree-select-node', !multiple && selected ? 'lotus-tree-select-node-selected' : '', active ? 'lotus-tree-select-node-active' : '', node.disabled ? 'lotus-tree-select-node-disabled' : ''].filter(Boolean).join(' ');
+    const nodeClassName = track<string>(() => ['lotus-tree-select-node', !multiple && selected.value ? 'lotus-tree-select-node-selected' : '', active.value ? 'lotus-tree-select-node-active' : '', node.disabled ? 'lotus-tree-select-node-disabled' : ''].filter(Boolean).join(' '));
 
     function handleExpandClick(event: MouseEvent) {
         event.stopPropagation();
@@ -225,34 +233,34 @@ function TreeSelectNodeItem(&{
     <>
     {renderFullLabel ? renderFullLabel({
         level: node.level,
-        className: nodeClassName,
+        className: nodeClassName.value,
         onExpand: handleExpandClick,
         onClick: handleRowClick,
         expandIcon: expandIcon ?? <IconChevronRight />,
-        checkStatus: { checked, halfChecked },
+        checkStatus: { checked: checked.value, halfChecked: halfChecked.value },
         data: node.data,
         onCheck: multiple ? () => onSelectNode(node.key, node.data) : undefined,
     }) : (
     <div
-        id={id}
+        id={resolveProp(id)}
         role="treeitem"
-        aria-selected={!multiple && selected}
+        aria-selected={!multiple && selected.value}
         aria-disabled={node.disabled}
-        aria-expanded={node.hasChildren ? expanded : undefined}
-        class={nodeClassName}
+        aria-expanded={node.hasChildren ? expanded.value : undefined}
+        class={nodeClassName.value}
         style={{ paddingLeft: `${node.level * 20}px` }}
         onDblClick={expandAction === 'doubleClick' ? handleRowDoubleClickExpand : undefined}
     >
         @if (!node.isLeaf || loadData) {
             <span
-                class={['lotus-tree-select-switcher', expanded ? 'lotus-tree-select-switcher-expanded' : ''].filter(Boolean).join(' ')}
+                class={['lotus-tree-select-switcher', expanded.value ? 'lotus-tree-select-switcher-expanded' : ''].filter(Boolean).join(' ')}
                 onClick={handleExpandClick}
             >
                 {typeof expandIcon === 'function' ? (
-                    expandIcon({ onClick: handleExpandClick, className: 'lotus-tree-select-switcher-icon', expanded })
+                    expandIcon({ onClick: handleExpandClick, className: 'lotus-tree-select-switcher-icon', expanded: expanded.value })
                 ) : expandIcon ? (
                     expandIcon
-                ) : loading ? (
+                ) : loading.value ? (
                     <span class="lotus-tree-select-switcher-loading"><IconLoading /></span>
                 ) : (
                     <IconChevronRight />
@@ -264,7 +272,7 @@ function TreeSelectNodeItem(&{
 
         @if (multiple) {
             <span class="lotus-tree-select-node-checkbox" onClick={(event: MouseEvent) => event.stopPropagation()}>
-                <Checkbox checked={checked} indeterminate={halfChecked} disabled={disabled || node.disabled} onChange={() => onSelectNode(node.key, node.data)} />
+                <Checkbox checked={checked} indeterminate={halfChecked} disabled={track(() => !!resolveProp(disabled) || !!node.disabled)} onChange={() => onSelectNode(node.key, node.data)} />
             </span>
         }
 
@@ -375,16 +383,16 @@ function TreeSelectNodeItem(&{
  * 踩坑 #74 的教训——`foundation.method()` 内部用 `untrack()` 包裹的
  * `getState()` 会阻断 track() 的响应式依赖追踪）。
  */
-export function TreeSelect(&{
-    treeData = [],
+export function TreeSelect({
+    treeData: treeDataProp = [],
     keyMaps,
-    value,
+    value: valueProp,
     defaultValue,
     multiple = false,
-    disabled = false,
+    disabled: disabledProp = false,
     placeholder,
     size = 'default',
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
     position = 'bottomLeft',
@@ -443,23 +451,45 @@ export function TreeSelect(&{
     style,
     class: className,
 }: TreeSelectProps) @{
+    const treeData = track(() => resolveProp(treeDataProp));
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
+    const expandedKeys = track(() => resolveProp(expandedKeysProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[entities] = track<KeyEntities>(() => buildKeyEntities(treeData, keyMaps));
+    // 注意：这里必须传入已经算好的值（而非 `() => ...` 函数形式）——
+    // `track(fn)` 单参数函数重载创建的是只读 Derived，下方 loadData 异步
+    // 加载完子节点后需要手动 `entities.value = buildKeyEntities(...)`
+    // 强制刷新（因为 treeData 是外部 prop 不是 track，loadData 直接 mutate
+    // 了 treeData 内部某个节点的 children，引用不变，这个 derived 即使是
+    // 函数形式也不会自动感知这次 mutation），若仍用函数形式初始化，这次
+    // 手动赋值会在开发模式下触发 Ripple 的 "Writing to a read-only
+    // derived" 警告且不生效（真机复现：异步加载子节点后展开的新子节点
+    // 列表不会真正更新，entities 索引静默停留在加载前的旧值）。传非函数
+    // 值才会落进 `track(value)` 重载，得到可写的 `Tracked<V>`。
+    const entities = track<KeyEntities>(buildKeyEntities(treeData.value, keyMaps));
+    // 外部 treeData 变化（MaybeTracked）时重建索引；loadData 场景仍通过下方手动赋值刷新。
+    let treeDataSeen = false;
+    effect(() => {
+        const data = treeData.value;
+        if (!treeDataSeen) { treeDataSeen = true; return; }
+        untrack(() => { entities.value = buildKeyEntities(data, keyMaps); });
+    });
 
-    const isValueControlled = value !== undefined;
+    const isValueControlled = valueProp !== undefined;
     const isExpandControlled = expandedKeysProp !== undefined;
 
     function computeInitialExpanded(ents: KeyEntities): Set<string> {
-        if (isExpandControlled) return calcExpandedKeys(expandedKeysProp!, ents, autoExpandParent);
+        if (isExpandControlled) return calcExpandedKeys(untrack(() => expandedKeys.value)!, ents, autoExpandParent);
         if (defaultExpandAll) return calcAllExpandedKeys(ents);
         if (defaultExpandedKeys) return calcExpandedKeys(defaultExpandedKeys, ents, autoExpandParent);
         return new Set<string>();
     }
 
-    const initialEntities = buildKeyEntities(treeData, keyMaps);
-    const initialCheckedSource = multiple ? (isValueControlled ? value : defaultValue) : undefined;
+    const initialEntities = buildKeyEntities(treeData.value, keyMaps);
+    const initialCheckedSource = multiple ? (isValueControlled ? value.value : defaultValue) : undefined;
     const initialCascade = initialCheckedSource !== undefined
         ? calcCheckedKeys(toKeyArray(initialCheckedSource), initialEntities)
         : { checkedKeys: new Set<string>(), halfCheckedKeys: new Set<string>() };
@@ -467,10 +497,10 @@ export function TreeSelect(&{
         ? new Set(toKeyArray(initialCheckedSource).filter((k) => initialEntities[k]))
         : new Set<string>();
     const initialSingleSelected = !multiple
-        ? ((isValueControlled ? value : defaultValue) as string | undefined) ?? null
+        ? ((isValueControlled ? value.value : defaultValue) as string | undefined) ?? null
         : null;
 
-    let &[state] = track<TreeSelectState>({
+    const state = track<TreeSelectState>({
         expandedKeys: computeInitialExpanded(initialEntities),
         checkedKeys: checkRelation === 'unRelated' ? new Set<string>() : initialCascade.checkedKeys,
         halfCheckedKeys: checkRelation === 'unRelated' ? new Set<string>() : initialCascade.halfCheckedKeys,
@@ -480,9 +510,9 @@ export function TreeSelect(&{
         loadedKeys: new Set<string>(),
         loadingKeys: new Set<string>(),
     });
-    let &[isOpen] = track<boolean>(defaultOpen);
-    let &[rootNode] = track<HTMLElement | null>(null);
-    let &[listNode] = track<HTMLElement | null>(null);
+    const isOpen = track<boolean>(defaultOpen);
+    const rootNode = track<HTMLElement | null>(null);
+    const listNode = track<HTMLElement | null>(null);
     let searchInputNode: HTMLInputElement | null = null;
 
     // searchAutoFocus：面板每次从关闭变为打开时，聚焦搜索框（对齐 Semi
@@ -493,7 +523,7 @@ export function TreeSelect(&{
     // 遗留的 null），需要等到下一个宏任务再聚焦。 */
     effect(() => {
         if (!searchAutoFocus || !filterTreeNode || searchPosition !== 'dropdown') return;
-        if (!isOpen) return;
+        if (!isOpen.value) return;
         setTimeout(() => {
             untrack(() => searchInputNode?.focus(preventScroll !== undefined ? { preventScroll } : undefined));
         }, 0);
@@ -501,7 +531,7 @@ export function TreeSelect(&{
     // 键盘导航虚拟焦点（对齐 Select 已验证的 aria-activedescendant 模式）：
     // DOM 焦点留在 trigger 上，activeIndex 指向 flatNodes（已按展开状态摊平
     // 的可见节点数组）里第几项。
-    let &[activeIndex] = track<number>(-1);
+    const activeIndex = track<number>(-1);
     const componentId = Math.random().toString(36).slice(2);
 
     function nodeDomId(index: number): string {
@@ -509,120 +539,122 @@ export function TreeSelect(&{
     }
 
     const foundation = new TreeSelectFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<TreeSelectState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<TreeSelectState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     // 受控 value 同步：外部传入新值时，重新算三态（multiple related）/独立
     // 集合（multiple unRelated）/直接替换（单选）。
     effect(() => {
         if (!isValueControlled) return;
-        const current = untrack(() => state);
-        const ents = untrack(() => entities);
+        const current = untrack(() => state.value);
+        const ents = untrack(() => entities.value);
         if (multiple) {
-            const keys = toKeyArray(value);
+            const keys = toKeyArray(value.value);
             if (checkRelation === 'unRelated') {
                 const next = new Set(keys.filter((k) => ents[k]));
                 const same = current.independentCheckedKeys.size === next.size && [...next].every((k) => current.independentCheckedKeys.has(k));
                 if (same) return;
-                untrack(() => { state = { ...current, independentCheckedKeys: next }; });
+                untrack(() => { state.value = { ...current, independentCheckedKeys: next }; });
                 return;
             }
             const result = calcCheckedKeys(keys, ents);
             const same = current.checkedKeys.size === result.checkedKeys.size
                 && [...result.checkedKeys].every((k) => current.checkedKeys.has(k));
             if (same) return;
-            untrack(() => { state = { ...current, checkedKeys: result.checkedKeys, halfCheckedKeys: result.halfCheckedKeys }; });
+            untrack(() => { state.value = { ...current, checkedKeys: result.checkedKeys, halfCheckedKeys: result.halfCheckedKeys }; });
         } else {
-            const next = (value as string | undefined) ?? null;
+            const next = (value.value as string | undefined) ?? null;
             if (current.selectedKey === next) return;
-            untrack(() => { state = { ...current, selectedKey: next }; });
+            untrack(() => { state.value = { ...current, selectedKey: next }; });
         }
     });
 
     // 受控 expandedKeys 同步。
     effect(() => {
         if (!isExpandControlled) return;
-        const ents = untrack(() => entities);
-        const next = calcExpandedKeys(expandedKeysProp!, ents, autoExpandParent);
-        const current = untrack(() => state);
+        const ents = untrack(() => entities.value);
+        const next = calcExpandedKeys(expandedKeys.value!, ents, autoExpandParent);
+        const current = untrack(() => state.value);
         const same = current.expandedKeys.size === next.size && [...next].every((k) => current.expandedKeys.has(k));
         if (same) return;
-        untrack(() => { state = { ...current, expandedKeys: next }; });
+        untrack(() => { state.value = { ...current, expandedKeys: next }; });
     });
 
     // 直接读 state.searchInput/state.expandedKeys 建立响应式依赖（不经过
     // foundation 方法，参照 Cascader 踩坑 #74）。
-    let &[searchResult] = track(() =>
-        filterTreeNode && state.searchInput ? computeSearchResult(state.searchInput, entities, filterTreeNode, undefined, keyMaps) : null,
+    const searchResult = track(() =>
+        filterTreeNode && state.value.searchInput ? computeSearchResult(state.value.searchInput, entities.value, filterTreeNode, undefined, keyMaps) : null,
     );
 
-    let &[flatNodes] = track<FlatTreeNode[]>(() =>
+    const flatNodes = track<FlatTreeNode[]>(() =>
         flattenTreeData(
-            treeData,
-            state.expandedKeys,
-            showFilteredOnly && searchResult ? searchResult.filteredShownKeys : null,
+            treeData.value,
+            state.value.expandedKeys,
+            showFilteredOnly && searchResult.value ? searchResult.value.filteredShownKeys : null,
             keyMaps,
         ),
     );
 
     function firstEnabledNodeIndex(): number {
-        return flatNodes.findIndex((n) => !n.disabled);
+        return untrack(() => flatNodes.value).findIndex((n) => !n.disabled);
     }
 
     function nextEnabledNodeIndex(from: number, step: 1 | -1): number {
-        if (flatNodes.length === 0) return -1;
+        const nodes = untrack(() => flatNodes.value);
+        if (nodes.length === 0) return -1;
         let i = from;
-        for (let count = 0; count < flatNodes.length; count++) {
-            i = (i + step + flatNodes.length) % flatNodes.length;
-            if (!flatNodes[i]?.disabled) return i;
+        for (let count = 0; count < nodes.length; count++) {
+            i = (i + step + nodes.length) % nodes.length;
+            if (!nodes[i]?.disabled) return i;
         }
         return -1;
     }
 
-    let &[virtualScrollTop] = track<number>(0);
+    const virtualScrollTop = track<number>(0);
 
     function handleVirtualScroll(event: Event) {
         const scrollTop = (event.target as HTMLElement).scrollTop;
-        untrack(() => { virtualScrollTop = scrollTop; });
+        untrack(() => { virtualScrollTop.value = scrollTop; });
     }
 
-    let &[virtualRange] = track(() => {
+    const virtualRange = track(() => {
         if (!virtualize) return null;
         return calcVirtualRange({
-            itemCount: flatNodes.length,
+            itemCount: flatNodes.value.length,
             itemHeight: virtualize.itemSize,
             containerHeight: virtualize.height ?? 280,
-            scrollTop: virtualScrollTop,
+            scrollTop: virtualScrollTop.value,
         });
     });
 
-    let &[virtualVisibleNodes] = track<Array<{ node: FlatTreeNode; index: number }>>(() => {
-        if (!virtualRange) return [];
+    const virtualVisibleNodes = track<Array<{ node: FlatTreeNode; index: number }>>(() => {
+        if (!virtualRange.value) return [];
         const result: Array<{ node: FlatTreeNode; index: number }> = [];
-        for (let i = virtualRange.startIndex; i <= virtualRange.endIndex; i++) {
-            const node = flatNodes[i];
+        const nodes = flatNodes.value;
+        for (let i = virtualRange.value.startIndex; i <= virtualRange.value.endIndex; i++) {
+            const node = nodes[i];
             if (node) result.push({ node, index: i });
         }
         return result;
     });
 
     function checkedKeysFor(): Set<string> {
-        return checkRelation === 'unRelated' ? untrack(() => state).independentCheckedKeys : untrack(() => state).checkedKeys;
+        return checkRelation === 'unRelated' ? untrack(() => state.value).independentCheckedKeys : untrack(() => state.value).checkedKeys;
     }
 
     function notifyChange() {
         if (multiple) {
-            const value = foundation.resolveValue(untrack(() => entities), checkRelation, { autoMergeValue, leafOnly, keyMaps });
+            const value = foundation.resolveValue(untrack(() => entities.value), checkRelation, { autoMergeValue, leafOnly, keyMaps });
             onChange?.(value);
         } else {
-            const key = untrack(() => state).selectedKey;
+            const key = untrack(() => state.value).selectedKey;
             onChange?.(key ?? undefined);
         }
     }
 
     function handleToggleExpand(key: string, node: TreeNodeData, hasChildren: boolean) {
-        const currentState = untrack(() => state);
+        const currentState = untrack(() => state.value);
         const wasExpanded = currentState.expandedKeys.has(key);
 
         if (!wasExpanded && loadData && !hasChildren && !currentState.loadedKeys.has(key)) {
@@ -630,10 +662,10 @@ export function TreeSelect(&{
             loadData(node)
                 .then((children) => {
                     (node as any)[keyMaps?.children ?? 'children'] = children;
-                    entities = buildKeyEntities(treeData, keyMaps);
+                    entities.value = buildKeyEntities(treeData.value, keyMaps);
                     foundation.handleLoadEnd(key, true);
-                    const next = isExpandControlled ? new Set([...untrack(() => state).expandedKeys, key]) : foundation.handleExpand(key);
-                    onLoad?.([...untrack(() => state).loadedKeys], node);
+                    const next = isExpandControlled ? new Set([...untrack(() => state.value).expandedKeys, key]) : foundation.handleExpand(key);
+                    onLoad?.([...untrack(() => state.value).loadedKeys], node);
                     onExpand?.([...next], { expanded: true, node });
                 })
                 .catch((error: unknown) => {
@@ -658,14 +690,14 @@ export function TreeSelect(&{
 
     function disabledKeysFor(): Set<string> | undefined {
         if (!disableStrictly) return undefined;
-        const ents = untrack(() => entities);
+        const ents = untrack(() => entities.value);
         return new Set(Object.keys(ents).filter((k) => ents[k] && getNodeDisabled(ents[k]!.data, keyMaps)));
     }
 
     function handleSelectNode(key: string, node: TreeNodeData) {
-        if (disabled || getNodeDisabled(node, keyMaps)) return;
+        if (disabled.value || getNodeDisabled(node, keyMaps)) return;
         if (multiple) {
-            foundation.handleCheck(key, untrack(() => entities), checkRelation, isValueControlled, disabledKeysFor());
+            foundation.handleCheck(key, untrack(() => entities.value), checkRelation, isValueControlled, disabledKeysFor());
             notifyChange();
             return;
         }
@@ -673,28 +705,28 @@ export function TreeSelect(&{
         onSelect?.(next, next !== null, node);
         notifyChange();
         if (next !== null && clickToHide) {
-            isOpen = false;
+            isOpen.value = false;
             onDropdownVisibleChange?.(false);
         }
     }
 
     function handleSearchInput(event: Event) {
         const input = (event.target as HTMLInputElement).value;
-        foundation.handleSearch(input, untrack(() => entities), filterTreeNode, undefined, keyMaps);
+        foundation.handleSearch(input, untrack(() => entities.value), filterTreeNode, undefined, keyMaps);
         onSearch?.(input);
     }
 
     function handleTriggerClick() {
-        if (disabled) return;
-        const next = !untrack(() => isOpen);
-        isOpen = next;
+        if (disabled.value) return;
+        const next = !untrack(() => isOpen.value);
+        isOpen.value = next;
         onDropdownVisibleChange?.(next);
     }
 
     function scrollActiveNodeIntoView() {
-        const list = untrack(() => listNode);
+        const list = untrack(() => listNode.value);
         if (!list) return;
-        const el = list.querySelector(`#${nodeDomId(untrack(() => activeIndex))}`);
+        const el = list.querySelector(`#${nodeDomId(untrack(() => activeIndex.value))}`);
         el?.scrollIntoView({ block: 'nearest' });
     }
 
@@ -705,42 +737,42 @@ export function TreeSelect(&{
      * 内建的 closeOnEsc 只在非受控模式下生效（`!isControlled` 短路判断），
      * 这里必须自己实现 Esc 处理（同 Select/Cascader）。 */
     function handleTriggerKeyDown(event: KeyboardEvent) {
-        if (disabled) return;
-        const open = untrack(() => isOpen);
+        if (disabled.value) return;
+        const open = untrack(() => isOpen.value);
         switch (event.key) {
             case 'ArrowDown':
             case 'ArrowUp': {
                 event.preventDefault();
                 if (!open) {
-                    isOpen = true;
+                    isOpen.value = true;
                     onDropdownVisibleChange?.(true);
-                    activeIndex = firstEnabledNodeIndex();
+                    activeIndex.value = firstEnabledNodeIndex();
                     scrollActiveNodeIntoView();
                     return;
                 }
-                const current = untrack(() => activeIndex);
-                activeIndex = nextEnabledNodeIndex(current, event.key === 'ArrowDown' ? 1 : -1);
+                const current = untrack(() => activeIndex.value);
+                activeIndex.value = nextEnabledNodeIndex(current, event.key === 'ArrowDown' ? 1 : -1);
                 scrollActiveNodeIntoView();
                 return;
             }
             case 'ArrowRight': {
                 if (!open) return;
-                const currentActiveIndex = untrack(() => activeIndex);
-                const node = flatNodes[currentActiveIndex];
+                const currentActiveIndex = untrack(() => activeIndex.value);
+                const node = untrack(() => flatNodes.value)[currentActiveIndex];
                 if (!node || node.isLeaf) return;
                 event.preventDefault();
-                if (!untrack(() => state).expandedKeys.has(node.key)) {
+                if (!untrack(() => state.value).expandedKeys.has(node.key)) {
                     handleToggleExpand(node.key, node.data, node.hasChildren);
                 }
                 return;
             }
             case 'ArrowLeft': {
                 if (!open) return;
-                const currentActiveIndex = untrack(() => activeIndex);
-                const node = flatNodes[currentActiveIndex];
+                const currentActiveIndex = untrack(() => activeIndex.value);
+                const node = untrack(() => flatNodes.value)[currentActiveIndex];
                 if (!node) return;
                 event.preventDefault();
-                if (!node.isLeaf && untrack(() => state).expandedKeys.has(node.key)) {
+                if (!node.isLeaf && untrack(() => state.value).expandedKeys.has(node.key)) {
                     handleToggleExpand(node.key, node.data, node.hasChildren);
                 }
                 return;
@@ -748,15 +780,15 @@ export function TreeSelect(&{
             case 'Enter': {
                 if (!open) return;
                 event.preventDefault();
-                const currentActiveIndex = untrack(() => activeIndex);
-                const node = flatNodes[currentActiveIndex];
+                const currentActiveIndex = untrack(() => activeIndex.value);
+                const node = untrack(() => flatNodes.value)[currentActiveIndex];
                 if (node) handleSelectNode(node.key, node.data);
                 return;
             }
             case 'Escape': {
                 if (!open) return;
                 event.preventDefault();
-                isOpen = false;
+                isOpen.value = false;
                 onDropdownVisibleChange?.(false);
                 return;
             }
@@ -765,50 +797,57 @@ export function TreeSelect(&{
         }
     }
 
+    // 面板内搜索框：焦点在输入框里，只转发不影响文本编辑的导航键（左右键/空格留给光标与输入）
+    function handleSearchKeyDown(event: KeyboardEvent) {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === 'Escape') {
+            handleTriggerKeyDown(event);
+        }
+    }
+
     function handleClear(event: MouseEvent) {
         event.stopPropagation();
         if (!isValueControlled) {
             untrack(() => {
-                state = { ...state, selectedKey: null, checkedKeys: new Set(), halfCheckedKeys: new Set(), independentCheckedKeys: new Set() };
+                state.value = { ...state.value, selectedKey: null, checkedKeys: new Set(), halfCheckedKeys: new Set(), independentCheckedKeys: new Set() };
             });
         }
         onChange?.(multiple ? [] : undefined);
-        onClear?.();
+        if (onClear) onClear();
     }
 
     // 同 Cascader：document 级常驻 mousedown 监听，双 contains 判断处理 Portal 场景。
     effect(() => {
         const handleDocumentMouseDown = (event: MouseEvent) => {
-            if (!untrack(() => isOpen)) return;
+            if (!untrack(() => isOpen.value)) return;
             if (!(event.target instanceof Node)) return;
-            const root = untrack(() => rootNode);
+            const root = untrack(() => rootNode.value);
             if (root?.contains(event.target)) return;
-            const list = untrack(() => listNode);
+            const list = untrack(() => listNode.value);
             if (list?.contains(event.target)) return;
-            isOpen = false;
+            isOpen.value = false;
             onDropdownVisibleChange?.(false);
         };
         document.addEventListener('mousedown', handleDocumentMouseDown);
         return () => document.removeEventListener('mousedown', handleDocumentMouseDown);
     });
 
-    let &[singleSelectedLabel] = track<any>(() => {
-        if (multiple || !state.selectedKey) return undefined;
-        const entity = entities[state.selectedKey];
+    const singleSelectedLabel = track<any>(() => {
+        if (multiple || !state.value.selectedKey) return undefined;
+        const entity = entities.value[state.value.selectedKey];
         return entity ? getNodeLabel(entity.data, keyMaps) : undefined;
     });
 
-    let &[selectedNodesData] = track<TreeNodeData[]>(() => {
+    const selectedNodesData = track<TreeNodeData[]>(() => {
         if (!multiple) return [];
-        const keys = checkRelation === 'unRelated' ? state.independentCheckedKeys : state.checkedKeys;
-        const value = checkRelation === 'unRelated' ? [...keys] : normalizeCheckedKeysToValue(keys, entities, { autoMergeValue, leafOnly, keyMaps });
-        return value.map((k) => entities[k]?.data).filter((d): d is TreeNodeData => !!d);
+        const keys = checkRelation === 'unRelated' ? state.value.independentCheckedKeys : state.value.checkedKeys;
+        const value = checkRelation === 'unRelated' ? [...keys] : normalizeCheckedKeysToValue(keys, entities.value, { autoMergeValue, leafOnly, keyMaps });
+        return value.map((k) => entities.value[k]?.data).filter((d): d is TreeNodeData => !!d);
     });
 
-    let &[tagFold] = track(() => foldTags(selectedNodesData, maxTagCount));
+    const tagFold = track(() => foldTags(selectedNodesData.value, maxTagCount));
 
     function removeTagValue(node: TreeNodeData) {
-        foundation.handleCheck(getNodeKey(node, keyMaps), untrack(() => entities), checkRelation, isValueControlled, disabledKeysFor());
+        foundation.handleCheck(getNodeKey(node, keyMaps), untrack(() => entities.value), checkRelation, isValueControlled, disabledKeysFor());
         notifyChange();
     }
 
@@ -817,26 +856,26 @@ export function TreeSelect(&{
         removeTagValue(node);
     }
 
-    let &[allowClear] = track<boolean>(() => {
-        if (disabled || !showClear) return false;
-        return multiple ? selectedNodesData.length > 0 : !!state.selectedKey;
+    const allowClear = track<boolean>(() => {
+        if (disabled.value || !showClear) return false;
+        return multiple ? selectedNodesData.value.length > 0 : !!state.value.selectedKey;
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-tree-select',
             `lotus-tree-select-size-${size}`,
-            `lotus-tree-select-status-${validateStatus}`,
+            `lotus-tree-select-status-${validateStatus.value}`,
             borderless ? 'lotus-tree-select-borderless' : '',
-            disabled ? 'lotus-tree-select-disabled' : '',
-            isOpen ? 'lotus-tree-select-open' : '',
+            disabled.value ? 'lotus-tree-select-disabled' : '',
+            isOpen.value ? 'lotus-tree-select-open' : '',
             multiple ? 'lotus-tree-select-multiple' : '',
             className ?? '',
         ].filter(Boolean).join(' '),
     );
 
     <>
-        <div class={classes} style={style} ref={(node: HTMLElement) => { rootNode = node; }}>
+        <div class={classes.value} style={style} ref={(node: HTMLElement) => { rootNode.value = node; }}>
             <Popover
                 trigger="custom"
                 visible={isOpen}
@@ -848,14 +887,14 @@ export function TreeSelect(&{
                 stopPropagation={stopPropagation}
                 autoAdjustOverflow={autoAdjustOverflow}
                 content={
-                    <div class="lotus-tree-select-panel" ref={(node: HTMLElement) => { listNode = node; }}>
+                    <div class="lotus-tree-select-panel" ref={(node: HTMLElement) => { listNode.value = node; }}>
                         @if (outerTopSlot) {
                             <div class="lotus-tree-select-outer-slot">{outerTopSlot}</div>
                         }
                         {filterTreeNode && searchPosition === 'dropdown' ? (
                             searchRender === false ? undefined : typeof searchRender === 'function' ? (
                                 searchRender({
-                                    value: state.searchInput,
+                                    value: state.value.searchInput,
                                     placeholder: searchPlaceholder,
                                     onChange: handleSearchInput,
                                 })
@@ -865,16 +904,17 @@ export function TreeSelect(&{
                                     <input
                                         class="lotus-tree-select-search-input"
                                         type="text"
-                                        value={state.searchInput}
+                                        value={state.value.searchInput}
                                         placeholder={searchPlaceholder}
                                         onInput={handleSearchInput}
+                                        onKeyDown={handleSearchKeyDown}
                                         ref={(node: HTMLInputElement) => { searchInputNode = node; }}
                                     />
-                                    {showSearchClear && state.searchInput ? (
+                                    {showSearchClear && state.value.searchInput ? (
                                         <span
                                             class="lotus-tree-select-search-clear"
-                                            aria-label={locale.Select.clear}
-                                            onClick={() => { foundation.handleSearch('', untrack(() => entities), filterTreeNode, undefined, keyMaps); onSearch?.(''); }}
+                                            aria-label={locale.value.Select.clear}
+                                            onClick={() => { foundation.handleSearch('', untrack(() => entities.value), filterTreeNode, undefined, keyMaps); onSearch?.(''); }}
                                         >
                                             <IconClear />
                                         </span>
@@ -882,7 +922,7 @@ export function TreeSelect(&{
                                 </div>
                             )
                         ) : undefined}
-                        @if (flatNodes.length === 0) {
+                        @if (flatNodes.value.length === 0) {
                             <div class="lotus-tree-select-empty">暂无数据</div>
                         }
                         @if (virtualize) {
@@ -893,20 +933,20 @@ export function TreeSelect(&{
                                 style={{ height: `${virtualize.height ?? 280}px` }}
                                 onScroll={handleVirtualScroll}
                             >
-                                <div style={{ height: `${virtualRange?.totalHeight ?? 0}px` }}>
-                                    <div style={{ transform: `translateY(${virtualRange?.offsetY ?? 0}px)` }}>
-                                        @for (const entry of virtualVisibleNodes; key entry.node.key) {
+                                <div style={{ height: `${virtualRange.value?.totalHeight ?? 0}px` }}>
+                                    <div style={{ transform: `translateY(${virtualRange.value?.offsetY ?? 0}px)` }}>
+                                        @for (const entry of virtualVisibleNodes.value; key entry.node.key) {
                                             <div style={{ height: `${virtualize.itemSize}px` }}>
                                                 <TreeSelectNodeItem
                                                     node={entry.node}
                                                     multiple={multiple}
-                                                    selected={entry.node.key === state.selectedKey}
-                                                    checked={(checkRelation === 'unRelated' ? state.independentCheckedKeys : state.checkedKeys).has(entry.node.key)}
-                                                    halfChecked={checkRelation === 'related' && state.halfCheckedKeys.has(entry.node.key)}
-                                                    expanded={state.expandedKeys.has(entry.node.key)}
-                                                    active={entry.index === activeIndex}
-                                                    id={nodeDomId(entry.index)}
-                                                    loading={state.loadingKeys.has(entry.node.key)}
+                                                    selected={track(() => entry.node.key === state.value.selectedKey)}
+                                                    checked={track(() => (checkRelation === 'unRelated' ? state.value.independentCheckedKeys : state.value.checkedKeys).has(entry.node.key))}
+                                                    halfChecked={track(() => checkRelation === 'related' && state.value.halfCheckedKeys.has(entry.node.key))}
+                                                    expanded={track(() => state.value.expandedKeys.has(entry.node.key))}
+                                                    active={track(() => entry.index === activeIndex.value)}
+                                                    id={track(() => nodeDomId(entry.index))}
+                                                    loading={track(() => state.value.loadingKeys.has(entry.node.key))}
                                                     loadData={!!loadData}
                                                     disabled={disabled}
                                                     renderLabel={renderLabel}
@@ -924,17 +964,17 @@ export function TreeSelect(&{
                             </div>
                         } @else {
                             <div class="lotus-tree-select-tree" role="tree" aria-multiselectable={multiple}>
-                                @for (const node of flatNodes; index i; key node.key) {
+                                @for (const node of flatNodes.value; index i; key node.key) {
                                     <TreeSelectNodeItem
                                         node={node}
                                         multiple={multiple}
-                                        selected={node.key === state.selectedKey}
-                                        checked={(checkRelation === 'unRelated' ? state.independentCheckedKeys : state.checkedKeys).has(node.key)}
-                                        halfChecked={checkRelation === 'related' && state.halfCheckedKeys.has(node.key)}
-                                        expanded={state.expandedKeys.has(node.key)}
-                                        active={i === activeIndex}
-                                        id={nodeDomId(i)}
-                                        loading={state.loadingKeys.has(node.key)}
+                                        selected={track(() => node.key === state.value.selectedKey)}
+                                        checked={track(() => (checkRelation === 'unRelated' ? state.value.independentCheckedKeys : state.value.checkedKeys).has(node.key))}
+                                        halfChecked={track(() => checkRelation === 'related' && state.value.halfCheckedKeys.has(node.key))}
+                                        expanded={track(() => state.value.expandedKeys.has(node.key))}
+                                        active={track(() => i === activeIndex.value)}
+                                        id={track(() => nodeDomId(i))}
+                                        loading={track(() => state.value.loadingKeys.has(node.key))}
                                         loadData={!!loadData}
                                         disabled={disabled}
                                         renderLabel={renderLabel}
@@ -956,17 +996,17 @@ export function TreeSelect(&{
             >
                 {triggerRender ? (
                 <div onClick={handleTriggerClick} onKeyDown={handleTriggerKeyDown}>
-                    {triggerRender({ value: multiple ? foundation.resolveValue(entities, checkRelation, { autoMergeValue, leafOnly, keyMaps }) : (state.selectedKey ?? undefined), placeholder, open: isOpen, disabled })}
+                    {triggerRender({ value: multiple ? foundation.resolveValue(entities.value, checkRelation, { autoMergeValue, leafOnly, keyMaps }) : (state.value.selectedKey ?? undefined), placeholder, open: isOpen.value, disabled: disabled.value })}
                 </div>
                 ) : (
                 <div
                     role="combobox"
-                    aria-expanded={isOpen}
+                    aria-expanded={isOpen.value}
                     aria-haspopup="tree"
                     aria-label={ariaLabel}
-                    aria-disabled={disabled}
-                    aria-activedescendant={isOpen && activeIndex >= 0 ? nodeDomId(activeIndex) : undefined}
-                    tabIndex={disabled ? -1 : 0}
+                    aria-disabled={disabled.value}
+                    aria-activedescendant={isOpen.value && activeIndex.value >= 0 ? nodeDomId(activeIndex.value) : undefined}
+                    tabIndex={disabled.value ? -1 : 0}
                     class="lotus-tree-select-trigger"
                     onClick={handleTriggerClick}
                     onKeyDown={handleTriggerKeyDown}
@@ -978,11 +1018,11 @@ export function TreeSelect(&{
                     ) : undefined}
                     @if (multiple) {
                         <div class="lotus-tree-select-tags">
-                            @if (selectedNodesData.length === 0) {
+                            @if (selectedNodesData.value.length === 0) {
                                 <span class="lotus-tree-select-placeholder">{placeholder}</span>
                             } @else {
                                 <>
-                                    @for (const node of tagFold.visible; index tagIndex; key node.key) {
+                                    @for (const node of tagFold.value.visible; index tagIndex; key node.key) {
                                         <span class="lotus-tree-select-tag-slot">
                                             {renderSelectedItem ? renderSelectedItem(node, { index: tagIndex, onClose: () => removeTagValue(node) }) : (
                                                 <span class="lotus-tree-select-tag">
@@ -994,37 +1034,37 @@ export function TreeSelect(&{
                                             )}
                                         </span>
                                     }
-                                    {tagFold.restCount > 0 ? (
+                                    {tagFold.value.restCount > 0 ? (
                                         showRestTagsPopover ? (
                                             <Popover
                                                 trigger="hover"
                                                 {...(restTagsPopoverProps ?? {})}
                                                 content={
                                                     <div class="lotus-tree-select-rest-popover">
-                                                        @for (const node of tagFold.rest; key node.key) {
+                                                        @for (const node of tagFold.value.rest; key node.key) {
                                                             <span class="lotus-tree-select-tag">{node.label}</span>
                                                         }
                                                     </div>
                                                 }
                                             >
-                                                <span class="lotus-tree-select-tag lotus-tree-select-tag-rest">{`+${tagFold.restCount}`}</span>
+                                                <span class="lotus-tree-select-tag lotus-tree-select-tag-rest">{`+${tagFold.value.restCount}`}</span>
                                             </Popover>
                                         ) : (
-                                            <span class="lotus-tree-select-tag lotus-tree-select-tag-rest">{`+${tagFold.restCount}`}</span>
+                                            <span class="lotus-tree-select-tag lotus-tree-select-tag-rest">{`+${tagFold.value.restCount}`}</span>
                                         )
                                     ) : undefined}
                                 </>
                             }
                         </div>
                     } @else {
-                        @if (singleSelectedLabel !== undefined) {
-                            <span class="lotus-tree-select-value">{singleSelectedLabel}</span>
+                        @if (singleSelectedLabel.value !== undefined) {
+                            <span class="lotus-tree-select-value">{singleSelectedLabel.value}</span>
                         } @else {
                             <span class="lotus-tree-select-placeholder">{placeholder}</span>
                         }
                     }
-                    @if (allowClear) {
-                        <span class="lotus-tree-select-clear" aria-label={locale.Select.clear} onClick={handleClear}>
+                    @if (allowClear.value) {
+                        <span class="lotus-tree-select-clear" aria-label={locale.value.Select.clear} onClick={handleClear}>
                             {clearIcon ?? <IconClear />}
                         </span>
                     }
@@ -1219,7 +1259,7 @@ export function TreeSelect(&{
                 padding: 4px;
             }
 
-            .lotus-tree-select-switcher-icon {
+            .lotus-tree-select-tree :global(.lotus-tree-select-switcher-icon) {
                 display: flex;
                 align-items: center;
                 justify-content: center;

@@ -13,20 +13,21 @@ import { IconChevronLeft, IconChevronRight } from '@lotus/icons';
 import type { FloatingPosition } from '@lotus/foundation/base/floating-position';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type PaginationSize = 'default' | 'small';
 
 export interface PaginationProps {
-    total: number;
-    pageSize?: number;
-    currentPage?: number;
+    total: MaybeTracked<number>;
+    pageSize?: MaybeTracked<number>;
+    currentPage?: MaybeTracked<number>;
     defaultCurrentPage?: number;
     pageSizeOpts?: number[];
     showSizeChanger?: boolean;
     showQuickJumper?: boolean;
     showTotal?: boolean | ((total: number, range: [number, number]) => any);
     size?: PaginationSize;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     preventPageChangeOnPageSizeChange?: boolean;
     /** 自定义上一页按钮文案，替换默认图标。 */
     prevText?: any;
@@ -56,8 +57,8 @@ const DEFAULT_PAGE_SIZE_OPTS = [10, 20, 40, 100];
  * 的分支逻辑但重写实现。快速跳转用原生 input + keydown 监听（Input 组件
  * 无 onEnterPress 封装），pageSize 选择器复用已有的 Select 组件。
  */
-export function Pagination(&{
-    total,
+export function Pagination({
+    total: totalProp,
     pageSize: pageSizeProp,
     currentPage: currentPageProp,
     defaultCurrentPage = 1,
@@ -66,7 +67,7 @@ export function Pagination(&{
     showQuickJumper = false,
     showTotal = false,
     size = 'default',
-    disabled = false,
+    disabled: disabledProp = false,
     preventPageChangeOnPageSizeChange = false,
     prevText,
     nextText,
@@ -81,43 +82,48 @@ export function Pagination(&{
     class: className,
     'aria-label': ariaLabel,
 }: PaginationProps) @{
+    const total = track(() => resolveProp(totalProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const currentPageExt = track(() => resolveProp(currentPageProp));
+    const pageSizeExt = track(() => resolveProp(pageSizeProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isControlled = currentPageProp !== undefined;
-    let &[pageSize] = track<number>(pageSizeProp ?? pageSizeOpts[0] ?? 10);
-    let &[state] = track<number>(defaultCurrentPage);
-    let &[jumpInputValue] = track<string>('');
+    const pageSize = track<number>(untrack(() => pageSizeExt.value) ?? pageSizeOpts[0] ?? 10);
+    const state = track<number>(defaultCurrentPage);
+    const jumpInputValue = track<string>('');
 
     effect(() => {
-        if (pageSizeProp === undefined) return;
-        if (untrack(() => pageSize) === pageSizeProp) return;
-        pageSize = pageSizeProp;
+        const ext = pageSizeExt.value;
+        if (ext === undefined) return;
+        if (untrack(() => pageSize.value) === ext) return;
+        untrack(() => { pageSize.value = ext; });
     });
 
-    let &[displayCurrentPage] = track<number>(() => {
-        const raw = isControlled ? currentPageProp! : state;
-        return clampCurrentPage(raw, getTotalPageNumber(total, pageSize));
+    const displayCurrentPage = track<number>(() => {
+        const raw = isControlled ? currentPageExt.value! : state.value;
+        return clampCurrentPage(raw, getTotalPageNumber(total.value, pageSize.value));
     });
 
-    let &[totalPageNum] = track<number>(() => getTotalPageNumber(total, pageSize));
-    let &[pageList] = track<PageListItem[]>(() => computePageList(displayCurrentPage, totalPageNum).pageList);
-    let &[restPageLists] = track(() => computeRestPageLists(displayCurrentPage, totalPageNum));
+    const totalPageNum = track<number>(() => getTotalPageNumber(total.value, pageSize.value));
+    const pageList = track<PageListItem[]>(() => computePageList(displayCurrentPage.value, totalPageNum.value).pageList);
+    const restPageLists = track(() => computeRestPageLists(displayCurrentPage.value, totalPageNum.value));
     // pageList 内最多出现两个 '...'——第一个对应左侧省略号（restLeftPageList），
     // 第二个对应右侧省略号（restRightPageList），用首次出现的索引区分两者。
-    let &[firstEllipsisIndex] = track<number>(() => pageList.indexOf('...'));
+    const firstEllipsisIndex = track<number>(() => pageList.value.indexOf('...'));
 
     // 上一页/下一页箭头是方向性图标——图标库只有 LTR 默认朝向一套，RTL 下
     // "下一页"在阅读顺序上应该指向左边，需要水平镜像（对齐 Semi 一手来源
     // semi-foundation/pagination/rtl.scss 的 transform: scaleX(-1) 方案）。
-    let &[rtlIconStyle] = track<Record<string, any> | undefined>(() => (locale.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
+    const rtlIconStyle = track<Record<string, any> | undefined>(() => (locale.value.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
 
     function updatePage(target: number) {
-        const clamped = clampCurrentPage(target, totalPageNum);
-        if (clamped === untrack(() => displayCurrentPage)) return;
-        if (!isControlled) state = clamped;
+        const clamped = clampCurrentPage(target, untrack(() => totalPageNum.value));
+        if (clamped === untrack(() => displayCurrentPage.value)) return;
+        if (!isControlled) state.value = clamped;
         onPageChange?.(clamped);
-        onChange?.(clamped, untrack(() => pageSize));
+        onChange?.(clamped, untrack(() => pageSize.value));
     }
 
     function goPage(item: PageListItem) {
@@ -126,80 +132,80 @@ export function Pagination(&{
     }
 
     function goPrev() {
-        updatePage(untrack(() => displayCurrentPage) - 1);
+        updatePage(untrack(() => displayCurrentPage.value) - 1);
     }
 
     function goNext() {
-        updatePage(untrack(() => displayCurrentPage) + 1);
+        updatePage(untrack(() => displayCurrentPage.value) + 1);
     }
 
     function handlePageSizeChange(value: any) {
         const newPageSize = Number(value);
-        const oldPageSize = untrack(() => pageSize);
-        pageSize = newPageSize;
+        const oldPageSize = untrack(() => pageSize.value);
+        pageSize.value = newPageSize;
         onPageSizeChange?.(newPageSize);
 
-        const current = untrack(() => displayCurrentPage);
+        const current = untrack(() => displayCurrentPage.value);
         const newCurrentPage = preventPageChangeOnPageSizeChange
             ? current
-            : clampCurrentPage(computeCurrentPageAfterPageSizeChange(current, oldPageSize, newPageSize), getTotalPageNumber(total, newPageSize));
+            : clampCurrentPage(computeCurrentPageAfterPageSizeChange(current, oldPageSize, newPageSize), getTotalPageNumber(total.value, newPageSize));
 
-        if (!isControlled) state = newCurrentPage;
+        if (!isControlled) state.value = newCurrentPage;
         if (newCurrentPage !== current) onPageChange?.(newCurrentPage);
         onChange?.(newCurrentPage, newPageSize);
     }
 
     function handleJumpKeyDown(event: KeyboardEvent) {
         if (event.key !== 'Enter') return;
-        const target = untrack(() => jumpInputValue);
+        const target = untrack(() => jumpInputValue.value);
         const parsed = parseInt(target, 10);
         if (!Number.isNaN(parsed)) {
             updatePage(parsed);
         }
-        jumpInputValue = '';
+        jumpInputValue.value = '';
     }
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-pagination',
             `lotus-pagination-size-${size}`,
-            disabled ? 'lotus-pagination-disabled' : '',
+            disabled.value ? 'lotus-pagination-disabled' : '',
             className ?? '',
         ]
             .filter(Boolean)
             .join(' '),
     );
 
-    let &[rangeText] = track<any>(() => {
+    const rangeText = track<any>(() => {
         if (!showTotal) return null;
-        const start = (displayCurrentPage - 1) * pageSize + 1;
-        const end = Math.min(displayCurrentPage * pageSize, total);
-        if (typeof showTotal === 'function') return showTotal(total, [start, end]);
-        return locale.Pagination.total(total);
+        const start = (displayCurrentPage.value - 1) * pageSize.value + 1;
+        const end = Math.min(displayCurrentPage.value * pageSize.value, total.value);
+        if (typeof showTotal === 'function') return showTotal(total.value, [start, end]);
+        return locale.value.Pagination.total(total.value);
     });
 
     // 只有一页时整个组件不渲染；与 showSizeChanger 同时使用时不生效（对齐 Semi：
     // 否则用户没有入口切换 pageSize 把总页数变多）。
-    let &[shouldRender] = track<boolean>(() => !(hideOnSinglePage && totalPageNum < 2 && !showSizeChanger));
+    const shouldRender = track<boolean>(() => !(hideOnSinglePage && totalPageNum.value < 2 && !showSizeChanger));
 
     // hoverShowPageSelect：size="small" 专属的紧凑布局，用"当前页/总页数"文本
     // 替换数字按钮列表，hover 弹出全部页码的 Popover 选择列表（对齐 Semi
     // renderSmallPage/renderSmallPageSelect）。
-    let &[useSmallLayout] = track<boolean>(() => size === 'small' && hoverShowPageSelect && !disabled);
-    let &[allPageNumbers] = track<number[]>(() => Array.from({ length: totalPageNum }, (_, i) => i + 1));
+    const useSmallLayout = track<boolean>(() => size === 'small' && hoverShowPageSelect && !disabled.value);
+    const allPageNumbers = track<number[]>(() => Array.from({ length: totalPageNum.value }, (_, i) => i + 1));
 
     <>
-        @if (shouldRender) {
-        <div class={classes} style={style} aria-label={ariaLabel} role="navigation">
-            @if (rangeText) {
-                <div class="lotus-pagination-total">{rangeText}</div>
+        @if (shouldRender.value) {
+        <div class={classes.value} style={style} aria-label={ariaLabel} role="navigation">
+            @if (rangeText.value) {
+                <div class="lotus-pagination-total">{rangeText.value}</div>
             }
 
             <button
                 type="button"
                 class="lotus-pagination-item lotus-pagination-prev"
-                disabled={disabled || displayCurrentPage <= 1}
-                aria-label={locale.Pagination.prevPage}
+                disabled={disabled.value || displayCurrentPage.value <= 1}
+                aria-label={locale.value.Pagination.prevPage}
                 onClick={goPrev}
             >
                 @if (prevText != null) {
@@ -210,36 +216,36 @@ export function Pagination(&{
             </button>
 
             @if (size === 'small' && hoverShowPageSelect) {
-                @if (useSmallLayout) {
+                @if (useSmallLayout.value) {
                     <Popover
                         trigger="hover"
                         position={popoverPosition ?? 'top'}
                         zIndex={popoverZIndex}
                         content={
                             <div class="lotus-pagination-rest-list" role="list">
-                                @for (const pageNum of allPageNumbers; key pageNum) {
+                                @for (const pageNum of allPageNumbers.value; key pageNum) {
                                     <div role="listitem" class="lotus-pagination-rest-item" aria-label={String(pageNum)} onClick={() => updatePage(pageNum)}>{pageNum}</div>
                                 }
                             </div>
                         }
                     >
-                        <div class="lotus-pagination-item lotus-pagination-item-small">{displayCurrentPage}/{totalPageNum}</div>
+                        <div class="lotus-pagination-item lotus-pagination-item-small">{displayCurrentPage.value}/{totalPageNum.value}</div>
                     </Popover>
                 } @else {
-                    <div class="lotus-pagination-item lotus-pagination-item-small">{displayCurrentPage}/{totalPageNum}</div>
+                    <div class="lotus-pagination-item lotus-pagination-item-small">{displayCurrentPage.value}/{totalPageNum.value}</div>
                 }
             } @else {
-            @for (const item of pageList; index i) {
+            @for (const item of pageList.value; index i) {
                 <>
                     @if (item === '...') {
                         <Popover
                             trigger="hover"
                             position={popoverPosition ?? 'top'}
                             zIndex={popoverZIndex}
-                            condition={!disabled}
+                            condition={track(() => !disabled.value)}
                             content={
                                 <div class="lotus-pagination-rest-list" role="list">
-                                    @for (const restPage of (i === firstEllipsisIndex ? restPageLists.restLeftPageList : restPageLists.restRightPageList); key restPage) {
+                                    @for (const restPage of (i === firstEllipsisIndex.value ? restPageLists.value.restLeftPageList : restPageLists.value.restRightPageList); key restPage) {
                                         <div role="listitem" class="lotus-pagination-rest-item" aria-label={String(restPage)} onClick={() => updatePage(restPage)}>{restPage}</div>
                                     }
                                 </div>
@@ -250,10 +256,10 @@ export function Pagination(&{
                     } @if (item !== '...') {
                         <button
                             type="button"
-                            class={item === displayCurrentPage ? 'lotus-pagination-item lotus-pagination-item-active' : 'lotus-pagination-item'}
-                            disabled={disabled}
-                            aria-current={item === displayCurrentPage ? 'page' : undefined}
-                            aria-label={locale.Pagination.pageLabel(item)}
+                            class={item === displayCurrentPage.value ? 'lotus-pagination-item lotus-pagination-item-active' : 'lotus-pagination-item'}
+                            disabled={disabled.value}
+                            aria-current={item === displayCurrentPage.value ? 'page' : undefined}
+                            aria-label={locale.value.Pagination.pageLabel(item)}
                             onClick={() => goPage(item)}
                         >
                             {item}
@@ -266,8 +272,8 @@ export function Pagination(&{
             <button
                 type="button"
                 class="lotus-pagination-item lotus-pagination-next"
-                disabled={disabled || displayCurrentPage >= totalPageNum}
-                aria-label={locale.Pagination.nextPage}
+                disabled={disabled.value || displayCurrentPage.value >= totalPageNum.value}
+                aria-label={locale.value.Pagination.nextPage}
                 onClick={goNext}
             >
                 @if (nextText != null) {
@@ -283,26 +289,26 @@ export function Pagination(&{
                     size={size === 'small' ? 'small' : 'default'}
                     value={pageSize}
                     disabled={disabled}
-                    optionList={pageSizeOpts.map((opt) => ({ value: opt, label: locale.Pagination.perPage(opt) }))}
+                    optionList={pageSizeOpts.map((opt) => ({ value: opt, label: locale.value.Pagination.perPage(opt) }))}
                     onChange={handlePageSizeChange}
-                    aria-label={locale.Pagination.pageSizeLabel}
+                    aria-label={locale.value.Pagination.pageSizeLabel}
                 />
             }
 
             @if (showQuickJumper) {
                 <div class="lotus-pagination-quick-jumper">
-                    <span>{locale.Pagination.jumpTo}</span>
+                    <span>{locale.value.Pagination.jumpTo}</span>
                     <input
                         type="text"
                         inputmode="numeric"
                         class="lotus-pagination-quick-jumper-input"
-                        disabled={disabled}
-                        value={jumpInputValue}
-                        aria-label={locale.Pagination.jumpToPageLabel}
-                        onInput={(event: Event) => { jumpInputValue = (event.target as HTMLInputElement).value; }}
+                        disabled={disabled.value}
+                        value={jumpInputValue.value}
+                        aria-label={locale.value.Pagination.jumpToPageLabel}
+                        onInput={(event: Event) => { jumpInputValue.value = (event.target as HTMLInputElement).value; }}
                         onKeyDown={handleJumpKeyDown}
                     />
-                    <span>{locale.Pagination.page}</span>
+                    <span>{locale.value.Pagination.page}</span>
                 </div>
             }
         </div>
@@ -401,7 +407,7 @@ export function Pagination(&{
                 background: var(--lotus-color-fill-0);
             }
 
-            .lotus-pagination-size-changer {
+            .lotus-pagination :global(.lotus-pagination-size-changer) {
                 width: 110px;
                 flex-shrink: 0;
             }

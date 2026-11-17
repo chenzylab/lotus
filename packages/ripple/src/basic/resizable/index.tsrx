@@ -68,7 +68,7 @@ const ALL_DIRECTIONS: ResizeDirection[] = ['top', 'right', 'bottom', 'left', 'to
  * 时用返回的清理函数移除监听），回调内部实时读取 isResizing 状态判断是否需要
  * 处理，避免每次 resize 周期反复装卸监听器。
  */
-export function Resizable(&{
+export function Resizable({
     children,
     width: widthProp,
     height: heightProp,
@@ -97,10 +97,10 @@ export function Resizable(&{
     'aria-label': ariaLabel,
 }: ResizableProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isControlled = widthProp !== undefined && heightProp !== undefined;
-    let &[state] = track<ResizableState>({
+    const state = track<ResizableState>({
         width: widthProp ?? defaultWidth,
         height: heightProp ?? defaultHeight,
         isResizing: false,
@@ -114,14 +114,14 @@ export function Resizable(&{
         const w = widthProp;
         const h = heightProp;
         if (w === undefined || h === undefined) return;
-        const current = untrack(() => state);
+        const current = untrack(() => state.value);
         if (current.width === w && current.height === h) return;
-        state = { ...current, width: w, height: h };
+        state.value = { ...current, width: w, height: h };
     });
 
     const foundation = new ResizableFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<ResizableState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<ResizableState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     const enabledDirections = enable ?? ALL_DIRECTIONS;
@@ -156,7 +156,7 @@ export function Resizable(&{
 
     effect(() => {
         const handlePointerMove = (event: MouseEvent) => {
-            const current = untrack(() => state);
+            const current = untrack(() => state.value);
             if (!current.isResizing || !current.direction) return;
             // 每次移动都实时读取约束 prop（而非挂载时固化的闭包变量）——这个
             // document 级监听在 effect 首次执行时创建一次、之后不会重新调度，
@@ -174,7 +174,7 @@ export function Resizable(&{
             }
         };
         const handlePointerUp = () => {
-            const current = untrack(() => state);
+            const current = untrack(() => state.value);
             if (!current.isResizing || !current.direction) return;
             const direction = current.direction;
             const finalSize = { width: current.width, height: current.height };
@@ -232,26 +232,26 @@ export function Resizable(&{
         onResizeEnd?.(size, direction);
     }
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-resizable',
-            state.isResizing ? 'lotus-resizable-resizing' : '',
+            state.value.isResizing ? 'lotus-resizable-resizing' : '',
             className ?? '',
         ]
             .filter(Boolean)
             .join(' '),
     );
 
-    let &[sizeStyle] = track<Record<string, any>>(() => ({
+    const sizeStyle = track<Record<string, any>>(() => ({
         ...style,
-        width: `${state.width}px`,
-        height: `${state.height}px`,
+        width: `${state.value.width}px`,
+        height: `${state.value.height}px`,
     }));
 
     <>
         <div
-            class={classes}
-            style={sizeStyle}
+            class={classes.value}
+            style={sizeStyle.value}
             aria-label={ariaLabel}
             ref={(node: HTMLElement) => { resizableNode = node; }}
         >
@@ -267,7 +267,7 @@ export function Resizable(&{
                     style={handleStyle?.[direction]}
                     role="button"
                     tabIndex={0}
-                    aria-label={locale.Resizable.handleLabel(direction)}
+                    aria-label={locale.value.Resizable.handleLabel(direction)}
                     onMouseDown={(event: MouseEvent) => {
                         event.preventDefault();
                         startResize(direction, event.clientX, event.clientY);

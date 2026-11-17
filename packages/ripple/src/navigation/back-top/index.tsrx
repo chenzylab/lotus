@@ -14,6 +14,8 @@ export interface BackTopProps {
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
+    /** 其余属性透传到按钮。 */
+    [key: string]: any;
 }
 
 function getScrollTop(node: HTMLElement | Window): number {
@@ -36,7 +38,7 @@ function scrollNodeTo(node: HTMLElement | Window, top: number): void {
  * 回调内部实时读取最新 target，不需要随 target 变化反复装卸监听器
  * （target 通常挂载后不会变化）。
  */
-export function BackTop(&{
+export function BackTop({
     children,
     target,
     visibilityHeight = 400,
@@ -45,15 +47,16 @@ export function BackTop(&{
     style,
     class: className,
     'aria-label': ariaLabel,
+    ...rest
 }: BackTopProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[state] = track<BackTopState>({ visible: false });
+    const state = track<BackTopState>({ visible: false });
 
     const foundation = new BackTopFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<BackTopState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<BackTopState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     function resolveTarget(): HTMLElement | Window {
@@ -70,6 +73,7 @@ export function BackTop(&{
         const throttledHandleScroll = throttle(syncVisible, 100);
         node.addEventListener('scroll', throttledHandleScroll);
         syncVisible();
+        return () => node.removeEventListener('scroll', throttledHandleScroll);
     });
 
     function handleClick(event: MouseEvent) {
@@ -83,20 +87,22 @@ export function BackTop(&{
                 easing: 'easeInOutCubic',
                 onFrame: (value) => scrollNodeTo(node, value),
             });
-            onClick?.(event);
+            if (onClick) onClick(event);
         });
     }
+    // 与 Semi 一致：动画时长内的重复点击只响应一次
+    const throttledClick = throttle(handleClick, duration);
 
-    let &[classes] = track<string>(() =>
-        ['lotus-back-top', state.visible ? 'lotus-back-top-visible' : '', className ?? ''].filter(Boolean).join(' '),
+    const classes = track<string>(() =>
+        ['lotus-back-top', state.value.visible ? 'lotus-back-top-visible' : '', className ?? ''].filter(Boolean).join(' '),
     );
 
     <>
-        @if (state.visible) {
-            <button type="button" class={classes} style={style} aria-label={ariaLabel ?? locale.BackTop.label} onClick={handleClick}>
+        @if (state.value.visible) {
+            <button {...rest} type="button" class={classes.value} style={style} aria-label={ariaLabel ?? locale.value.BackTop.label} onClick={throttledClick}>
                 @if (children != null) {
-                    {children}
-                } @if (children == null) {
+                    <>{children}</>
+                } @else {
                     <IconChevronUp />
                 }
             </button>

@@ -1,4 +1,4 @@
-import { track, untrack } from 'ripple';
+import { track, untrack, type Tracked } from 'ripple';
 import {
     JsonViewerFoundation,
     parseToJsonTree,
@@ -17,10 +17,11 @@ import { CopyableAction } from '../../basic/typography/shared.tsrx';
 import { JsonNodeView } from './json-node-view.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface JsonViewerProps {
     /** 待展示的 JSON 数据：可以是已解析的对象/数组/原始值，也可以是 JSON 字符串。 */
-    value?: unknown;
+    value?: MaybeTracked<unknown>;
     /** 默认展开层级，0 表示全部折叠，Infinity 表示全部展开。默认 1（只展开根节点）。 */
     defaultExpandDepth?: number;
     /** 是否显示复制按钮（复制格式化后的完整 JSON 文本）。默认 true。 */
@@ -44,8 +45,8 @@ export interface JsonViewerProps {
     'aria-label'?: string;
 }
 
-export function JsonViewer(&{
-    value,
+export function JsonViewer({
+    value: valueProp,
     defaultExpandDepth = 1,
     showCopy = true,
     editable = false,
@@ -57,55 +58,56 @@ export function JsonViewer(&{
     style,
     'aria-label': ariaLabel,
 }: JsonViewerProps) @{
+    const value = track(() => resolveProp(valueProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[root] = track<JsonNode | null>(() => parseToJsonTree(value));
-    let &[state] = track<JsonViewerState>(() => ({
-        expandedPaths: root ? calcDefaultExpandedPaths(root, defaultExpandDepth) : new Set<string>(),
-    }));
-    let &[editingPath] = track<string | null>(null);
+    const root = track<JsonNode | null>(() => parseToJsonTree(value.value));
+    const state = track<JsonViewerState>(() => ({
+        expandedPaths: root.value ? calcDefaultExpandedPaths(root.value, defaultExpandDepth) : new Set<string>(),
+    }), undefined, true);
+    const editingPath = track<string | null>(null);
 
-    let &[searchQuery] = track<string>('');
-    let &[searchActiveIndex] = track<number>(0);
-    let &[searchMatches] = track<string[]>(() => (root && searchQuery ? searchJsonTree(root, searchQuery) : []));
-    let &[activeMatchPath] = track<string | null>(() => searchMatches[searchActiveIndex] ?? null);
+    const searchQuery = track<string>('');
+    const searchActiveIndex = track<number>(0);
+    const searchMatches = track<string[]>(() => (root.value && searchQuery.value ? searchJsonTree(root.value, searchQuery.value) : []));
+    const activeMatchPath = track<string | null>(() => searchMatches.value[searchActiveIndex.value] ?? null);
 
     function handleSearchInput(next: string) {
-        searchQuery = next;
-        searchActiveIndex = 0;
+        searchQuery.value = next;
+        searchActiveIndex.value = 0;
         expandToActiveMatch();
     }
 
     function expandToActiveMatch() {
-        const matches = untrack(() => searchMatches);
-        const index = untrack(() => searchActiveIndex);
+        const matches = untrack(() => searchMatches.value);
+        const index = untrack(() => searchActiveIndex.value);
         const path = matches[index];
         if (!path) return;
         const expandPaths = calcSearchExpandPaths([path]);
-        const current = untrack(() => state).expandedPaths;
+        const current = untrack(() => state.value).expandedPaths;
         const next = new Set(current);
         for (const p of expandPaths) next.add(p);
-        state = { ...untrack(() => state), expandedPaths: next };
+        state.value = { ...untrack(() => state.value), expandedPaths: next };
     }
 
     function handleSearchPrev() {
-        const total = untrack(() => searchMatches).length;
+        const total = untrack(() => searchMatches.value).length;
         if (total === 0) return;
-        searchActiveIndex = (untrack(() => searchActiveIndex) - 1 + total) % total;
+        searchActiveIndex.value = (untrack(() => searchActiveIndex.value) - 1 + total) % total;
         expandToActiveMatch();
     }
 
     function handleSearchNext() {
-        const total = untrack(() => searchMatches).length;
+        const total = untrack(() => searchMatches.value).length;
         if (total === 0) return;
-        searchActiveIndex = (untrack(() => searchActiveIndex) + 1) % total;
+        searchActiveIndex.value = (untrack(() => searchActiveIndex.value) + 1) % total;
         expandToActiveMatch();
     }
 
     const foundation = new JsonViewerFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<JsonViewerState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<JsonViewerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     function handleToggleExpand(path: string) {
@@ -113,13 +115,13 @@ export function JsonViewer(&{
     }
 
     function handleExpandAll() {
-        const currentRoot = untrack(() => root);
+        const currentRoot = untrack(() => root.value);
         if (!currentRoot) return;
-        state = { ...untrack(() => state), expandedPaths: calcAllExpandedPaths(currentRoot) };
+        state.value = { ...untrack(() => state.value), expandedPaths: calcAllExpandedPaths(currentRoot) };
     }
 
     function handleCollapseAll() {
-        state = { ...untrack(() => state), expandedPaths: new Set() };
+        state.value = { ...untrack(() => state.value), expandedPaths: new Set() };
     }
 
     // 可编辑模式是受控的：提交编辑只计算出替换后的新值并调用 onChange，
@@ -129,16 +131,16 @@ export function JsonViewer(&{
     // Monaco 内容更新是同样的受控语义，不引入"内部状态和外部 prop 谁
     // 说了算"的歧义。
     function handleStartEdit(path: string) {
-        editingPath = path;
+        editingPath.value = path;
     }
 
     function handleCancelEdit() {
-        editingPath = null;
+        editingPath.value = null;
     }
 
     function handleCommitEdit(path: string, rawInput: string) {
-        editingPath = null;
-        const currentRoot = untrack(() => root);
+        editingPath.value = null;
+        const currentRoot = untrack(() => root.value);
         if (!currentRoot) return;
         const node = findNodeByPath(currentRoot, path);
         if (!node) return;
@@ -147,7 +149,7 @@ export function JsonViewer(&{
         onChange?.(result.value);
     }
 
-    let &[copyText] = track<string>(() => JSON.stringify(value, null, 2));
+    const copyText = track<string>(() => JSON.stringify(value.value, null, 2));
 
     <>
         <div
@@ -160,8 +162,8 @@ export function JsonViewer(&{
             aria-label={ariaLabel}
         >
             <div class="lotus-json-viewer-toolbar">
-                <button type="button" class="lotus-json-viewer-toolbar-btn" onClick={handleExpandAll}>{locale.JsonViewer.expandAll}</button>
-                <button type="button" class="lotus-json-viewer-toolbar-btn" onClick={handleCollapseAll}>{locale.JsonViewer.collapseAll}</button>
+                <button type="button" class="lotus-json-viewer-toolbar-btn" onClick={handleExpandAll}>{locale.value.JsonViewer.expandAll}</button>
+                <button type="button" class="lotus-json-viewer-toolbar-btn" onClick={handleCollapseAll}>{locale.value.JsonViewer.collapseAll}</button>
                 @if (showCopy) {
                     <CopyableAction config={{}} textContent={copyText} />
                 }
@@ -171,22 +173,22 @@ export function JsonViewer(&{
                     <Input
                         value={searchQuery}
                         onChange={handleSearchInput}
-                        placeholder={locale.JsonViewer.searchPlaceholder}
+                        placeholder={locale.value.JsonViewer.searchPlaceholder}
                         prefix={<IconSearch />}
                         size="small"
                         showClear
-                        aria-label={locale.JsonViewer.searchPlaceholder}
+                        aria-label={locale.value.JsonViewer.searchPlaceholder}
                     />
-                    @if (searchQuery !== '') {
+                    @if (searchQuery.value !== '') {
                         <>
                             <span class="lotus-json-viewer-search-count">
-                                {searchMatches.length > 0 ? locale.JsonViewer.searchResultCount(searchActiveIndex + 1, searchMatches.length) : locale.JsonViewer.noSearchResult}
+                                {searchMatches.value.length > 0 ? locale.value.JsonViewer.searchResultCount(searchActiveIndex.value + 1, searchMatches.value.length) : locale.value.JsonViewer.noSearchResult}
                             </span>
                             <button
                                 type="button"
                                 class="lotus-json-viewer-search-btn"
-                                aria-label={locale.JsonViewer.searchPrev}
-                                disabled={searchMatches.length === 0}
+                                aria-label={locale.value.JsonViewer.searchPrev}
+                                disabled={searchMatches.value.length === 0}
                                 onClick={handleSearchPrev}
                             >
                                 <IconChevronUp />
@@ -194,8 +196,8 @@ export function JsonViewer(&{
                             <button
                                 type="button"
                                 class="lotus-json-viewer-search-btn"
-                                aria-label={locale.JsonViewer.searchNext}
-                                disabled={searchMatches.length === 0}
+                                aria-label={locale.value.JsonViewer.searchNext}
+                                disabled={searchMatches.value.length === 0}
                                 onClick={handleSearchNext}
                             >
                                 <IconChevronDown />
@@ -204,11 +206,11 @@ export function JsonViewer(&{
                     }
                 </div>
             }
-            @if (root) {
+            @if (root.value) {
                 <ul class="lotus-json-viewer-root">
                     <JsonNodeView
-                        node={root}
-                        expandedPaths={state.expandedPaths}
+                        node={root as Tracked<JsonNode>}
+                        expandedPaths={track(() => state.value.expandedPaths)}
                         onToggleExpand={handleToggleExpand}
                         isLast={true}
                         editable={editable}
@@ -220,7 +222,7 @@ export function JsonViewer(&{
                     />
                 </ul>
             } @else {
-                <div class="lotus-json-viewer-invalid">{locale.JsonViewer.invalidData}</div>
+                <div class="lotus-json-viewer-invalid">{locale.value.JsonViewer.invalidData}</div>
             }
         </div>
 

@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { Steps } from '@lotus/ripple';
 
 export function NavStepsDemo() @{
-    let &[current] = track<number>(0);
+    const current = track<number>(0);
 
     <Steps
         type="nav"
@@ -12,7 +12,7 @@ export function NavStepsDemo() @{
             { title: '详情' },
             { title: '设置' },
         ]}
-        onChange={(c) => { current = c; }}
+        onChange={(c) => { current.value = c; }}
         aria-label="nav 类型导航式步骤条"
     />
 }

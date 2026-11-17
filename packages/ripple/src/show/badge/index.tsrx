@@ -2,6 +2,7 @@ import { track } from 'ripple';
 import { shouldShowBadge, isCustomContent, formatCount } from '@lotus/foundation/show/badge';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type BadgeType = 'primary' | 'secondary' | 'tertiary' | 'danger' | 'warning' | 'success';
 export type BadgeTheme = 'solid' | 'light' | 'inverted';
@@ -9,8 +10,8 @@ export type BadgePosition = 'leftTop' | 'leftBottom' | 'rightTop' | 'rightBottom
 
 export interface BadgeProps {
     children?: any;
-    count?: any;
-    dot?: boolean;
+    count?: MaybeTracked<any>;
+    dot?: MaybeTracked<boolean>;
     overflowCount?: number;
     position?: BadgePosition;
     type?: BadgeType;
@@ -25,12 +26,12 @@ export interface BadgeProps {
     'aria-label'?: string;
 }
 
-export function Badge(&{
+export function Badge({
     children,
-    count,
-    dot = false,
+    count: countProp,
+    dot: dotProp = false,
     overflowCount,
-    position = 'rightTop',
+    position,
     type = 'primary',
     theme = 'solid',
     className,
@@ -42,43 +43,45 @@ export function Badge(&{
     onMouseLeave,
     'aria-label': ariaLabel,
 }: BadgeProps) @{
+    const count = track(() => resolveProp(countProp));
+    const dot = track(() => !!resolveProp(dotProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const hasChildren = children !== undefined && children !== null;
 
-    let &[visible] = track<boolean>(() => shouldShowBadge(count, dot));
-    let &[custom] = track<boolean>(() => isCustomContent(count));
-    let &[text] = track<string>(() => formatCount(count, overflowCount));
+    const visible = track<boolean>(() => shouldShowBadge(count.value, dot.value));
+    const custom = track<boolean>(() => isCustomContent(count.value));
+    const text = track<string>(() => formatCount(count.value, overflowCount));
 
-    let &[wrapperClasses] = track<string>(() =>
+    const wrapperClasses = track<string>(() =>
         ['lotus-badge', hasChildren ? '' : 'lotus-badge-block', className ?? ''].filter(Boolean).join(' '),
     );
 
-    let &[countClasses] = track<string>(() =>
+    const countClasses = track<string>(() =>
         [
             'lotus-badge-count',
-            dot ? 'lotus-badge-dot' : '',
-            custom ? 'lotus-badge-custom' : `lotus-badge-${type} lotus-badge-${theme}`,
-            hasChildren ? `lotus-badge-${position}` : '',
+            dot.value ? 'lotus-badge-dot' : '',
+            custom.value ? 'lotus-badge-custom' : `lotus-badge-${type} lotus-badge-${theme}`,
+            hasChildren ? `lotus-badge-${position ?? (locale.value.dir === 'rtl' ? 'leftTop' : 'rightTop')}` : '',
             countClassName ?? '',
         ]
             .filter(Boolean)
             .join(' '),
     );
 
-    let &[countStyleValue] = track<Record<string, any> | undefined>(() => style ?? countStyle);
+    const countStyleValue = track<Record<string, any> | undefined>(() => style ?? countStyle);
 
-    const countAriaLabel = dot ? locale.Badge.unreadMessage : typeof count === 'string' || typeof count === 'number' ? String(count) : undefined;
+    const countAriaLabel = track(() => (dot.value ? locale.value.Badge.unreadMessage : typeof count.value === 'string' || typeof count.value === 'number' ? String(count.value) : undefined));
 
-    let &[displayContent] = track<any>(() => (dot ? '' : custom ? count : text));
+    const displayContent = track<any>(() => (dot.value ? '' : custom.value ? count.value : text.value));
 
     <>
-        <span class={wrapperClasses} onClick={onClick} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} aria-label={ariaLabel}>
+        <span class={wrapperClasses.value} onClick={onClick} onMouseEnter={onMouseEnter} onMouseLeave={onMouseLeave} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
             {children}
-            @if (visible) {
-                <span class={countClasses} style={countStyleValue} role="status" aria-label={countAriaLabel}>
-                    {displayContent}
+            @if (visible.value) {
+                <span class={countClasses.value} style={countStyleValue.value} role="status" aria-label={countAriaLabel.value}>
+                    {displayContent.value}
                 </span>
             }
         </span>

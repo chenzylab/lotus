@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { AiChatDialogue, type AiChatMessage } from '@lotus/ripple';
 
 export function BasicAiChatDialogueDemo() @{
-    let &[chats] = track<AiChatMessage[]>(() => [
+    const chats = track<AiChatMessage[]>([
         { id: 'msg-1', role: 'user', content: '帮我查一下北京今天的天气' },
         {
             id: 'msg-2',
@@ -21,7 +21,7 @@ export function BasicAiChatDialogueDemo() @{
             chats={chats}
             roleConfig={{ user: { name: '我' }, assistant: { name: 'Lotus AI' } }}
             hints={['介绍一下 lotus 组件库', '帮我写一段 TypeScript 代码']}
-            onChatsChange={(next) => { chats = next; }}
+            onChatsChange={(next) => { chats.value = next; }}
         />
     </div>
 }

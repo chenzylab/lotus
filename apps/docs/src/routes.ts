@@ -20,10 +20,14 @@ export interface RenderRouteLike {
   entry: RenderRouteOptions['entry'];
   layout?: string;
   before: never[];
+  /** vite-plugin 0.4.7 起 RenderRoute 新增的字段，构造函数默认 false（不做构建期静态生成）。 */
+  prerender: boolean;
+  /** 是否从预渲染页面继续爬取同源链接；本路由表不做静态生成，保持 false。 */
+  crawl: boolean;
 }
 
 function renderRoute(options: { path: string; entry: string; layout?: string }): RenderRouteLike {
-  return { type: 'render', path: options.path, entry: options.entry, layout: options.layout, before: [] };
+  return { type: 'render', path: options.path, entry: options.entry, layout: options.layout, before: [], prerender: false, crawl: false };
 }
 
 export const routes = [

@@ -36,11 +36,14 @@ import { Sidebar } from '@lotus/ripple';
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
 | activeKey | 主视图选项列表的当前选中 key | string | 无 |
-| defaultWidth | 默认宽度 | number | `360` |
+| afterVisibleChange | 显隐动画结束后的回调 | `(visible) => void` | 无 |
+| defaultSize | 初始尺寸，只使用 `width`；数字为 px，字符串支持 px 与视口百分比 | `{ width?: number \| string; height?: number \| string }` | `{ width: 360 }` |
 | detailContent | 详情视图内容（`code`/`file` 模式下传给内置渲染） | `CodeItem \| FileContentItem \| any` | 无 |
 | fileEditable | `mode="file"` 时内容是否可编辑 | boolean | `true` |
-| maxWidth | 最大宽度（配合 `resizable`） | number | `800` |
-| minWidth | 最小宽度（配合 `resizable`） | number | `150` |
+| imgUploadProps | `mode="file"` 编辑器里图片上传节点的配置 | `ImageUploadNodeOptions` | 无 |
+| maxWidth | 最大宽度（配合 `resizable`），字符串支持 px 与视口百分比 | number \| string | `800` |
+| minWidth | 最小宽度（配合 `resizable`），字符串支持 px 与视口百分比 | number \| string | `150` |
+| motion | 是否启用显隐动画 | boolean | `true` |
 | mode | 当前视图模式，`'main'` 之外的值均为详情视图 | `SidebarMode` | `'main'` |
 | onActiveOptionChange | 主视图选项列表点击时的回调 | `(event, key) => void` | 无 |
 | onBackWard | 从详情视图返回主视图时的回调，返回 Promise 时按钮进入防重复触发的 pending 态 | `(event, mode) => void \| Promise<any>` | 无 |

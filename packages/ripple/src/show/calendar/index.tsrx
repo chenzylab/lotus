@@ -19,16 +19,17 @@ import {
     calcRemainingCount,
     getDayPos,
 } from '@lotus/foundation/show/calendar';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { CalendarEvent };
 export type CalendarMode = 'day' | 'week' | 'month' | 'range';
 
 export interface CalendarProps {
     mode?: CalendarMode;
-    displayValue?: Date;
+    displayValue?: MaybeTracked<Date>;
     /** range 模式下的日期区间 [start, end]（含端点）。 */
-    range?: [Date, Date];
-    events?: CalendarEvent[];
+    range?: MaybeTracked<[Date, Date]>;
+    events?: MaybeTracked<CalendarEvent[]>;
     weekStartsOn?: number;
     markWeekend?: boolean;
     minEventHeight?: number;
@@ -59,11 +60,11 @@ export interface CalendarProps {
 
 const HOURS = Array.from({ length: 24 }, (_, i) => i);
 
-export function Calendar(&{
+export function Calendar({
     mode = 'week',
-    displayValue,
-    range,
-    events = [],
+    displayValue: displayValueProp,
+    range: rangeProp,
+    events: eventsProp = [],
     weekStartsOn = 0,
     markWeekend = false,
     minEventHeight = 18,
@@ -84,12 +85,15 @@ export function Calendar(&{
     class: className,
     'aria-label': ariaLabel,
 }: CalendarProps) @{
+    const events = track(() => resolveProp(eventsProp));
+    const range = track(() => resolveProp(rangeProp));
+    const displayValue = track(() => resolveProp(displayValueProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[anchor] = track<Date>(() => displayValue ?? untrack(() => new Date()));
+    const anchor = track<Date>(() => displayValue.value ?? untrack(() => new Date()));
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         ['lotus-calendar', `lotus-calendar-${mode}`, className ?? ''].filter(Boolean).join(' '),
     );
 
@@ -98,11 +102,11 @@ export function Calendar(&{
     }
 
     function timeDisplay(hour: number): any {
-        return renderTimeDisplay ? renderTimeDisplay(hour) : locale.Calendar.formatHour(hour);
+        return renderTimeDisplay ? renderTimeDisplay(hour) : locale.value.Calendar.formatHour(hour);
     }
 
     <>
-        <div class={classes} style={{ ...(width !== undefined ? { width } : {}), height, ...style }} role="grid" aria-label={ariaLabel ?? 'Calendar'}>
+        <div class={classes.value} style={{ ...(width !== undefined ? { width: typeof width === 'number' ? `${width}px` : width } : {}), height: typeof height === 'number' ? `${height}px` : height, ...style }} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
             @if (mode === 'day') {
                 <CalendarDaysView
                     rangeStart={anchor}
@@ -125,7 +129,7 @@ export function Calendar(&{
             }
             @if (mode === 'week') {
                 <CalendarDaysView
-                    rangeStart={getWeekDays(anchor, weekStartsOn)[0]!.date}
+                    rangeStart={track(() => getWeekDays(anchor.value, weekStartsOn)[0]!.date)}
                     dayCount={7}
                     events={events}
                     markWeekend={markWeekend}
@@ -143,10 +147,10 @@ export function Calendar(&{
                     showHeader={true}
                 />
             }
-            @if (mode === 'range' && range) {
+            @if (mode === 'range' && range.value) {
                 <CalendarDaysView
-                    rangeStart={range[0]}
-                    dayCount={Math.max(1, Math.round((range[1].getTime() - range[0].getTime()) / 86400000) + 1)}
+                    rangeStart={track(() => range.value![0])}
+                    dayCount={track(() => Math.max(1, Math.round((range.value![1].getTime() - range.value![0].getTime()) / 86400000) + 1))}
                     events={events}
                     markWeekend={markWeekend}
                     minEventHeight={minEventHeight}
@@ -196,16 +200,16 @@ export function Calendar(&{
 
 interface DaysViewProps {
     /** 视图第一天的日期（day 模式是 anchor 本身，week 模式是自然周首日，range 模式是 range[0]）。 */
-    rangeStart: Date;
+    rangeStart: MaybeTracked<Date>;
     /** 视图跨越的天数（day=1, week=7, range=区间实际天数）。 */
-    dayCount: number;
-    events: CalendarEvent[];
+    dayCount: MaybeTracked<number>;
+    events: MaybeTracked<CalendarEvent[]>;
     markWeekend: boolean;
     minEventHeight: number;
     showCurrTime: boolean;
     scrollTop: number;
     header?: any;
-    locale: typeof zhCN;
+    locale: MaybeTracked<typeof zhCN>;
     onGridClick: (event: MouseEvent, value: Date) => void;
     dateGridRender?: (date: Date) => any;
     renderEvent?: (event: CalendarEvent) => any;
@@ -221,16 +225,16 @@ interface DaysViewProps {
  * differenceInCalendarDays 算天数、逐天铺开渲染跟 week 视图相同 DayCol
  * 结构的思路，三者本质是"同一套渲染，只是天数和起点不同"，不需要三份
  * 独立实现。 */
-function CalendarDaysView(&{
-    rangeStart,
-    dayCount,
-    events,
+function CalendarDaysView({
+    rangeStart: rangeStartProp,
+    dayCount: dayCountProp,
+    events: eventsProp,
     markWeekend,
     minEventHeight,
     showCurrTime,
     scrollTop,
     header,
-    locale,
+    locale: localeProp,
     onGridClick,
     dateGridRender,
     renderEvent,
@@ -239,34 +243,38 @@ function CalendarDaysView(&{
     allDayEventsRender,
     showHeader,
 }: DaysViewProps) @{
-    let &[days] = track<DayInfo[]>(() => getDateRangeDays(rangeStart, dayCount));
+    const rangeStart = track(() => resolveProp(rangeStartProp));
+    const dayCount = track(() => resolveProp(dayCountProp));
+    const events = track(() => resolveProp(eventsProp));
+    const locale = track(() => resolveProp(localeProp));
+    const days = track<DayInfo[]>(() => getDateRangeDays(rangeStart.value, dayCount.value));
 
-    let &[allDayEvents] = track<CalendarEvent[]>(() => extractAllDayEvents(events));
+    const allDayEvents = track<CalendarEvent[]>(() => extractAllDayEvents(events.value));
 
-    let &[allDayLayout] = track(() => {
-        const viewDays = days;
+    const allDayLayout = track(() => {
+        const viewDays = days.value;
         const firstDay = viewDays[0];
         if (!firstDay) return [];
-        return layoutRangeEvents(allDayEvents, firstDay.date, viewDays.length);
+        return layoutRangeEvents(allDayEvents.value, firstDay.date, viewDays.length);
     });
 
-    let &[allDayRowCount] = track<number>(() => {
-        const maxTop = allDayLayout.reduce((max, item) => Math.max(max, item.topInd), -1);
+    const allDayRowCount = track<number>(() => {
+        const maxTop = allDayLayout.value.reduce((max, item) => Math.max(max, item.topInd), -1);
         return maxTop + 1;
     });
 
-    let &[timedEventsByDay] = track(() => groupTimedEventsByDay(events));
+    const timedEventsByDay = track(() => groupTimedEventsByDay(events.value));
 
     // 当前时间横线：只在视图覆盖今天时显示，每 30 秒重新采样一次位置
     // （对齐 Semi getCurrLocation 用 requestAnimationFrame 节流到 30s 一次
     // 更新的做法，这里用更轻量的 setInterval——横线本身不需要逐帧动画，
     // 30s 采样一次已经足够跟随真实时间）。
-    let &[coveringToday] = track<boolean>(() => days.some((day) => day.isToday));
-    let &[currTimePos] = track<number>(() => getDayPos(untrack(() => new Date())));
+    const coveringToday = track<boolean>(() => days.value.some((day) => day.isToday));
+    const currTimePos = track<number>(() => getDayPos(untrack(() => new Date())), undefined, true);
     effect(() => {
-        if (!showCurrTime || !coveringToday) return;
+        if (!showCurrTime || !coveringToday.value) return;
         const timer = setInterval(() => {
-            currTimePos = getDayPos(new Date());
+            currTimePos.value = getDayPos(new Date());
         }, 30000);
         return () => clearInterval(timer);
     });
@@ -291,14 +299,14 @@ function CalendarDaysView(&{
         @if (showHeader) {
             <div class="lotus-calendar-week-header">
                 <div class="lotus-calendar-week-header-gutter" />
-                @for (const day of days; index i) {
-                    <div class={['lotus-calendar-week-header-cell', day.isToday ? 'lotus-calendar-today' : '', markWeekend && day.isWeekend ? 'lotus-calendar-weekend' : ''].filter(Boolean).join(' ')}>
+                @for (const day of days.value; index i) {
+                    <div class={['lotus-calendar-week-header-cell', day.isToday ? 'lotus-calendar-today' : '', markWeekend && day.isWeekend ? 'lotus-calendar-weekend' : ''].filter(Boolean).join(' ')} aria-current={day.isToday ? 'date' : undefined}>
                         @if (renderDateDisplay) {
                             <>{renderDateDisplay(day.date)}</>
                         }
                         @if (!renderDateDisplay) {
                             <>
-                                <span class="lotus-calendar-week-header-weekday">{locale.Calendar.weekdays[day.weekday]}</span>
+                                <span class="lotus-calendar-week-header-weekday">{locale.value.Calendar.weekdays[day.weekday]}</span>
                                 <span class="lotus-calendar-week-header-date">{String(day.date.getDate())}</span>
                             </>
                         }
@@ -307,16 +315,16 @@ function CalendarDaysView(&{
             </div>
         }
 
-        @if (allDayRowCount > 0) {
-            <div class="lotus-calendar-allday-row" style={{ height: `${allDayRowCount * 1.75 + 0.5}em` }}>
-                <div class="lotus-calendar-allday-label">{locale.Calendar.allDay}</div>
+        @if (allDayRowCount.value > 0) {
+            <div class="lotus-calendar-allday-row" style={{ height: `${allDayRowCount.value * 1.75 + 0.5}em` }}>
+                <div class="lotus-calendar-allday-label">{locale.value.Calendar.allDay}</div>
                 <div class="lotus-calendar-allday-content">
                     @if (allDayEventsRender) {
-                        <>{allDayEventsRender(allDayEvents)}</>
+                        <>{allDayEventsRender(allDayEvents.value)}</>
                     }
                     @if (!allDayEventsRender) {
                         <>
-                            @for (const item of allDayLayout; index i) {
+                            @for (const item of allDayLayout.value; index i) {
                                 <div
                                     class="lotus-calendar-event lotus-calendar-event-allday"
                                     style={{
@@ -334,14 +342,14 @@ function CalendarDaysView(&{
             </div>
         }
 
-        <div class="lotus-calendar-week-body" ref={handleScrollRef}>
+        <div class="lotus-calendar-week-body" tabIndex={0} ref={handleScrollRef}>
             <div class="lotus-calendar-time-gutter">
                 @for (const hour of HOURS; index i) {
                     <div class="lotus-calendar-time-gutter-cell">{timeDisplay(hour)}</div>
                 }
             </div>
-            @for (const day of days; index i) {
-                <div class={['lotus-calendar-day-col', day.isToday ? 'lotus-calendar-today' : '', markWeekend && day.isWeekend ? 'lotus-calendar-weekend' : ''].filter(Boolean).join(' ')}>
+            @for (const day of days.value; index i) {
+                <div class={['lotus-calendar-day-col', day.isToday ? 'lotus-calendar-today' : '', markWeekend && day.isWeekend ? 'lotus-calendar-weekend' : ''].filter(Boolean).join(' ')} role="group" aria-label={locale.value.Calendar.formatDate(day.date)} aria-current={day.isToday ? 'date' : undefined}>
                     @for (const hour of HOURS; index j) {
                         <div class="lotus-calendar-day-col-cell" onClick={(e: MouseEvent) => handleCellClick(e, day.date, hour)} />
                     }
@@ -350,13 +358,13 @@ function CalendarDaysView(&{
                     }
                     @if (showCurrTime && day.isToday) {
                         <>
-                            <div class="lotus-calendar-curr-line" style={{ top: `${currTimePos * 100}%` }} aria-hidden="true" />
-                            <div class="lotus-calendar-curr-circle" style={{ top: `${currTimePos * 100}%` }} aria-hidden="true" />
+                            <div class="lotus-calendar-curr-line" style={{ top: `${currTimePos.value * 100}%` }} aria-hidden="true" />
+                            <div class="lotus-calendar-curr-circle" style={{ top: `${currTimePos.value * 100}%` }} aria-hidden="true" />
                         </>
                     }
                     <CalendarDayEvents
-                        date={day.date}
-                        events={timedEventsByDay.get(new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate()).toISOString()) ?? []}
+                        date={track(() => day.date)}
+                        events={track(() => timedEventsByDay.value.get(new Date(day.date.getFullYear(), day.date.getMonth(), day.date.getDate()).toISOString()) ?? [])}
                         minEventHeight={minEventHeight}
                         renderEvent={renderEvent}
                     />
@@ -517,18 +525,20 @@ function CalendarDaysView(&{
 }
 
 interface DayEventsProps {
-    date: Date;
-    events: CalendarEvent[];
+    date: MaybeTracked<Date>;
+    events: MaybeTracked<CalendarEvent[]>;
     minEventHeight: number;
     renderEvent?: (event: CalendarEvent) => any;
 }
 
-function CalendarDayEvents(&{ date, events, minEventHeight, renderEvent }: DayEventsProps) @{
-    let &[layout] = track(() => layoutTimedEventsForDay(events));
+function CalendarDayEvents({ date: dateProp, events: eventsProp, minEventHeight, renderEvent }: DayEventsProps) @{
+    const date = track(() => resolveProp(dateProp));
+    const events = track(() => resolveProp(eventsProp));
+    const layout = track(() => layoutTimedEventsForDay(events.value));
 
     <>
         <div class="lotus-calendar-day-events">
-            @for (const item of layout; index i) {
+            @for (const item of layout.value; index i) {
                 <div
                     class="lotus-calendar-event"
                     style={{
@@ -567,11 +577,11 @@ function CalendarDayEvents(&{ date, events, minEventHeight, renderEvent }: DayEv
 }
 
 interface MonthViewProps {
-    anchor: Date;
-    events: CalendarEvent[];
+    anchor: MaybeTracked<Date>;
+    events: MaybeTracked<CalendarEvent[]>;
     weekStartsOn: number;
     markWeekend: boolean;
-    locale: typeof zhCN;
+    locale: MaybeTracked<typeof zhCN>;
     onGridClick: (event: MouseEvent, value: Date) => void;
     onMoreClick?: (event: MouseEvent, date: Date, remaining: number) => void;
     onClose?: (event: MouseEvent) => void;
@@ -579,31 +589,34 @@ interface MonthViewProps {
     renderEvent?: (event: CalendarEvent) => any;
 }
 
-function CalendarMonthView(&{
-    anchor,
-    events,
+function CalendarMonthView({
+    anchor: anchorProp,
+    events: eventsProp,
     weekStartsOn,
     markWeekend,
-    locale,
+    locale: localeProp,
     onGridClick,
     onMoreClick,
     onClose,
     dateGridRender,
     renderEvent,
 }: MonthViewProps) @{
-    let &[weeks] = track<DayInfo[][]>(() => getMonthWeeks(anchor, weekStartsOn));
+    const anchor = track(() => resolveProp(anchorProp));
+    const events = track(() => resolveProp(eventsProp));
+    const locale = track(() => resolveProp(localeProp));
+    const weeks = track<DayInfo[][]>(() => getMonthWeeks(anchor.value, weekStartsOn));
 
-    let &[allEvents] = track<CalendarEvent[]>(() => extractAllDayEventsFromAll(events));
+    const allEvents = track<CalendarEvent[]>(() => extractAllDayEventsFromAll(events.value));
 
     // itemLimit：每个月历格子能完整显示几行事件，超出的用"+N 更多"聚合。
     // 用第一个格子的实测高度代表整月所有格子（月历里每格高度理论上一致，
     // 对齐 Semi 只测量一个 cellDom ref 的做法，不需要逐格单独测量）。
-    let &[itemLimit] = track<number>(999);
+    const itemLimit = track<number>(999);
     let cellNode: HTMLElement | null = null;
     function handleCellRef(node: HTMLElement | null) {
         if (cellNode || !node) return;
         cellNode = node;
-        const remeasure = () => { itemLimit = calcMonthItemLimit(node.getBoundingClientRect().height); };
+        const remeasure = () => { itemLimit.value = calcMonthItemLimit(node.getBoundingClientRect().height); };
         remeasure();
         if (typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver(remeasure);
@@ -616,32 +629,39 @@ function CalendarMonthView(&{
     }
 
     <>
-        <div class="lotus-calendar-month-header">
-            @for (const weekday of locale.Calendar.weekdays; index i) {
-                <div class="lotus-calendar-month-header-cell">{weekday}</div>
-            }
-        </div>
-        <div class="lotus-calendar-month-body">
-            @for (const week of weeks; index wi) {
-                <CalendarMonthWeekRow
-                    week={week}
-                    monthAnchor={anchor}
-                    events={allEvents}
-                    markWeekend={markWeekend}
-                    itemLimit={itemLimit}
-                    isFirstRow={wi === 0}
-                    onCellRef={handleCellRef}
-                    onDayClick={handleDayClick}
-                    onMoreClick={onMoreClick}
-                    onClose={onClose}
-                    dateGridRender={dateGridRender}
-                    renderEvent={renderEvent}
-                    locale={locale}
-                />
-            }
+        <div class="lotus-calendar-month-table" role="table">
+            <div class="lotus-calendar-month-header" role="row">
+                @for (const day of weeks.value[0] ?? []; index i) {
+                    <div class="lotus-calendar-month-header-cell" role="columnheader">{locale.value.Calendar.weekdays[day.weekday]}</div>
+                }
+            </div>
+            <div class="lotus-calendar-month-body" role="rowgroup">
+                @for (const week of weeks.value; index wi) {
+                    <CalendarMonthWeekRow
+                        week={track(() => week)}
+                        monthAnchor={anchor}
+                        events={allEvents}
+                        markWeekend={markWeekend}
+                        itemLimit={itemLimit}
+                        isFirstRow={wi === 0}
+                        onCellRef={handleCellRef}
+                        onDayClick={handleDayClick}
+                        onMoreClick={onMoreClick}
+                        onClose={onClose}
+                        dateGridRender={dateGridRender}
+                        renderEvent={renderEvent}
+                        locale={locale}
+                    />
+                }
+            </div>
+
         </div>
 
         <style>
+            .lotus-calendar-month-table {
+                display: contents;
+            }
+
             .lotus-calendar-month-header {
                 display: flex;
                 border-bottom: 1px solid var(--lotus-color-border);
@@ -671,11 +691,11 @@ function extractAllDayEventsFromAll(events: CalendarEvent[]): CalendarEvent[] {
 }
 
 interface MonthWeekRowProps {
-    week: DayInfo[];
-    monthAnchor: Date;
-    events: CalendarEvent[];
+    week: MaybeTracked<DayInfo[]>;
+    monthAnchor: MaybeTracked<Date>;
+    events: MaybeTracked<CalendarEvent[]>;
     markWeekend: boolean;
-    itemLimit: number;
+    itemLimit: MaybeTracked<number>;
     isFirstRow: boolean;
     onCellRef: (node: HTMLElement | null) => (() => void) | void;
     onDayClick: (event: MouseEvent, date: Date) => void;
@@ -683,15 +703,15 @@ interface MonthWeekRowProps {
     onClose?: (event: MouseEvent) => void;
     dateGridRender?: (date: Date) => any;
     renderEvent?: (event: CalendarEvent) => any;
-    locale: typeof zhCN;
+    locale: MaybeTracked<typeof zhCN>;
 }
 
-function CalendarMonthWeekRow(&{
-    week,
-    monthAnchor,
-    events,
+function CalendarMonthWeekRow({
+    week: weekProp,
+    monthAnchor: monthAnchorProp,
+    events: eventsProp,
     markWeekend,
-    itemLimit,
+    itemLimit: itemLimitProp,
     isFirstRow,
     onCellRef,
     onDayClick,
@@ -699,81 +719,89 @@ function CalendarMonthWeekRow(&{
     onClose,
     dateGridRender,
     renderEvent,
-    locale,
+    locale: localeProp,
 }: MonthWeekRowProps) @{
-    let &[layout] = track(() => {
-        const firstDay = week[0];
+    const week = track(() => resolveProp(weekProp));
+    const monthAnchor = track(() => resolveProp(monthAnchorProp));
+    const events = track(() => resolveProp(eventsProp));
+    const itemLimit = track(() => resolveProp(itemLimitProp));
+    const locale = track(() => resolveProp(localeProp));
+    const layout = track(() => {
+        const firstDay = week.value[0];
         if (!firstDay) return [];
-        return layoutRangeEvents(events, firstDay.date, week.length);
+        return layoutRangeEvents(events.value, firstDay.date, week.value.length);
     });
 
-    let &[visibleLayout] = track(() => filterEventsByItemLimit(layout, itemLimit));
+    const visibleLayout = track(() => filterEventsByItemLimit(layout.value, itemLimit.value));
 
     // 每天在这一周布局里实际覆盖的事件条数/完整事件列表（不区分跨天/单天，
     // 只看这一列被占用了多少行、覆盖了哪些 event）——countByCol 用来算
     // remaining（超出 itemLimit 的部分），eventsByCol 供"+N 更多"点击后
     // 弹出的 Popover 卡片展示当天全部事件（对齐 Semi renderCollapsed 传入
     // 的 day[ind] 完整事件数组，不受 itemLimit 截断）。
-    let &[countByCol] = track<number[]>(() => {
-        const counts = new Array(week.length).fill(0);
-        for (const item of layout) {
-            const startCol = Math.round(item.leftPos * week.length);
-            const endCol = startCol + Math.round(item.width * week.length) - 1;
+    const countByCol = track<number[]>(() => {
+        const counts = new Array(week.value.length).fill(0);
+        for (const item of layout.value) {
+            const startCol = Math.round(item.leftPos * week.value.length);
+            const endCol = startCol + Math.round(item.width * week.value.length) - 1;
             for (let col = startCol; col <= endCol && col < counts.length; col++) counts[col]++;
         }
         return counts;
     });
 
-    let &[eventsByCol] = track<CalendarEvent[][]>(() => {
-        const cols: CalendarEvent[][] = Array.from({ length: week.length }, () => []);
-        for (const item of layout) {
-            const startCol = Math.round(item.leftPos * week.length);
-            const endCol = startCol + Math.round(item.width * week.length) - 1;
+    const eventsByCol = track<CalendarEvent[][]>(() => {
+        const cols: CalendarEvent[][] = Array.from({ length: week.value.length }, () => []);
+        for (const item of layout.value) {
+            const startCol = Math.round(item.leftPos * week.value.length);
+            const endCol = startCol + Math.round(item.width * week.value.length) - 1;
             for (let col = startCol; col <= endCol && col < cols.length; col++) cols[col]!.push(item.event);
         }
         return cols;
     });
 
-    let &[openCardKey] = track<string | null>(null);
+    const openCardKey = track<string | null>(null);
 
     function handleMoreClick(event: MouseEvent, date: Date, remaining: number) {
         event.stopPropagation();
-        openCardKey = date.toISOString();
+        openCardKey.value = date.toISOString();
         onMoreClick?.(event, date, remaining);
     }
 
     function handleCardClose(event: MouseEvent) {
-        openCardKey = null;
+        openCardKey.value = null;
         onClose?.(event);
     }
 
     <>
-        <div class="lotus-calendar-month-week-row">
-            @for (const day of week; index i) {
+        <div class="lotus-calendar-month-week-row" role="row">
+            @for (const day of week.value; index i) {
                 <div
                     class={[
                         'lotus-calendar-month-cell',
                         day.isToday ? 'lotus-calendar-today' : '',
-                        day.date.getMonth() !== monthAnchor.getMonth() ? 'lotus-calendar-month-cell-outside' : '',
+                        day.date.getMonth() !== monthAnchor.value.getMonth() ? 'lotus-calendar-month-cell-outside' : '',
                         markWeekend && day.isWeekend ? 'lotus-calendar-weekend' : '',
                     ].filter(Boolean).join(' ')}
+                    role="cell"
+                    aria-current={day.isToday ? 'date' : undefined}
                     onClick={(e: MouseEvent) => onDayClick(e, day.date)}
                     ref={isFirstRow && i === 0 ? onCellRef : undefined}
                 >
-                    <div class="lotus-calendar-month-cell-date">{String(day.date.getDate())}</div>
+                    <div class="lotus-calendar-month-cell-date" aria-hidden="true">{String(day.date.getDate())}</div>
+                    <span class="lotus-calendar-sr-only">{locale.value.Calendar.formatDate(day.date)}</span>
                     @if (dateGridRender) {
                         <div class="lotus-calendar-month-cell-custom">{dateGridRender(day.date)}</div>
                     }
-                    @if (calcRemainingCount(countByCol[i] ?? 0, itemLimit) > 0) {
+                    @if (calcRemainingCount(countByCol.value[i] ?? 0, itemLimit.value) > 0) {
                         <Popover
                             trigger="custom"
-                            visible={openCardKey === day.date.toISOString()}
+                            visible={track(() => openCardKey.value === day.date.toISOString())}
                             position="bottomLeft"
-                            onVisibleChange={(v: boolean) => { if (!v) openCardKey = null; }}
+                            onVisibleChange={(v: boolean) => { if (!v) openCardKey.value = null; }}
                             content={
                                 <div class="lotus-calendar-event-card">
                                     <div class="lotus-calendar-event-card-header">
-                                        <span class="lotus-calendar-event-card-header-weekday">{locale.Calendar.weekdays[day.weekday]}</span>
+                                        <span class="lotus-calendar-event-card-header-weekday">{locale.value.Calendar.weekdays[day.weekday]}</span>
                                         <span class="lotus-calendar-event-card-header-date">{String(day.date.getDate())}</span>
                                         <IconButton
                                             class="lotus-calendar-event-card-close"
@@ -782,11 +810,11 @@ function CalendarMonthWeekRow(&{
                                             theme="borderless"
                                             size="small"
                                             onClick={handleCardClose}
-                                            aria-label={locale.Calendar.close}
+                                            aria-label={locale.value.Calendar.close}
                                         />
                                     </div>
                                     <ul class="lotus-calendar-event-card-list">
-                                        @for (const evt of eventsByCol[i] ?? []; key evt.key) {
+                                        @for (const evt of eventsByCol.value[i] ?? []; key evt.key) {
                                             <li>{renderEvent ? renderEvent(evt) : evt.children}</li>
                                         }
                                     </ul>
@@ -795,20 +823,20 @@ function CalendarMonthWeekRow(&{
                         >
                             <div
                                 class="lotus-calendar-month-cell-more"
-                                style={{ top: `${itemLimit * 1.5 + 1.5}em` }}
+                                style={{ top: `${itemLimit.value * 1.5 + 1.5}em` }}
                                 role="button"
                                 tabIndex={0}
-                                onClick={(e: MouseEvent) => handleMoreClick(e, day.date, calcRemainingCount(countByCol[i] ?? 0, itemLimit))}
-                                onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleMoreClick(e as any, day.date, calcRemainingCount(countByCol[i] ?? 0, itemLimit)); } }}
+                                onClick={(e: MouseEvent) => handleMoreClick(e, day.date, calcRemainingCount(countByCol.value[i] ?? 0, itemLimit.value))}
+                                onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleMoreClick(e as any, day.date, calcRemainingCount(countByCol.value[i] ?? 0, itemLimit.value)); } }}
                             >
-                                {locale.Calendar.remaining(calcRemainingCount(countByCol[i] ?? 0, itemLimit))}
+                                {locale.value.Calendar.remaining(calcRemainingCount(countByCol.value[i] ?? 0, itemLimit.value))}
                             </div>
                         </Popover>
                     }
                 </div>
             }
             <div class="lotus-calendar-month-week-events">
-                @for (const item of visibleLayout; index i) {
+                @for (const item of visibleLayout.value; index i) {
                     <div
                         class="lotus-calendar-event lotus-calendar-event-month"
                         style={{
@@ -846,6 +874,15 @@ function CalendarMonthWeekRow(&{
 
             .lotus-calendar-month-cell:hover {
                 background: var(--lotus-color-fill-0);
+            }
+
+            .lotus-calendar-sr-only {
+                position: absolute;
+                width: 1px;
+                height: 1px;
+                overflow: hidden;
+                clip-path: inset(50%);
+                white-space: nowrap;
             }
 
             .lotus-calendar-month-cell-date {

@@ -53,6 +53,9 @@ test.describe('Toast', () => {
   });
 
   test('重复挂载/卸载 100 次无残留：触发+destroyAll 循环后 DOM 干净、挂载容器不累积（回归防护：容器采用单例懒挂载设计——ensureMounted 只在首次调用时创建 div，后续 open() 复用同一容器，"挂载/卸载"的真实含义是 destroyAll 卸载单例容器 + 下次 open() 重新走 ensureMounted 创建新容器，不是每次 Toast 调用都新建/销毁一个容器）', async ({ page }) => {
+    // 200 次 getByRole 点击在 1.1 万节点的 playground 上每次 70~140ms（实测 2026-10-16），
+    // 组件本身 100 轮循环页面内仅约 1.7s；超时按点击开销放宽，避免全量负载下误报。
+    test.setTimeout(90_000);
     await page.goto('/');
     const triggerBtn = page.getByRole('button', { name: '连续触发 3 条', exact: true });
     const destroyBtn = page.getByRole('button', { name: 'destroyAll', exact: true });
@@ -116,5 +119,7 @@ test.describe('Toast', () => {
     await page.getByRole('button', { name: 'Toast.config（全局 theme=light）', exact: true }).click();
     const toast = page.locator('.lotus-toast-theme-light', { hasText: 'config 全局配置后触发' });
     await expect(toast).toBeVisible();
+    await expect(page.locator('.lotus-toast-wrapper')).toHaveCSS('top', '24px');
+    await expect(page.locator('.lotus-toast-wrapper')).toHaveCSS('right', '32px');
   });
 });

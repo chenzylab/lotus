@@ -1,4 +1,4 @@
-import { effect } from 'ripple';
+import { effect, type Tracked } from 'ripple';
 import { resolveCodeClassName } from '@lotus/foundation/show/code-highlight';
 import Prism from 'prismjs';
 import 'prismjs/components/prism-markup.js';
@@ -12,34 +12,41 @@ import 'prismjs/components/prism-tsx.js';
 import 'prismjs/components/prism-bash.js';
 import 'prismjs/components/prism-json.js';
 import 'prismjs/plugins/line-numbers/prism-line-numbers.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 // Semi 对齐：手动高亮，禁止 Prism 自动扫描 DOM。
 Prism.manual = true;
 
 export interface CodeHighlightProps {
-    code?: string;
+    /** 内容会持续变化（如 AI 流式输出工具调用参数）时传 `track()` 容器本身，effect 内
+     * 读 `.value` 才能在变化后重新高亮（见 feedback_ripple_tracked_prop_must_pass_container）。 */
+    code?: MaybeTracked<string>;
     language?: string;
     lineNumber?: boolean;
     defaultTheme?: boolean;
     class?: string;
     style?: Record<string, any>;
+    /** data-* 属性透传到根节点（对齐 Semi getDataAttr）。 */
+    [key: `data-${string}`]: any;
 }
 
-export function CodeHighlight(&{
+export function CodeHighlight({
     code = '',
     language = 'markup',
     lineNumber = true,
     defaultTheme = true,
     class: className,
     style,
+    ...rest
 }: CodeHighlightProps) @{
+    const dataAttrs = Object.fromEntries(Object.entries(rest).filter(([key]) => key.startsWith('data-')));
     let codeEl: HTMLElement | null = null;
 
     // 就地高亮：设 class + 写纯文本节点，再交给 Prism 处理，绝不经 innerHTML/{@html}，规避 XSS。
     effect(() => {
         const el = codeEl;
         if (!el) return;
-        const nextCode = code;
+        const nextCode = resolveProp(code);
         const nextLang = language;
         const nextLineNumber = lineNumber;
 
@@ -50,6 +57,7 @@ export function CodeHighlight(&{
 
     <>
         <div
+            {...dataAttrs}
             class={['lotus-code-highlight', defaultTheme ? 'lotus-code-highlight-defaultTheme' : '', className ?? ''].filter(Boolean).join(' ')}
             style={style}
         >

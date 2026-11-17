@@ -10,12 +10,12 @@ export interface SkillPanelProps {
 }
 
 /** 技能选择面板：空输入时按 skillHotKey 触发，列表逐项渲染，点击选中技能。 */
-export function SkillPanel(&{ skills, renderSkillItem, onSkillClick }: SkillPanelProps) @{
+export function SkillPanel({ skills, renderSkillItem, onSkillClick }: SkillPanelProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     <>
-        <div class="lotus-ai-input-skill-panel" role="listbox" aria-label={locale.AiChatInput.skillListLabel}>
+        <div class="lotus-ai-input-skill-panel" role="listbox" aria-label={locale.value.AiChatInput.skillListLabel}>
             @for (const skill of skills; index i) {
                 @if (renderSkillItem) {
                     <>{renderSkillItem({ skill, onClick: () => onSkillClick(skill) })}</>

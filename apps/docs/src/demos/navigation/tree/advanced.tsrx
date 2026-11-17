@@ -14,7 +14,7 @@ const treeData: TreeNodeData[] = [
 ];
 
 export function AdvancedTreeDemo() @{
-    let &[log] = track<string>('');
+    const log = track<string>('');
 
     <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
         <Tree
@@ -22,7 +22,7 @@ export function AdvancedTreeDemo() @{
             multiple
             checkRelation="unRelated"
             defaultExpandAll
-            onChange={(value) => { log = `checkRelation=unRelated：${JSON.stringify(value)}`; }}
+            onChange={(value) => { log.value = `checkRelation=unRelated：${JSON.stringify(value)}`; }}
             aria-label="checkRelation unRelated 示例"
         />
         <Tree
@@ -31,9 +31,9 @@ export function AdvancedTreeDemo() @{
             expandAction="click"
             showLine
             defaultExpandedKeys={['dept-1']}
-            onSelect={(key) => { log = `directory 选中：${key}`; }}
+            onSelect={(key) => { log.value = `directory 选中：${key}`; }}
             aria-label="directory 示例"
         />
-        <div>日志：{log}</div>
+        <div>日志：{log.value}</div>
     </div>
 }

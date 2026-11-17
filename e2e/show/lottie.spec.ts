@@ -61,4 +61,17 @@ test.describe('Lottie', () => {
     await expect(remounted).toBeVisible();
     await expect(remounted.locator('svg')).toBeVisible();
   });
+
+  test('params 传 track 容器时，变更后销毁旧实例并按新参数重新加载', async ({ page }) => {
+    await page.goto('/');
+    const wrap = page.locator('.demo-lottie-tracked');
+    await expect(wrap).toHaveAttribute('data-loads', '1');
+    await expect(wrap).toHaveAttribute('data-name', 'first');
+    await expect(wrap.locator('[data-demo="lottie-tracked"]')).toHaveClass(/lotus-lottie/);
+    await wrap.getByRole('button', { name: '切换 params（track 传入）' }).click();
+    await expect(wrap).toHaveAttribute('data-loads', '2');
+    await expect(wrap).toHaveAttribute('data-name', 'second');
+    // 旧实例的 svg 已销毁，容器里只剩一个
+    await expect(wrap.locator('[data-demo="lottie-tracked"] > svg')).toHaveCount(1);
+  });
 });

@@ -1,4 +1,4 @@
-import { track } from 'ripple';
+import { track, type Tracked } from 'ripple';
 import {
     clampPercent,
     calcCircleGeometry,
@@ -9,11 +9,15 @@ import {
     type ProgressStrokeLinecap,
     type ProgressStrokeStop,
 } from '@lotus/foundation/feedback/progress';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { ProgressType, ProgressDirection, ProgressSize, ProgressStrokeLinecap, ProgressStrokeStop };
 
 export interface ProgressProps {
-    percent?: number;
+    /** 需要外部状态持续驱动（如 Upload 上传中进度条实例持续存在、百分比逐步
+     * 推进）时传 `track()` 容器本身而非 `.value`——普通 number 只在挂载时捕获
+     * 一次（真机复现：Upload onProgress 回报 20→80，进度条始终停在 0%）。 */
+    percent?: MaybeTracked<number>;
     type?: ProgressType;
     direction?: ProgressDirection;
     size?: ProgressSize;
@@ -46,7 +50,7 @@ const DEFAULT_FORMAT = (percent: number) => `${percent}%`;
  * Semi `generates.ts` 的算法结构，但移除了其专属调色板 token 语法糖，只保留
  * 标准 hex/rgb/hsl 格式支持）。
  */
-export function Progress(&{
+export function Progress({
     percent = 0,
     type = 'line',
     direction = 'horizontal',
@@ -76,15 +80,15 @@ export function Progress(&{
     // "精确到帧"的控制粒度。displayPercent 现在就是 percent 本身：
     // aria-valuenow/文案应该反映真实目标值，不该跟着视觉动画过程报告
     // 中间态数字。
-    let &[displayPercent] = track<number>(() => clampPercent(percent));
+    const displayPercent = track<number>(() => clampPercent(resolveProp(percent) ?? 0));
 
-    let &[resolvedStroke] = track<string | undefined>(() => {
+    const resolvedStroke = track<string | undefined>(() => {
         if (stroke === undefined) return undefined;
         if (typeof stroke === 'string') return stroke;
-        return resolveGradientStroke(stroke, displayPercent, strokeGradient);
+        return resolveGradientStroke(stroke, displayPercent.value, strokeGradient);
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-progress',
             `lotus-progress-${type}`,
@@ -99,8 +103,8 @@ export function Progress(&{
     );
 
     const resolvedWidth = width ?? (size === 'small' ? 24 : 72);
-    let &[geometry] = track(() => calcCircleGeometry(resolvedWidth, strokeWidth, displayPercent, indeterminate));
-    let &[text] = track(() => format(displayPercent));
+    const geometry = track(() => calcCircleGeometry(resolvedWidth, strokeWidth, displayPercent.value, indeterminate));
+    const text = track(() => format(displayPercent.value));
     // aria-valuetext 只接受纯文本，format 可以返回任意 JSX（Progress 展示层不限制
     // 自定义内容的复杂度）——只在 format 的返回值恰好是字符串/数字这类可以安全转
     // 成文本的场景才设置，复杂 JSX 场景保持不设置，退化为屏幕阅读器读原始百分比
@@ -109,22 +113,22 @@ export function Progress(&{
     // 反而比不设置更差，所以用 undefined 让浏览器彻底忽略这个属性。
     // indeterminate 时进度语义无意义，aria-valuenow/aria-valuetext 均不设置
     // （对齐 Semi：indeterminate ? undefined : percNumber）。
-    let &[ariaValueText] = track<string | undefined>(() =>
-        indeterminate ? undefined : (ariaValueTextProp ?? (typeof text === 'string' || typeof text === 'number' ? String(text) : undefined)),
+    const ariaValueText = track<string | undefined>(() =>
+        indeterminate ? undefined : (ariaValueTextProp ?? (typeof text.value === 'string' || typeof text.value === 'number' ? String(text.value) : undefined)),
     );
-    let &[ariaValueNow] = track<number | undefined>(() => (indeterminate ? undefined : displayPercent));
+    const ariaValueNow = track<number | undefined>(() => (indeterminate ? undefined : displayPercent.value));
 
     <>
         @if (type === 'line') {
             <div
                 id={id}
-                class={classes}
+                class={classes.value}
                 style={style}
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={ariaValueNow}
-                aria-valuetext={ariaValueText}
+                aria-valuenow={ariaValueNow.value}
+                aria-valuetext={ariaValueText.value}
                 aria-label={ariaLabel}
                 aria-labelledby={ariaLabelledBy}
             >
@@ -132,26 +136,26 @@ export function Progress(&{
                     <div
                         class={['lotus-progress-track-inner', indeterminate ? 'lotus-progress-track-inner-indeterminate' : ''].filter(Boolean).join(' ')}
                         style={{
-                            background: resolvedStroke ?? '',
-                            ...(indeterminate ? {} : { [direction === 'horizontal' ? 'width' : 'height']: `${displayPercent}%` }),
+                            background: resolvedStroke.value ?? '',
+                            ...(indeterminate ? {} : { [direction === 'horizontal' ? 'width' : 'height']: `${displayPercent.value}%` }),
                         }}
                         aria-hidden={true}
                     />
                 </div>
                 @if (showInfo && !indeterminate) {
-                    <div class="lotus-progress-line-text">{text}</div>
+                    <div class="lotus-progress-line-text">{text.value}</div>
                 }
             </div>
         } @if (type === 'circle') {
             <div
                 id={id}
-                class={classes}
+                class={classes.value}
                 style={style}
                 role="progressbar"
                 aria-valuemin={0}
                 aria-valuemax={100}
-                aria-valuenow={ariaValueNow}
-                aria-valuetext={ariaValueText}
+                aria-valuenow={ariaValueNow.value}
+                aria-valuetext={ariaValueText.value}
                 aria-label={ariaLabel}
                 aria-labelledby={ariaLabelledBy}
             >
@@ -160,29 +164,29 @@ export function Progress(&{
                         class="lotus-progress-circle-ring-track"
                         stroke-dashoffset={0}
                         stroke-width={strokeWidth}
-                        stroke-dasharray={geometry.strokeDasharray}
+                        stroke-dasharray={geometry.value.strokeDasharray}
                         stroke-linecap={strokeLinecap}
                         fill="transparent"
                         style={orbitStroke ? { stroke: orbitStroke } : {}}
-                        r={geometry.radius}
+                        r={geometry.value.radius}
                         cx={resolvedWidth / 2}
                         cy={resolvedWidth / 2}
                     />
                     <circle
                         class={['lotus-progress-circle-ring-inner', indeterminate ? 'lotus-progress-circle-ring-inner-indeterminate' : ''].filter(Boolean).join(' ')}
-                        stroke-dashoffset={geometry.strokeDashoffset}
+                        stroke-dashoffset={geometry.value.strokeDashoffset}
                         stroke-width={strokeWidth}
-                        stroke-dasharray={geometry.strokeDasharray}
+                        stroke-dasharray={geometry.value.strokeDasharray}
                         stroke-linecap={strokeLinecap}
                         fill="transparent"
-                        style={resolvedStroke ? { stroke: resolvedStroke } : {}}
-                        r={geometry.radius}
+                        style={resolvedStroke.value ? { stroke: resolvedStroke.value } : {}}
+                        r={geometry.value.radius}
                         cx={resolvedWidth / 2}
                         cy={resolvedWidth / 2}
                     />
                 </svg>
                 @if (showInfo && size !== 'small' && !indeterminate) {
-                    <span class="lotus-progress-circle-text">{text}</span>
+                    <span class="lotus-progress-circle-text">{text.value}</span>
                 }
             </div>
         }

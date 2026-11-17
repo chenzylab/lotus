@@ -1,6 +1,7 @@
-import { track } from 'ripple';
+import { track, untrack } from 'ripple';
 import { FloatButtonFoundation } from '@lotus/foundation/basic/float-button';
 import { Badge, type BadgeProps } from '../../show/badge/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type FloatButtonShape = 'square' | 'round';
 export type FloatButtonSize = 'small' | 'default' | 'large';
@@ -10,7 +11,7 @@ export interface FloatButtonProps {
     shape?: FloatButtonShape;
     size?: FloatButtonSize;
     colorful?: boolean;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     href?: string;
     target?: string;
     /** 角标参数，透传给 Badge 包裹按钮本体（对齐 Semi）。 */
@@ -30,12 +31,12 @@ export interface FloatButtonProps {
  * 执行（window.open/window.location.href）留在 Adapter 层，因为 Foundation
  * 必须保持 DOM 无关、可脱离浏览器环境单测。
  */
-export function FloatButton(&{
+export function FloatButton({
     icon,
     shape = 'round',
     size = 'default',
     colorful = false,
-    disabled = false,
+    disabled: disabledProp = false,
     href,
     target,
     badge,
@@ -44,11 +45,10 @@ export function FloatButton(&{
     style,
     class: className,
 }: FloatButtonProps) @{
-    // 直接实时读 prop（非函数字面量 track() 会在挂载时固化快照，disabled
-    // 运行时变化后 FloatButtonFoundation.handleClick 读到的判断依据会永远是
-    // 挂载时刻的旧值——同一根因已在 Button 组件排查确认，详见 specs 踩坑 #94）。
+    const disabled = track(() => !!resolveProp(disabledProp));
+    // getState 实时读 disabled 容器，避免 Foundation 拿到挂载时刻快照（同 Button，踩坑 #94）。
     const foundation = new FloatButtonFoundation({
-        getState: () => ({ disabled }),
+        getState: () => ({ disabled: untrack(() => disabled.value) }),
         setState: () => {},
     });
 
@@ -65,13 +65,13 @@ export function FloatButton(&{
         });
     }
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-float-button',
             `lotus-float-button-shape-${shape}`,
             `lotus-float-button-size-${size}`,
             colorful ? 'lotus-float-button-colorful' : '',
-            disabled ? 'lotus-float-button-disabled' : '',
+            disabled.value ? 'lotus-float-button-disabled' : '',
             className ?? '',
         ]
             .filter(Boolean)
@@ -83,9 +83,9 @@ export function FloatButton(&{
             <Badge {...badge}>
                 <button
                     type="button"
-                    class={classes}
+                    class={classes.value}
                     style={style}
-                    disabled={disabled}
+                    disabled={disabled.value}
                     aria-label={ariaLabel}
                     onClick={handleClick}
                 >
@@ -95,9 +95,9 @@ export function FloatButton(&{
         } @else {
             <button
                 type="button"
-                class={classes}
+                class={classes.value}
                 style={style}
-                disabled={disabled}
+                disabled={disabled.value}
                 aria-label={ariaLabel}
                 onClick={handleClick}
             >

@@ -3,6 +3,7 @@ import { InputNumberFoundation, type InputNumberState, type InputNumberBounds, t
 import { IconChevronUp, IconChevronDown, IconClear } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type InputNumberSize = 'large' | 'default' | 'small';
 export type { ScientificNotationConfig };
@@ -18,14 +19,14 @@ export interface InputNumberApi {
 export interface InputNumberProps {
     /** 原生 input 元素的 id，配合 Form.Field 渲染的 `<label for={field}>` 建立真正的语义关联。 */
     id?: string;
-    value?: number;
+    value?: MaybeTracked<number>;
     defaultValue?: number;
     min?: number;
     max?: number;
     step?: number;
     /** 按住 Shift 键时的步进值，覆盖 step（对齐 Semi，默认 10）。 */
     shiftStep?: number;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     size?: InputNumberSize;
     hideButtons?: boolean;
     /** 步进按钮显示在输入框内部而非右侧独立区域。 */
@@ -74,15 +75,15 @@ export interface InputNumberProps {
     class?: string;
 }
 
-export function InputNumber(&{
+export function InputNumber({
     id,
-    value,
+    value: valueProp,
     defaultValue,
     min = -Infinity,
     max = Infinity,
     step = 1,
     shiftStep = 10,
-    disabled = false,
+    disabled: disabledProp = false,
     size = 'default',
     hideButtons = false,
     innerButtons = false,
@@ -117,10 +118,12 @@ export function InputNumber(&{
     style,
     class: className,
 }: InputNumberProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
     let inputEl: HTMLInputElement | null = null;
-    const resolvedLocaleCode = localeCode ?? locale.code;
+    const resolvedLocaleCode = localeCode ?? locale.value.code;
     const isCurrencyMode = currency === true || (typeof currency === 'string' && currency.trim() !== '');
     // 货币模式与科学计数法互斥（对齐 Semi 文档："该功能不支持货币模式"），货币模式优先。
     const isScientificMode = !isCurrencyMode && InputNumberFoundation.isScientificNotationEnabled(scientificNotation);
@@ -132,16 +135,16 @@ export function InputNumber(&{
 
     // track() 而非普通 const——见 input/index.tsrx 同名注释，受控身份要能随
     // value 的 undefined↔有值 变化重新判定，否则外部表单 reset 无法清空展示值。
-    let &[isControlled] = track<boolean>(() => value !== undefined);
-    let &[state] = track<InputNumberState>({
-        inputValue: (isControlled ? value : defaultValue) !== undefined ? String(isControlled ? value : defaultValue) : '',
-        value: isControlled ? value : defaultValue,
+    const isControlled = track<boolean>(() => value.value !== undefined);
+    const state = track<InputNumberState>({
+        inputValue: (isControlled.value ? value.value : defaultValue) !== undefined ? String(isControlled.value ? value.value : defaultValue) : '',
+        value: isControlled.value ? value.value : defaultValue,
         isFocus: false,
     });
 
     const foundation = new InputNumberFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<InputNumberState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<InputNumberState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     // 受控身份会随 value 的 undefined↔有值 重新判定（见上面 isControlled 的
@@ -151,38 +154,39 @@ export function InputNumber(&{
     // 初始 undefined，用户输入后 Form 侧变为受控值，Form.reset() 又改回
     // undefined）才需要主动清空 state——否则 isControlled 变回 false 后，
     // state 会残留最后一次非受控写入的陈旧值，导致 reset 后展示值不会清空。
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, inputValue: String(value), value }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, inputValue: '', value: undefined }; });
+        const next = value.value;
+        if (next !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, inputValue: String(next), value: next }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, inputValue: '', value: undefined }; });
         }
     });
 
-    let &[bounds] = track<InputNumberBounds>(() => ({ min, max, step }));
+    const bounds = track<InputNumberBounds>(() => ({ min, max, step }));
 
     // 受控模式下，展示字符串的"原始数字"部分直接跟随外部 value；非受控模式下
     // 用内部 state.inputValue（允许 "1."/"-" 这类还没解析完成的中间输入态，
     // 见 Foundation 注释）。
-    let &[rawInputValue] = track<string>(() => (isControlled ? (value !== undefined ? String(value) : '') : state.inputValue));
-    let &[displayValue] = track<number | undefined>(() => (isControlled ? value : state.value));
+    const rawInputValue = track<string>(() => (isControlled.value ? (value.value !== undefined ? String(value.value) : '') : state.value.inputValue));
+    const displayValue = track<number | undefined>(() => (isControlled.value ? value.value : state.value.value));
 
     // 聚焦态展示原始数字（方便编辑），失焦态才应用货币格式化/科学计数法/
     // 自定义 formatter（对齐 Semi `doFormat` 的 needAdjustCurrency 时机——
     // 那个标志只在 blur 路径为 true，输入过程中恒为 false）。
-    let &[displayInputValue] = track<string>(() => {
-        if (state.isFocus || rawInputValue === '') return formatter ? formatter(rawInputValue) : rawInputValue;
-        const num = displayValue;
-        if (num === undefined) return rawInputValue;
+    const displayInputValue = track<string>(() => {
+        if (state.value.isFocus || rawInputValue.value === '') return formatter ? formatter(rawInputValue.value) : rawInputValue.value;
+        const num = displayValue.value;
+        if (num === undefined) return rawInputValue.value;
         let formatted: string;
         if (isCurrencyMode) {
             formatted = InputNumberFoundation.formatCurrency(num, currency, resolvedLocaleCode, currencyDisplay, showCurrencySymbol, precision, minimumFractionDigits, maximumFractionDigits);
         } else if (isScientificMode) {
             formatted = InputNumberFoundation.toScientificNotationIfNeeded(num, scientificNotation);
         } else {
-            formatted = rawInputValue;
+            formatted = rawInputValue.value;
         }
         return formatter ? formatter(formatted) : formatted;
     });
@@ -204,7 +208,7 @@ export function InputNumber(&{
 
     const handleInputEvent = (event: Event) => {
         const target = event.target as HTMLInputElement;
-        foundation.handleInput(resolveRawInput(target.value), isControlled, handleChange);
+        foundation.handleInput(resolveRawInput(target.value), isControlled.value, handleChange);
     };
 
     const handleFocusEvent = (event: FocusEvent) => {
@@ -213,16 +217,16 @@ export function InputNumber(&{
     };
 
     const handleBlurEvent = (event: FocusEvent) => {
-        foundation.handleBlur(untrack(() => bounds), isControlled, handleChange, precision);
+        foundation.handleBlur(untrack(() => bounds.value), isControlled.value, handleChange, precision);
         onBlur?.(event);
     };
 
     function handleStepUp(useShiftStep: boolean, event?: MouseEvent) {
-        const nextInputValue = foundation.handleStep(1, untrack(() => bounds), isControlled, disabled, handleChange, precision, useShiftStep ? shiftStep : undefined);
+        const nextInputValue = foundation.handleStep(1, untrack(() => bounds.value), isControlled.value, disabled.value, handleChange, precision, useShiftStep ? shiftStep : undefined);
         if (nextInputValue !== undefined && event) onUpClick?.(nextInputValue, event);
     }
     function handleStepDown(useShiftStep: boolean, event?: MouseEvent) {
-        const nextInputValue = foundation.handleStep(-1, untrack(() => bounds), isControlled, disabled, handleChange, precision, useShiftStep ? shiftStep : undefined);
+        const nextInputValue = foundation.handleStep(-1, untrack(() => bounds.value), isControlled.value, disabled.value, handleChange, precision, useShiftStep ? shiftStep : undefined);
         if (nextInputValue !== undefined && event) onDownClick?.(nextInputValue, event);
     }
 
@@ -232,7 +236,7 @@ export function InputNumber(&{
     // 内部步进处理完之后仍把原生事件转发给 onKeyDown（对齐 Semi notifyKeyDown），
     // 供调用方扩展额外快捷键。
     function handleInputKeyDown(event: KeyboardEvent) {
-        if (!disabled) {
+        if (!disabled.value) {
             if (event.key === 'ArrowUp') {
                 event.preventDefault();
                 handleStepUp(event.shiftKey);
@@ -244,10 +248,10 @@ export function InputNumber(&{
         onKeyDown?.(event);
     }
 
-    let &[stepUpDisabled] = track<boolean>(() => InputNumberFoundation.isStepDisabled(1, displayValue, bounds, disabled));
-    let &[stepDownDisabled] = track<boolean>(() => InputNumberFoundation.isStepDisabled(-1, displayValue, bounds, disabled));
+    const stepUpDisabled = track<boolean>(() => InputNumberFoundation.isStepDisabled(1, displayValue.value, bounds.value, disabled.value));
+    const stepDownDisabled = track<boolean>(() => InputNumberFoundation.isStepDisabled(-1, displayValue.value, bounds.value, disabled.value));
 
-    let &[allowClear] = track<boolean>(() => showClear && !disabled && rawInputValue !== '');
+    const allowClear = track<boolean>(() => showClear && !disabled.value && rawInputValue.value !== '');
 
     // 长按步进按钮连续触发：pressTimeout 后开始，此后每 pressInterval 触发一次，
     // 松开/移出按钮时清理定时器，避免卸载后残留悬挂定时器持续触发。
@@ -270,12 +274,12 @@ export function InputNumber(&{
         return () => clearPressTimers();
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-input-number',
             `lotus-input-number-size-${size}`,
-            disabled ? 'lotus-input-number-disabled' : '',
-            state.isFocus ? 'lotus-input-number-focus' : '',
+            disabled.value ? 'lotus-input-number-disabled' : '',
+            state.value.isFocus ? 'lotus-input-number-focus' : '',
             className ?? '',
         ]
             .filter(Boolean)
@@ -283,7 +287,7 @@ export function InputNumber(&{
     );
 
     <>
-        <div class={classes} style={style}>
+        <div class={classes.value} style={style}>
             @if (prefix) {
                 <span class="lotus-input-number-prefix">{prefix}</span>
             }
@@ -293,9 +297,9 @@ export function InputNumber(&{
                 type="text"
                 inputMode="decimal"
                 class="lotus-input-number-native"
-                value={displayInputValue}
+                value={displayInputValue.value}
                 placeholder={placeholder}
-                disabled={disabled}
+                disabled={disabled.value}
                 autofocus={autofocus}
                 aria-label={ariaLabel}
                 onInput={handleInputEvent}
@@ -303,13 +307,13 @@ export function InputNumber(&{
                 onBlur={handleBlurEvent}
                 onKeyDown={handleInputKeyDown}
             />
-            @if (allowClear) {
+            @if (allowClear.value) {
                 <button
                     type="button"
                     class="lotus-input-number-clear"
-                    aria-label={locale.InputNumber.clear}
+                    aria-label={locale.value.InputNumber.clear}
                     onMouseDown={(event: MouseEvent) => event.preventDefault()}
-                    onClick={() => { foundation.handleClear(isControlled, handleChange); }}
+                    onClick={() => { foundation.handleClear(isControlled.value, handleChange); }}
                 >
                     {clearIcon ?? <IconClear />}
                 </button>
@@ -322,8 +326,8 @@ export function InputNumber(&{
                     <button
                         type="button"
                         class="lotus-input-number-button"
-                        aria-label={locale.InputNumber.increase}
-                        disabled={stepUpDisabled}
+                        aria-label={locale.value.InputNumber.increase}
+                        disabled={stepUpDisabled.value}
                         onMouseDown={(event: MouseEvent) => { if (keepFocus) event.preventDefault(); startPress(1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}
@@ -334,8 +338,8 @@ export function InputNumber(&{
                     <button
                         type="button"
                         class="lotus-input-number-button"
-                        aria-label={locale.InputNumber.decrease}
-                        disabled={stepDownDisabled}
+                        aria-label={locale.value.InputNumber.decrease}
+                        disabled={stepDownDisabled.value}
                         onMouseDown={(event: MouseEvent) => { if (keepFocus) event.preventDefault(); startPress(-1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}
@@ -350,8 +354,8 @@ export function InputNumber(&{
                     <button
                         type="button"
                         class="lotus-input-number-button"
-                        aria-label={locale.InputNumber.decrease}
-                        disabled={stepDownDisabled}
+                        aria-label={locale.value.InputNumber.decrease}
+                        disabled={stepDownDisabled.value}
                         onMouseDown={(event: MouseEvent) => { event.preventDefault(); startPress(-1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}
@@ -362,8 +366,8 @@ export function InputNumber(&{
                     <button
                         type="button"
                         class="lotus-input-number-button"
-                        aria-label={locale.InputNumber.increase}
-                        disabled={stepUpDisabled}
+                        aria-label={locale.value.InputNumber.increase}
+                        disabled={stepUpDisabled.value}
                         onMouseDown={(event: MouseEvent) => { event.preventDefault(); startPress(1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}

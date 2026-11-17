@@ -2,6 +2,7 @@ import { track, untrack } from 'ripple';
 import { RadioGroupFoundation, type RadioGroupState } from '@lotus/foundation/input/radio';
 import { RadioContext, type RadioContextValue, type RadioGroupType, type RadioGroupButtonSize } from './radio-context.js';
 import { Radio } from './index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { RadioGroupType, RadioGroupButtonSize };
 export type RadioGroupDirection = 'horizontal' | 'vertical';
@@ -15,10 +16,10 @@ export interface RadioGroupOption {
 
 export interface RadioGroupProps {
     children?: any;
-    options?: RadioGroupOption[];
-    value?: string | number;
+    options?: MaybeTracked<RadioGroupOption[]>;
+    value?: MaybeTracked<string | number>;
     defaultValue?: string | number;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     /** 排列方向，只对 type="default" 生效。 */
     direction?: RadioGroupDirection;
     name?: string;
@@ -32,12 +33,12 @@ export interface RadioGroupProps {
     class?: string;
 }
 
-export function RadioGroup(&{
+export function RadioGroup({
     children,
-    options = [],
-    value,
+    options: optionsProp = [],
+    value: valueProp,
     defaultValue,
-    disabled = false,
+    disabled: disabledProp = false,
     direction = 'horizontal',
     name,
     type = 'default',
@@ -47,25 +48,28 @@ export function RadioGroup(&{
     style,
     class: className,
 }: RadioGroupProps) @{
-    const isControlled = value !== undefined;
-    let &[state] = track<RadioGroupState>({
-        value: isControlled ? value : defaultValue,
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const options = track(() => resolveProp(optionsProp));
+    const isControlled = valueProp !== undefined;
+    const state = track<RadioGroupState>({
+        value: isControlled ? value.value : defaultValue,
     });
 
     const foundation = new RadioGroupFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<RadioGroupState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<RadioGroupState>) => { state.value = { ...state.value, ...patch }; },
     });
 
-    let &[displayValue] = track<string | number | undefined>(() => (isControlled ? value : state.value));
+    const displayValue = track<string | number | undefined>(() => (isControlled ? value.value : state.value.value));
 
     const handleItemSelect = (itemValue: string | number) => {
         foundation.selectValue(itemValue, isControlled, onChange);
     };
 
-    let &[, contextValue] = track<RadioContextValue>(() => ({
-        value: displayValue,
-        disabled,
+    const contextValue = track<RadioContextValue>(() => ({
+        value: displayValue.value,
+        disabled: disabled.value,
         name,
         type,
         buttonSize,
@@ -73,7 +77,7 @@ export function RadioGroup(&{
     }));
     RadioContext.set(contextValue);
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-radio-group',
             type === 'default' ? `lotus-radio-group-${direction}` : '',
@@ -86,11 +90,11 @@ export function RadioGroup(&{
     );
 
     <>
-        <div class={classes} style={style} role="list" aria-label={ariaLabel}>
+        <div class={classes.value} style={style} role="list" aria-label={ariaLabel}>
             @if (children != null) {
                 <>{children}</>
             } @else {
-                @for (const option of options; key option.value) {
+                @for (const option of options.value; key option.value) {
                     <Radio value={option.value} disabled={option.disabled} extra={option.extra} children={option.label ?? String(option.value)} />
                 }
             }

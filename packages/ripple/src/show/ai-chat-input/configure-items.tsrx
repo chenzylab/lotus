@@ -2,6 +2,7 @@ import { Select, type SelectOptionData } from '../../input/select/index.tsrx';
 import type { SelectValue } from '@lotus/foundation/input/select';
 import { Button, type ButtonProps } from '../../basic/button/index.tsrx';
 import { RadioGroup, type RadioGroupOption } from '../../input/radio/group.tsrx';
+import type { MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 /**
  * Configure.Select/Button/RadioButton：footer 配置区的受控字段封装。Semi 用
@@ -12,15 +13,15 @@ import { RadioGroup, type RadioGroupOption } from '../../input/radio/group.tsrx'
  */
 
 export interface ConfigureSelectProps {
-    optionList?: SelectOptionData[];
-    value?: SelectValue | SelectValue[];
+    optionList?: MaybeTracked<SelectOptionData[]>;
+    value?: MaybeTracked<SelectValue | SelectValue[]>;
     onChange?: (value: SelectValue | SelectValue[] | undefined) => void;
     placeholder?: string;
     class?: string;
     style?: Record<string, any>;
 }
 
-export function ConfigureSelect(&{ optionList, value, onChange, placeholder, class: className, style }: ConfigureSelectProps) @{
+export function ConfigureSelect({ optionList, value, onChange, placeholder, class: className, style }: ConfigureSelectProps) @{
     <Select
         optionList={optionList}
         value={value}
@@ -39,20 +40,20 @@ export interface ConfigureButtonProps extends Omit<ButtonProps, 'onClick'> {
     onClick?: () => void;
 }
 
-export function ConfigureButton(&{ children, theme = 'outline', size = 'small', icon, onClick, class: className, style }: ConfigureButtonProps) @{
+export function ConfigureButton({ children, theme = 'outline', size = 'small', icon, onClick, class: className, style }: ConfigureButtonProps) @{
     <Button theme={theme} size={size} icon={icon} onClick={onClick} class={['lotus-ai-input-configure-button', className ?? ''].filter(Boolean).join(' ')} style={style}>
         {children}
     </Button>
 }
 
 export interface ConfigureRadioButtonProps {
-    options?: RadioGroupOption[];
-    value?: string | number;
+    options?: MaybeTracked<RadioGroupOption[]>;
+    value?: MaybeTracked<string | number>;
     onChange?: (value: string | number) => void;
     class?: string;
     style?: Record<string, any>;
 }
 
-export function ConfigureRadioButton(&{ options, value, onChange, class: className, style }: ConfigureRadioButtonProps) @{
+export function ConfigureRadioButton({ options, value, onChange, class: className, style }: ConfigureRadioButtonProps) @{
     <RadioGroup options={options} value={value} onChange={onChange} class={['lotus-ai-input-configure-radio', className ?? ''].filter(Boolean).join(' ')} style={style} />
 }

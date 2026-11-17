@@ -12,7 +12,7 @@ export interface SelectOptGroupProps {
     children?: any;
 }
 
-export function OptGroup(&{ label, children }: SelectOptGroupProps) @{
+export function OptGroup({ label, children }: SelectOptGroupProps) @{
     const rootCtx = RootSelectOptionsContext.get();
     const reg = rootCtx ? untrack(() => rootCtx.registerGroup(label)) : undefined;
     if (reg) GroupSelectOptionsContext.set(reg.collector as OptionCollector);

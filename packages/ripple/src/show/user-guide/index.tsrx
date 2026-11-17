@@ -15,14 +15,15 @@ import {
 import type { FloatingPosition, FloatingRect } from '@lotus/foundation/base/floating-position';
 import { Button, type ButtonProps } from '../../basic/button/index.tsrx';
 import { Modal } from '../modal/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { UserGuideMode };
 export type UserGuideStep = UserGuideStepData;
 
 export interface UserGuideProps {
     steps?: UserGuideStep[];
-    visible?: boolean;
-    current?: number;
+    visible?: MaybeTracked<boolean>;
+    current?: MaybeTracked<number>;
     mode?: UserGuideMode;
     mask?: boolean;
     theme?: 'default' | 'primary';
@@ -65,9 +66,9 @@ function rectFromElement(el: Element): FloatingRect {
  * - 不做 `getPopupContainer`（Semi 源码里这个 prop 名不副实，只影响 body 滚动锁定，
  *   不影响实际挂载位置，属于半成品，不照搬）。
  */
-export function UserGuide(&{
+export function UserGuide({
     steps = [],
-    visible = false,
+    visible: visibleProp = false,
     current: currentProp,
     mode = 'popup',
     mask = true,
@@ -89,23 +90,24 @@ export function UserGuide(&{
     class: className,
     'aria-label': ariaLabel,
 }: UserGuideProps) @{
+    const visible = track(() => !!resolveProp(visibleProp));
     const isControlled = currentProp !== undefined;
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[state] = track<UserGuideState>({ current: isControlled ? (currentProp ?? 0) : 0 });
-    let &[spotlightRect] = track<FloatingRect | null>(null);
-    let &[floatingNode] = track<HTMLElement | null>(null);
-    let &[floatingSize] = track<{ width: number; height: number }>({ width: 0, height: 0 });
-    let &[recalcTick] = track<number>(0);
+    const state = track<UserGuideState>({ current: isControlled ? (untrack(() => resolveProp(currentProp)) ?? 0) : 0 });
+    const spotlightRect = track<FloatingRect | null>(null);
+    const floatingNode = track<HTMLElement | null>(null);
+    const floatingSize = track<{ width: number; height: number }>({ width: 0, height: 0 });
+    const recalcTick = track<number>(0);
 
     const foundation = new UserGuideFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<UserGuideState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<UserGuideState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     // 受控模式下展示的 current 直接跟随外部 prop；非受控走内部 state。
-    let &[displayCurrent] = track<number>(() => (isControlled ? (currentProp ?? 0) : state.current));
+    const displayCurrent = track<number>(() => (isControlled ? (resolveProp(currentProp) ?? 0) : state.value.current));
 
     // 受控模式下 Foundation 读写的 state.current 必须跟随外部 prop 同步——否则
     // foundation.next()/prev() 每次都基于挂载时的陈旧初值计算，第二次及以后的
@@ -114,38 +116,38 @@ export function UserGuide(&{
     // 既有组件的受控值同步模式，effect 内读写同一 state 需要 untrack 避免死循环。
     effect(() => {
         if (!isControlled) return;
-        const next = currentProp ?? 0;
-        const current = untrack(() => state).current;
+        const next = resolveProp(currentProp) ?? 0;
+        const current = untrack(() => state.value).current;
         if (current === next) return;
-        untrack(() => { state = { ...state, current: next }; });
+        untrack(() => { state.value = { ...state.value, current: next }; });
     });
 
     // visible 从 false -> true 时强制回到第一步（对齐 Semi：每次重新打开引导都从头开始）。
-    let &[prevVisible] = track<boolean>(visible);
+    const prevVisible = track<boolean>(untrack(() => visible.value));
     effect(() => {
-        if (visible && !untrack(() => prevVisible)) {
+        if (visible.value && !untrack(() => prevVisible.value)) {
             untrack(() => foundation.reset());
         }
-        untrack(() => { prevVisible = visible; });
+        untrack(() => { prevVisible.value = visible.value; });
     });
 
-    let &[currentStep] = track<UserGuideStep | undefined>(() => steps[displayCurrent]);
-    let &[isFirst] = track<boolean>(() => displayCurrent <= 0);
-    let &[isLast] = track<boolean>(() => displayCurrent >= steps.length - 1);
+    const currentStep = track<UserGuideStep | undefined>(() => steps[displayCurrent.value]);
+    const isFirst = track<boolean>(() => displayCurrent.value <= 0);
+    const isLast = track<boolean>(() => displayCurrent.value >= steps.length - 1);
 
     // 目标元素测量：仅 popup 模式需要。visible/current/step 变化，或 resize 触发的
     // recalcTick 变化时重新求值。滚动到可视区域后用 requestAnimationFrame 等一帧布局
     // 稳定再测量（对齐 Semi scrollIntoView 的异步时序处理）。
     effect(() => {
-        const step = currentStep;
-        const tick = recalcTick;
-        if (mode !== 'popup' || !visible || !step) {
-            untrack(() => { spotlightRect = null; });
+        const step = currentStep.value;
+        const tick = recalcTick.value;
+        if (mode !== 'popup' || !visible.value || !step) {
+            untrack(() => { spotlightRect.value = null; });
             return;
         }
         const target = resolveStepTarget(step);
         if (!target) {
-            untrack(() => { spotlightRect = null; });
+            untrack(() => { spotlightRect.value = null; });
             return;
         }
         const targetRect = rectFromElement(target);
@@ -155,23 +157,23 @@ export function UserGuide(&{
         requestAnimationFrame(() => {
             const freshRect = rectFromElement(target);
             const padding = resolveSpotlightPadding(step, spotlightPadding);
-            untrack(() => { spotlightRect = computeSpotlightRect(freshRect, padding); });
+            untrack(() => { spotlightRect.value = computeSpotlightRect(freshRect, padding); });
         });
     });
 
     // resize 监听：popup 模式展示期间，窗口尺寸变化触发重新测量（Semi 完全没做这个，主动增强）。
     effect(() => {
-        if (mode !== 'popup' || !visible) return;
-        const handleResize = () => { untrack(() => { recalcTick = recalcTick + 1; }); };
+        if (mode !== 'popup' || !visible.value) return;
+        const handleResize = () => { untrack(() => { recalcTick.value = recalcTick.value + 1; }); };
         window.addEventListener('resize', handleResize);
         return () => window.removeEventListener('resize', handleResize);
     });
 
     // 键盘支持：ESC 触发 Skip，方向键左右触发上一步/下一步（Semi 完全空白，主动增强）。
     effect(() => {
-        if (!visible) return;
+        if (!visible.value) return;
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (event.key === 'Escape') { onSkip?.(); return; }
+            if (event.key === 'Escape') { (onSkip && onSkip()); return; }
             if (event.key === 'ArrowRight') { untrack(() => handleNext()); return; }
             if (event.key === 'ArrowLeft') { untrack(() => handlePrev()); return; }
         };
@@ -181,14 +183,14 @@ export function UserGuide(&{
 
     function handlePrev() {
         const next = foundation.prev(isControlled);
-        if (next !== untrack(() => displayCurrent)) onChange?.(next);
+        if (next !== untrack(() => displayCurrent.value)) onChange?.(next);
         onPrev?.(next);
     }
 
     function handleNext() {
         const result = foundation.next(steps.length, isControlled);
         if (result.finished) {
-            onFinish?.();
+            if (onFinish) onFinish();
             return;
         }
         onChange?.(result.current);
@@ -196,73 +198,73 @@ export function UserGuide(&{
     }
 
     function handleSkip() {
-        onSkip?.();
+        if (onSkip) onSkip();
     }
 
-    let &[floatingStyle] = track(() => {
-        const rect = spotlightRect;
-        const step = currentStep;
+    const floatingStyle = track(() => {
+        const rect = spotlightRect.value;
+        const step = currentStep.value;
         if (!rect || !step) return null;
         return computeUserGuideFloatingStyle({
             spotlightRect: rect,
             position: step.position ?? position,
-            floatingSize,
+            floatingSize: floatingSize.value,
         });
     });
 
     function handleFloatingRef(node: HTMLElement | null) {
         if (!node) return;
-        floatingNode = node;
+        floatingNode.value = node;
         if (typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver((entries) => {
             const entry = entries[0];
             if (!entry) return;
             const next = { width: entry.contentRect.width, height: entry.contentRect.height };
-            const current = untrack(() => floatingSize);
+            const current = untrack(() => floatingSize.value);
             if (current.width === next.width && current.height === next.height) return;
-            floatingSize = next;
+            floatingSize.value = next;
         });
         observer.observe(node);
         return () => observer.disconnect();
     }
 
-    let &[maskPathId] = track<string>(`lotus-user-guide-mask-${Math.random().toString(36).slice(2)}`);
+    const maskPathId = track<string>(`lotus-user-guide-mask-${Math.random().toString(36).slice(2)}`);
 
-    let &[showPrev] = track<boolean>(() => showPrevButton && !isFirst);
-    let &[showSkip] = track<boolean>(() => showSkipButton && !isLast);
-    let &[nextLabel] = track<string>(() => {
+    const showPrev = track<boolean>(() => showPrevButton && !isFirst.value);
+    const showSkip = track<boolean>(() => showSkipButton && !isLast.value);
+    const nextLabel = track<string>(() => {
         if (nextButtonProps.children !== undefined) return '';
-        return isLast ? (finishText ?? locale.UserGuide.finish) : locale.UserGuide.next;
+        return isLast.value ? (finishText ?? locale.value.UserGuide.finish) : locale.value.UserGuide.next;
     });
 
-    let &[isPrimaryTheme] = track<boolean>(() => (currentStep?.theme ?? theme) === 'primary');
+    const isPrimaryTheme = track<boolean>(() => (currentStep.value?.theme ?? theme) === 'primary');
 
-    let &[popupCardClasses] = track<string>(() =>
+    const popupCardClasses = track<string>(() =>
         [
             'lotus-user-guide-card',
-            `lotus-user-guide-card-theme-${currentStep?.theme ?? theme}`,
+            `lotus-user-guide-card-theme-${currentStep.value?.theme ?? theme}`,
             className ?? '',
-            currentStep?.class ?? '',
+            currentStep.value?.class ?? '',
         ].filter(Boolean).join(' '),
     );
 
-    let &[modalDotClasses] = track<(index: number) => string>(() => (index: number) =>
-        ['lotus-user-guide-modal-dot', index === displayCurrent ? 'lotus-user-guide-modal-dot-active' : ''].filter(Boolean).join(' '),
+    const modalDotClasses = track<(index: number) => string>(() => (index: number) =>
+        ['lotus-user-guide-modal-dot', index === displayCurrent.value ? 'lotus-user-guide-modal-dot-active' : ''].filter(Boolean).join(' '),
     );
 
     <>
-        @if (visible && mode === 'popup' && currentStep) {
+        @if (visible.value && mode === 'popup' && currentStep.value) {
             <Portal target={typeof document !== 'undefined' ? document.body : null}>
                 <svg class="lotus-user-guide-spotlight" style={{ zIndex }} aria-hidden="true">
                     <defs>
-                        <mask id={maskPathId}>
+                        <mask id={maskPathId.value}>
                             <rect width="100%" height="100%" fill="white" />
-                            @if (spotlightRect) {
+                            @if (spotlightRect.value) {
                                 <rect
-                                    x={spotlightRect.left}
-                                    y={spotlightRect.top}
-                                    width={spotlightRect.width}
-                                    height={spotlightRect.height}
+                                    x={spotlightRect.value.left}
+                                    y={spotlightRect.value.top}
+                                    width={spotlightRect.value.width}
+                                    height={spotlightRect.value.height}
                                     rx={4}
                                     fill="black"
                                 />
@@ -270,19 +272,19 @@ export function UserGuide(&{
                         </mask>
                     </defs>
                     @if (mask) {
-                        <rect width="100%" height="100%" fill="var(--lotus-color-overlay-bg)" mask={`url(#${maskPathId})`} class="lotus-user-guide-spotlight-fill" />
+                        <rect width="100%" height="100%" fill="var(--lotus-color-overlay-bg)" mask={`url(#${maskPathId.value})`} class="lotus-user-guide-spotlight-fill" />
                     }
                 </svg>
 
-                @if (spotlightRect) {
+                @if (spotlightRect.value) {
                     <div
-                        class={popupCardClasses}
+                        class={popupCardClasses.value}
                         style={{
                             ...style,
                             position: 'fixed',
-                            left: `${floatingStyle?.left ?? 0}px`,
-                            top: `${floatingStyle?.top ?? 0}px`,
-                            transform: floatingStyle?.transform ?? '',
+                            left: `${floatingStyle.value?.left ?? 0}px`,
+                            top: `${floatingStyle.value?.top ?? 0}px`,
+                            transform: floatingStyle.value?.transform ?? '',
                             zIndex: zIndex + 1,
                         }}
                         role="dialog"
@@ -290,59 +292,59 @@ export function UserGuide(&{
                         aria-live="polite"
                         ref={handleFloatingRef}
                     >
-                        @if (currentStep.showArrow !== false) {
-                            <div class={`lotus-user-guide-arrow lotus-user-guide-arrow-${floatingStyle?.position ?? position}`} />
+                        @if (currentStep.value!.showArrow !== false) {
+                            <div class={`lotus-user-guide-arrow lotus-user-guide-arrow-${floatingStyle.value?.position ?? position}`} />
                         }
-                        @if (currentStep.cover !== undefined) {
-                            <div class="lotus-user-guide-cover">{currentStep.cover}</div>
+                        @if (currentStep.value!.cover !== undefined) {
+                            <div class="lotus-user-guide-cover">{currentStep.value!.cover}</div>
                         }
                         <div class="lotus-user-guide-body">
-                            @if (currentStep.title !== undefined) {
-                                <div class="lotus-user-guide-title">{currentStep.title}</div>
+                            @if (currentStep.value!.title !== undefined) {
+                                <div class="lotus-user-guide-title">{currentStep.value!.title}</div>
                             }
-                            @if (currentStep.description !== undefined) {
-                                <div class="lotus-user-guide-description">{currentStep.description}</div>
+                            @if (currentStep.value!.description !== undefined) {
+                                <div class="lotus-user-guide-description">{currentStep.value!.description}</div>
                             }
                         </div>
                         <div class="lotus-user-guide-footer">
                             <div class="lotus-user-guide-footer-left">
                                 @if (steps.length > 1) {
-                                    <span class="lotus-user-guide-indicator">{displayCurrent + 1}/{steps.length}</span>
+                                    <span class="lotus-user-guide-indicator">{displayCurrent.value + 1}/{steps.length}</span>
                                 }
                             </div>
                             <div class="lotus-user-guide-footer-right">
-                                @if (showSkip) {
+                                @if (showSkip.value) {
                                     <Button
-                                        theme={isPrimaryTheme ? 'solid' : 'light'}
-                                        type={isPrimaryTheme ? 'primary' : 'tertiary'}
+                                        theme={track(() => isPrimaryTheme.value ? 'solid' : 'light')}
+                                        type={track(() => isPrimaryTheme.value ? 'primary' : 'tertiary')}
                                         size="small"
-                                        style={isPrimaryTheme ? { backgroundColor: 'var(--lotus-color-fill-2)' } : {}}
+                                        style={track(() => isPrimaryTheme.value ? { backgroundColor: 'var(--lotus-color-fill-2)' } : {})}
                                         onClick={handleSkip}
                                     >
-                                        {locale.UserGuide.skip}
+                                        {locale.value.UserGuide.skip}
                                     </Button>
                                 }
-                                @if (showPrev) {
+                                @if (showPrev.value) {
                                     <Button
-                                        theme={isPrimaryTheme ? 'solid' : 'light'}
-                                        type={isPrimaryTheme ? 'primary' : 'tertiary'}
+                                        theme={track(() => isPrimaryTheme.value ? 'solid' : 'light')}
+                                        type={track(() => isPrimaryTheme.value ? 'primary' : 'tertiary')}
                                         size="small"
-                                        style={isPrimaryTheme ? { backgroundColor: 'var(--lotus-color-fill-2)' } : {}}
+                                        style={track(() => isPrimaryTheme.value ? { backgroundColor: 'var(--lotus-color-fill-2)' } : {})}
                                         {...prevButtonProps}
                                         onClick={(e: MouseEvent) => { prevButtonProps.onClick?.(e); handlePrev(); }}
                                     >
-                                        {prevButtonProps.children ?? locale.UserGuide.prev}
+                                        {prevButtonProps.children ?? locale.value.UserGuide.prev}
                                     </Button>
                                 }
                                 <Button
-                                    theme={isPrimaryTheme ? 'borderless' : 'solid'}
+                                    theme={track(() => isPrimaryTheme.value ? 'borderless' : 'solid')}
                                     type="primary"
                                     size="small"
-                                    style={isPrimaryTheme ? { backgroundColor: 'var(--lotus-color-bg-0)' } : {}}
+                                    style={track(() => isPrimaryTheme.value ? { backgroundColor: 'var(--lotus-color-bg-0)' } : {})}
                                     {...nextButtonProps}
                                     onClick={(e: MouseEvent) => { nextButtonProps.onClick?.(e); handleNext(); }}
                                 >
-                                    {nextButtonProps.children ?? nextLabel}
+                                    {nextButtonProps.children ?? nextLabel.value}
                                 </Button>
                             </div>
                         </div>
@@ -362,48 +364,48 @@ export function UserGuide(&{
                 footer={null}
                 centered
                 zIndex={zIndex}
-                class={['lotus-user-guide-modal', className ?? '', currentStep?.class ?? ''].filter(Boolean).join(' ')}
+                class={['lotus-user-guide-modal', className ?? '', currentStep.value?.class ?? ''].filter(Boolean).join(' ')}
                 style={style}
                 aria-label={ariaLabel}
             >
-                @if (currentStep) {
+                @if (currentStep.value) {
                     <>
-                        @if (currentStep.cover !== undefined) {
+                        @if (currentStep.value!.cover !== undefined) {
                             <>
-                                <div class="lotus-user-guide-modal-cover">{currentStep.cover}</div>
+                                <div class="lotus-user-guide-modal-cover">{currentStep.value!.cover}</div>
                                 @if (steps.length > 1) {
-                                    <div class="lotus-user-guide-modal-dots" role="tablist" aria-label="步骤指示器">
+                                    <div class="lotus-user-guide-modal-dots" role="tablist" aria-label={locale.value.UserGuide.stepIndicator}>
                                         @for (const _step of steps; index i) {
-                                            <span class={modalDotClasses(i)} />
+                                            <span class={modalDotClasses.value(i)} />
                                         }
                                     </div>
                                 }
                             </>
                         }
-                        @if (currentStep.title !== undefined || currentStep.description !== undefined) {
+                        @if (currentStep.value!.title !== undefined || currentStep.value!.description !== undefined) {
                             <div class="lotus-user-guide-modal-body">
-                                @if (currentStep.title !== undefined) {
-                                    <div class="lotus-user-guide-title">{currentStep.title}</div>
+                                @if (currentStep.value!.title !== undefined) {
+                                    <div class="lotus-user-guide-title">{currentStep.value!.title}</div>
                                 }
-                                @if (currentStep.description !== undefined) {
-                                    <div class="lotus-user-guide-description">{currentStep.description}</div>
+                                @if (currentStep.value!.description !== undefined) {
+                                    <div class="lotus-user-guide-description">{currentStep.value!.description}</div>
                                 }
                             </div>
                         }
                         <div class="lotus-user-guide-footer">
                             <div class="lotus-user-guide-footer-left">
-                                @if (showSkip) {
-                                    <Button theme="borderless" size="small" onClick={handleSkip}>{locale.UserGuide.skip}</Button>
+                                @if (showSkip.value) {
+                                    <Button theme="borderless" size="small" onClick={handleSkip}>{locale.value.UserGuide.skip}</Button>
                                 }
                             </div>
                             <div class="lotus-user-guide-footer-right">
-                                @if (showPrev) {
+                                @if (showPrev.value) {
                                     <Button theme="light" size="small" {...prevButtonProps} onClick={(e: MouseEvent) => { prevButtonProps.onClick?.(e); handlePrev(); }}>
-                                        {prevButtonProps.children ?? locale.UserGuide.prev}
+                                        {prevButtonProps.children ?? locale.value.UserGuide.prev}
                                     </Button>
                                 }
                                 <Button theme="solid" type="primary" size="small" {...nextButtonProps} onClick={(e: MouseEvent) => { nextButtonProps.onClick?.(e); handleNext(); }}>
-                                    {nextButtonProps.children ?? nextLabel}
+                                    {nextButtonProps.children ?? nextLabel.value}
                                 </Button>
                             </div>
                         </div>

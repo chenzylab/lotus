@@ -4,14 +4,21 @@ import { ResizableFoundation, type ResizableState, type ResizableConstraints } f
 import { IconClose } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface ContainerProps {
     title?: any;
-    visible?: boolean;
+    visible?: MaybeTracked<boolean>;
     resizable?: boolean;
-    minWidth?: number;
-    maxWidth?: number;
-    defaultWidth?: number;
+    /** 最小/最大宽度，数字为 px，字符串支持 'px' 与视口百分比（如 '40%'）。 */
+    minWidth?: number | string;
+    maxWidth?: number | string;
+    /** 初始尺寸（对齐 Semi defaultSize，只使用 width）。 */
+    defaultSize?: { width?: number | string; height?: number | string };
+    /** 是否启用显隐动画。 */
+    motion?: boolean;
+    /** 自定义头部；返回假值时回退到默认的标题 + 关闭按钮。 */
+    renderHeader?: () => any;
     showClose?: boolean;
     /** Esc 或关闭按钮触发；对齐 chenzy.design 的增强，Semi 源码 `closeOnEsc` 是未暴露的死 prop，本次主动补齐。 */
     onCancel?: (event: MouseEvent | KeyboardEvent) => void;
@@ -30,13 +37,24 @@ export interface ContainerProps {
  * 让 Container 的背景色/阴影样式无法命中、浮层视觉上完全消失（真机验证
  * 阶段发现的真实坑）。显隐动画时序对齐 Modal 的 ContainerFoundation 同构模式。
  */
-export function Container(&{
+function toPx(value: number | string | undefined, fallback: number): number {
+    if (value === undefined || value === null || value === '') return fallback;
+    if (typeof value === 'number') return value;
+    const num = parseFloat(value);
+    if (Number.isNaN(num)) return fallback;
+    if (value.trim().endsWith('%')) return typeof window === 'undefined' ? fallback : (window.innerWidth * num) / 100;
+    return num;
+}
+
+export function Container({
     title,
-    visible = false,
+    visible: visibleProp = false,
     resizable = true,
-    minWidth = 150,
-    maxWidth = 800,
-    defaultWidth = 360,
+    minWidth: minWidthProp = 150,
+    maxWidth: maxWidthProp = 800,
+    defaultSize,
+    motion = true,
+    renderHeader,
     showClose = true,
     onCancel,
     afterVisibleChange,
@@ -45,26 +63,30 @@ export function Container(&{
     class: className,
     style,
 }: ContainerProps) @{
+    const visible = track(() => !!resolveProp(visibleProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[state] = track<ContainerState>(initialContainerState(untrack(() => visible)));
+    const state = track<ContainerState>(initialContainerState(untrack(() => visible.value)));
 
     const foundation = new ContainerFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<ContainerState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<ContainerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     effect(() => {
-        if (visible) {
+        if (visible.value) {
             untrack(() => foundation.handleShow());
         }
     });
 
-    let &[resizeState] = track<ResizableState>({ width: defaultWidth, height: 0, isResizing: false, direction: null });
+    const minWidth = toPx(minWidthProp, 150);
+    const maxWidth = toPx(maxWidthProp, 800);
+    const defaultWidth = Math.min(Math.max(toPx(defaultSize?.width, 360), minWidth), maxWidth);
+    const resizeState = track<ResizableState>({ width: defaultWidth, height: 0, isResizing: false, direction: null });
     const resizeFoundation = new ResizableFoundation({
-        getState: () => untrack(() => resizeState),
-        setState: (patch: Partial<ResizableState>) => { resizeState = { ...untrack(() => resizeState), ...patch }; },
+        getState: () => untrack(() => resizeState.value),
+        setState: (patch: Partial<ResizableState>) => { resizeState.value = { ...untrack(() => resizeState.value), ...patch }; },
     });
     const resizeConstraints: ResizableConstraints = { minWidth, minHeight: 0, maxWidth, maxHeight: Infinity, lockAspectRatio: false };
 
@@ -75,17 +97,17 @@ export function Container(&{
         // ResizableFoundation 的 'left'/'right' 是物理方向常量，往哪边拖动增大宽度
         // 完全取决于手柄相对容器的物理位置，必须跟随 dir 镜像传参，否则 RTL 下拖拽
         // 方向会和视觉手柄位置对不上（拖不动或者反向变化）。
-        resizeFoundation.onResizeStart(locale.dir === 'rtl' ? 'right' : 'left', event.clientX, event.clientY);
+        resizeFoundation.onResizeStart(locale.value.dir === 'rtl' ? 'right' : 'left', event.clientX, event.clientY);
     }
 
     effect(() => {
         const handlePointerMove = (event: MouseEvent) => {
-            const current = untrack(() => resizeState);
+            const current = untrack(() => resizeState.value);
             if (!current.isResizing) return;
             resizeFoundation.onResize(event.clientX, event.clientY, resizeConstraints);
         };
         const handlePointerUp = () => {
-            const current = untrack(() => resizeState);
+            const current = untrack(() => resizeState.value);
             if (!current.isResizing) return;
             resizeFoundation.onResizeEnd();
         };
@@ -97,8 +119,11 @@ export function Container(&{
         };
     });
 
-    function handleContentTransitionEnd() {
-        if (!visible) {
+    // 过渡发生在外层 .lotus-sidebar-container 上，只认它自身的 transform 过渡
+    // （此前监听挂在内层，事件不会向下传递，导致关闭后永不卸载、afterVisibleChange 不触发）
+    function handleContentTransitionEnd(event: TransitionEvent) {
+        if (event.target !== event.currentTarget || event.propertyName !== 'transform') return;
+        if (!visible.value) {
             foundation.handleAnimationEnd(false);
             afterVisibleChange?.(false);
         } else {
@@ -106,30 +131,53 @@ export function Container(&{
         }
     }
 
+    // 关闭动画时没有 transitionend，显隐变化后直接完成收尾
+    effect(() => {
+        const isVisible = visible.value;
+        if (motion) return;
+        untrack(() => {
+            if (!isVisible) foundation.handleAnimationEnd(false);
+            if (afterVisibleChange) afterVisibleChange(isVisible);
+        });
+    });
+
     function handleCancel(event: MouseEvent | KeyboardEvent) {
         onCancel?.(event);
     }
 
     effect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (!untrack(() => visible)) return;
+            if (!untrack(() => visible.value)) return;
             if (event.key === 'Escape') handleCancel(event);
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     });
 
-    let &[shouldRender] = track<boolean>(() => visible || !state.displayNone);
+    const shouldRender = track<boolean>(() => visible.value || !state.value.displayNone);
 
-    let &[wrapperClasses] = track<string>(() =>
-        ['lotus-sidebar-container-wrapper', visible ? 'lotus-sidebar-container-wrapper-visible' : ''].filter(Boolean).join(' '),
+    // 进场动画：挂载时先处于隐藏位，等两帧（保证初始样式已提交）再切到可见，才会产生 transform 过渡
+    const entered = track<boolean>(untrack(() => visible.value) && !motion);
+    effect(() => {
+        const isVisible = visible.value;
+        if (!isVisible) { entered.value = false; return; }
+        if (!motion) { entered.value = true; return; }
+        let raf2 = 0;
+        const raf1 = requestAnimationFrame(() => { raf2 = requestAnimationFrame(() => { entered.value = true; }); });
+        return () => { cancelAnimationFrame(raf1); cancelAnimationFrame(raf2); };
+    });
+    const shownVisible = track<boolean>(() => visible.value && entered.value);
+
+    const wrapperClasses = track<string>(() =>
+        ['lotus-sidebar-container-wrapper', visible.value ? 'lotus-sidebar-container-wrapper-visible' : ''].filter(Boolean).join(' '),
     );
 
-    let &[contentClasses] = track<string>(() =>
+    const contentClasses = track<string>(() =>
         [
             'lotus-sidebar-container',
-            visible ? 'lotus-sidebar-container-visible' : '',
-            resizeState.isResizing ? 'lotus-sidebar-container-resizing' : '',
+            shownVisible.value ? 'lotus-sidebar-container-visible' : '',
+            motion ? '' : 'lotus-sidebar-container-no-motion',
+            resizeState.value.isResizing ? 'lotus-sidebar-container-resizing' : '',
             className ?? '',
         ].filter(Boolean).join(' '),
     );
@@ -139,30 +187,37 @@ export function Container(&{
     // 左侧（inset-inline-end 会自动镜像成 left:0），滑入方向也要跟着镜像成
     // translateX(-100%)，否则会出现"面板位置已经镜像到左边，但打开动画却从
     // 右边滑入"的方向不一致。
-    let &[hiddenTransform] = track<string>(() => (locale.dir === 'rtl' ? 'translateX(-100%)' : 'translateX(100%)'));
-    let &[contentStyle] = track<Record<string, any>>(() => ({
+    const hiddenTransform = track<string>(() => (locale.value.dir === 'rtl' ? 'translateX(-100%)' : 'translateX(100%)'));
+    const contentStyle = track<Record<string, any>>(() => ({
         ...style,
-        width: `${resizeState.width}px`,
-        ...(visible ? {} : { transform: hiddenTransform }),
+        width: `${resizeState.value.width}px`,
+        ...(shownVisible.value ? {} : { transform: hiddenTransform.value }),
     }));
 
-    let &[hasHeader] = track<boolean>(() => header !== undefined);
+    const customHeader = track<any>(() => (renderHeader ? renderHeader() : undefined));
+    const hasHeader = track<boolean>(() => !!customHeader.value || header !== undefined);
 
     <>
-        @if (shouldRender) {
+        @if (shouldRender.value) {
             <Portal target={typeof document !== 'undefined' ? document.body : null}>
-                <div class={wrapperClasses}>
-                    <div class={contentClasses} style={contentStyle}>
+                <div class={wrapperClasses.value}>
+                    <div class={contentClasses.value} style={contentStyle.value} onTransitionEnd={motion ? handleContentTransitionEnd : undefined}>
                         @if (resizable) {
                             <div class="lotus-sidebar-container-resize-handle" onMouseDown={handleResizeHandleDown} />
                         }
-                        <div class="lotus-sidebar-container-inner" onTransitionEnd={handleContentTransitionEnd}>
-                            <div class="lotus-sidebar-container-header-slot">{header}</div>
-                            @if (!hasHeader) {
+                        <div class="lotus-sidebar-container-inner">
+                            <div class="lotus-sidebar-container-header-slot">
+                                @if (customHeader.value) {
+                                    <>{customHeader.value}</>
+                                } @else {
+                                    <>{header}</>
+                                }
+                            </div>
+                            @if (!hasHeader.value) {
                                 <div class="lotus-sidebar-container-header">
                                     <div class="lotus-sidebar-container-title">{title}</div>
                                     @if (showClose) {
-                                        <button type="button" class="lotus-sidebar-container-close" aria-label={locale.Sidebar.close} onClick={handleCancel}>
+                                        <button type="button" class="lotus-sidebar-container-close" aria-label={locale.value.Sidebar.close} onClick={handleCancel}>
                                             <IconClose />
                                         </button>
                                     }
@@ -200,6 +255,10 @@ export function Container(&{
             .lotus-sidebar-container-visible {
                 transform: translateX(0);
                 opacity: 1;
+            }
+
+            .lotus-sidebar-container-no-motion {
+                transition: none;
             }
 
             .lotus-sidebar-container-resizing {

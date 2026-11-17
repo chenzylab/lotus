@@ -7,7 +7,7 @@ export interface ScrollListProps {
     class?: string;
 }
 
-export function ScrollList(&{
+export function ScrollList({
     header,
     footer,
     children,

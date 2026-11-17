@@ -2,10 +2,10 @@ import { track } from 'ripple';
 import { Sidebar, SidebarMCPConfigure, SidebarAnnotation, Button } from '@lotus/ripple';
 
 export function SubComponentsSidebarDemo() @{
-    let &[visible] = track<boolean>(false);
+    const visible = track<boolean>(false);
 
     <>
-        <Button onClick={() => { visible = true; }}>打开含子组件的主视图</Button>
+        <Button onClick={() => { visible.value = true; }}>打开含子组件的主视图</Button>
 
         <Sidebar
             visible={visible}
@@ -33,7 +33,7 @@ export function SubComponentsSidebarDemo() @{
                     />
                 </div>
             )}
-            onCancel={() => { visible = false; }}
+            onCancel={() => { visible.value = false; }}
         />
     </>
 }

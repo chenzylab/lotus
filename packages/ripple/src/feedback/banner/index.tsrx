@@ -19,6 +19,8 @@ export interface BannerProps {
     style?: Record<string, any>;
     class?: string;
     onClose?: (event: MouseEvent) => void;
+    /** data-* 属性透传到根节点（对齐 Semi getDataAttr）。 */
+    [key: `data-${string}`]: any;
 }
 
 const DEFAULT_ICONS: Record<BannerType, any> = {
@@ -32,7 +34,7 @@ const DEFAULT_ICONS: Record<BannerType, any> = {
  * Banner：通栏提示。极简状态机（只有"关闭"一个动作），关闭按钮复用
  * 已有的 IconButton 组件，四种类型的默认图标来自 `@lotus/icons`。
  */
-export function Banner(&{
+export function Banner({
     children,
     type = 'info',
     fullMode = true,
@@ -44,22 +46,27 @@ export function Banner(&{
     style,
     class: className,
     onClose,
+    ...rest
 }: BannerProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[state] = track<BannerState>({ visible: true });
+    const state = track<BannerState>({ visible: true });
 
     const foundation = new BannerFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<BannerState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<BannerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
+    const dataAttrs = Object.fromEntries(Object.entries(rest).filter(([key]) => key.startsWith('data-')));
+
     function handleClose(event: MouseEvent) {
+        // 与 Semi 一致：关闭不冒泡到外层（Banner 常嵌在可点击容器里）
+        if (event) event.stopPropagation();
         foundation.close(() => onClose?.(event));
     }
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-banner',
             `lotus-banner-${type}`,
@@ -74,8 +81,8 @@ export function Banner(&{
     const resolvedIcon = icon !== undefined ? icon : DEFAULT_ICONS[type];
 
     <>
-        @if (state.visible) {
-            <div class={classes} style={style} role="alert">
+        @if (state.value.visible) {
+            <div {...dataAttrs} class={classes.value} style={style} role="alert">
                 <div class="lotus-banner-content-wrapper">
                     <div class="lotus-banner-content">
                         @if (resolvedIcon) {
@@ -97,7 +104,7 @@ export function Banner(&{
                             theme="borderless"
                             size="small"
                             type="tertiary"
-                            aria-label={locale.Banner.close}
+                            aria-label={locale.value.Banner.close}
                             onClick={handleClose}
                         />
                     }
@@ -165,7 +172,7 @@ export function Banner(&{
                 color: var(--lotus-color-text-1);
             }
 
-            .lotus-banner-close {
+            .lotus-banner :global(.lotus-banner-close) {
                 flex-shrink: 0;
             }
 

@@ -1,5 +1,7 @@
-import { track } from 'ripple';
+import { track, type Tracked } from 'ripple';
+
 import { ButtonFoundation } from '@lotus/foundation/basic/button';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type ButtonType = 'primary' | 'secondary' | 'tertiary' | 'warning' | 'danger';
 export type ButtonTheme = 'solid' | 'borderless' | 'light' | 'outline';
@@ -9,14 +11,18 @@ export type ButtonHtmlType = 'button' | 'reset' | 'submit';
 
 export interface ButtonProps {
     children?: any;
-    type?: ButtonType;
-    theme?: ButtonTheme;
+    type?: MaybeTracked<ButtonType>;
+    theme?: MaybeTracked<ButtonTheme>;
     size?: ButtonSize;
     icon?: any;
     iconPosition?: ButtonIconPosition;
     block?: boolean;
-    disabled?: boolean;
-    loading?: boolean;
+    /** `disabled`/`loading` 若随外部状态变化（如"内容为空时禁用发送"、"提交中 loading"），
+     * 须传 `track()` 容器本身——Ripple 0.4.0 后自定义组件的普通 prop 只在挂载时读取一次，
+     * 传 `.value` 解出的布尔值不会驱动已挂载的 Button 更新（真机复现：AiChatInput 输入
+     * 内容后发送按钮仍保持禁用）。传字面量的静态用法不受影响。 */
+    disabled?: MaybeTracked<boolean>;
+    loading?: MaybeTracked<boolean>;
     /** AI 多彩风格（对齐 Semi `colorful`），仅 type=primary/tertiary 有对应样式，其余 type 静默无视觉效果。 */
     colorful?: boolean;
     htmlType?: ButtonHtmlType;
@@ -29,8 +35,10 @@ export interface ButtonProps {
     onMouseEnter?: (event: MouseEvent) => void;
     onMouseLeave?: (event: MouseEvent) => void;
     'aria-label'?: string;
-    style?: Record<string, any>;
+    style?: MaybeTracked<Record<string, any>>;
     class?: string;
+    /** 其余属性（aria-*、data-*、id、title 等）透传到原生 button（对齐 Semi）。 */
+    [key: string]: any;
 }
 
 /** 转圈 loading 图标：配合 `stroke-dasharray`/`stroke-dashoffset` + CSS `rotate` 动画实现
@@ -52,10 +60,10 @@ function SpinnerIcon() {
     </svg>;
 }
 
-export function Button(&{
+export function Button({
     children,
-    type = 'primary',
-    theme = 'light',
+    type: typeProp = 'primary',
+    theme: themeProp = 'light',
     size = 'default',
     icon,
     iconPosition = 'left',
@@ -71,41 +79,45 @@ export function Button(&{
     onMouseEnter,
     onMouseLeave,
     'aria-label': ariaLabel,
-    style,
+    style: styleProp,
     class: className,
+    ...rest
 }: ButtonProps) @{
+    const type = track(() => resolveProp(typeProp));
+    const theme = track(() => resolveProp(themeProp));
+    const style = track(() => resolveProp(styleProp));
     const foundation = new ButtonFoundation({
-        getState: () => ({ disabled, loading }),
+        getState: () => ({ disabled: !!resolveProp(disabled), loading: !!resolveProp(loading) }),
         setState: () => {},
     });
 
     const isIconOnly = !!icon && !children;
 
-    let &[resolvedStyle] = track<Record<string, any> | undefined>(() => {
-        if (!icon || !noHorizontalPadding) return style;
+    const resolvedStyle = track<Record<string, any> | undefined>(() => {
+        if (!icon || !noHorizontalPadding) return style.value;
         const sides = noHorizontalPadding === true ? ['left', 'right'] : Array.isArray(noHorizontalPadding) ? noHorizontalPadding : [noHorizontalPadding];
         const paddingOverrides: Record<string, string> = {};
         if (sides.includes('left')) paddingOverrides.paddingLeft = '0px';
         if (sides.includes('right')) paddingOverrides.paddingRight = '0px';
-        return { ...style, ...paddingOverrides };
+        return { ...style.value, ...paddingOverrides };
     });
 
-    // classes 必须是派生 track——loading/disabled 由外部 props 直接读取本身是安全的
-    // （见 specs/cross-cutting/foundation-adapter-pattern.md 关于"只读 props 的 const 安全"
-    // 的判断准则），但此处仍用派生 track 是因为该判断准则本身依赖 props 不含内部 track 状态；
-    // Button 无内部可变 UI 状态，class 实际上不会响应式变化，用 const 也可以，这里统一用
-    // track 只是与 Switch/Tag/Tabs 保持写法一致，便于未来若引入内部状态时不必重构。
-    let &[classes] = track<string>(() =>
+    // isDisabled/isLoading 必须是派生 track：disabled/loading 可能是外部传入的 Tracked
+    // 容器，在 track 内经 resolveBooleanProp 读取 `.value` 才能建立响应式依赖。
+    // （旧注释称"直接读 props 安全"，在 Ripple 0.4.0 props 变为一次性普通对象后已不成立。）
+    const isDisabled = track<boolean>(() => !!resolveProp(disabled));
+    const isLoading = track<boolean>(() => !!resolveProp(loading));
+    const classes = track<string>(() =>
         [
             'lotus-button',
-            `lotus-button-${type}`,
-            `lotus-button-theme-${theme}`,
+            `lotus-button-${type.value}`,
+            `lotus-button-theme-${theme.value}`,
             `lotus-button-size-${size}`,
             block ? 'lotus-button-block' : '',
             isIconOnly ? 'lotus-button-icon-only' : '',
-            loading ? 'lotus-button-loading' : '',
-            disabled ? 'lotus-button-disabled' : '',
-            colorful && (type === 'primary' || type === 'tertiary') ? 'lotus-button-colorful' : '',
+            isLoading.value ? 'lotus-button-loading' : '',
+            isDisabled.value ? 'lotus-button-disabled' : '',
+            colorful && (type.value === 'primary' || type.value === 'tertiary') ? 'lotus-button-colorful' : '',
             className ?? '',
         ]
             .filter(Boolean)
@@ -114,18 +126,19 @@ export function Button(&{
 
     <>
         <button
+            {...rest}
             type={htmlType}
-            class={classes}
-            style={resolvedStyle}
-            disabled={disabled}
+            class={classes.value}
+            style={resolvedStyle.value}
+            disabled={isDisabled.value}
             aria-label={ariaLabel}
-            aria-busy={loading}
+            aria-busy={isLoading.value}
             onClick={(event: MouseEvent) => foundation.handleClick(() => onClick?.(event))}
             onMouseDown={(event: MouseEvent) => onMouseDown?.(event)}
             onMouseEnter={(event: MouseEvent) => onMouseEnter?.(event)}
             onMouseLeave={(event: MouseEvent) => onMouseLeave?.(event)}
         >
-            @if (loading) {
+            @if (isLoading.value) {
                 <span class="lotus-button-icon lotus-button-icon-left"><SpinnerIcon /></span>
             } @else {
                 @if (icon && iconPosition === 'left') {
@@ -135,7 +148,7 @@ export function Button(&{
             @if (children) {
                 <span class={['lotus-button-content', contentClassName ?? ''].filter(Boolean).join(' ')}>{children}</span>
             }
-            @if (!loading && icon && iconPosition === 'right') {
+            @if (!isLoading.value && icon && iconPosition === 'right') {
                 <span class="lotus-button-icon lotus-button-icon-right">{icon}</span>
             }
         </button>
@@ -356,7 +369,7 @@ export function Button(&{
                 cursor: not-allowed;
             }
 
-            .lotus-button-spinner {
+            .lotus-button :global(.lotus-button-spinner) {
                 animation: lotus-button-spin 0.8s linear infinite;
             }
 
@@ -383,7 +396,7 @@ export interface ButtonGroupProps {
  * ButtonGroup 退化为纯 CSS 容器：size/disabled/theme 等仍需在每个子 Button 上显式设置，
  * 这是在 Ripple 约束下的诚实设计取舍，而非简化阉割。
  */
-export function ButtonGroup(&{ children, 'aria-label': ariaLabel, style, class: className }: ButtonGroupProps) @{
+export function ButtonGroup({ children, 'aria-label': ariaLabel, style, class: className }: ButtonGroupProps) @{
     const classes = ['lotus-button-group', className ?? ''].filter(Boolean).join(' ');
 
     <>

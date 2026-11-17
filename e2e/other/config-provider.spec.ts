@@ -30,6 +30,17 @@ test.describe('ConfigProvider', () => {
     await expect(page.getByText('该字段不能为空')).not.toBeVisible();
   });
 
+  test('Modal 关闭按钮 aria-label 走 locale，切换语言后跟随更新', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: '切换到 English' }).click();
+    await page.getByRole('button', { name: 'ConfigProvider Modal 示例' }).click();
+    const dialog = page.getByRole('dialog', { name: 'locale Modal' });
+    await expect(dialog.getByRole('button', { name: 'Close', exact: true })).toBeVisible();
+    await expect(dialog.getByRole('button', { name: 'Cancel' })).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+  });
+
   test('切换回 zh-CN 后，Switch 按钮文案与校验错误文案都恢复中文', async ({ page }) => {
     await page.goto('/');
     const usernameInput = page.getByLabel('Username / 用户名', { exact: true });
@@ -139,6 +150,18 @@ test.describe('ConfigProvider', () => {
 
     await toggleBtn.click();
     expect(await page.evaluate(() => document.documentElement.getAttribute('data-theme'))).toBe('light');
+  });
+
+  test('direction=rtl：Badge 未传 position 时默认 leftTop，切回 ltr 恢复 rightTop（对齐 Semi defaultPosition）', async ({ page }) => {
+    await page.goto('/');
+    const count = page.getByLabel('ConfigProvider direction 示例 Badge').locator('.lotus-badge-count');
+    await expect(count).toHaveClass(/lotus-badge-rightTop/);
+    const toggleBtn = page.getByRole('button', { name: /切换到 rtl|切换到 ltr/ });
+    await toggleBtn.scrollIntoViewIfNeeded();
+    await toggleBtn.click();
+    await expect(count).toHaveClass(/lotus-badge-leftTop/);
+    await toggleBtn.click();
+    await expect(count).toHaveClass(/lotus-badge-rightTop/);
   });
 
   test('direction=rtl：方向性图标水平镜像（Pagination 上下页、DatePicker 上下月/年、Carousel 左右切换、AudioPlayer 上下曲、Sidebar 返回箭头），回归防护：此前 CSS 逻辑属性只处理了布局位置镜像，图标本身的视觉朝向从未处理——图标库只有 LTR 默认方向一套，SVG 形状不会因为父容器 dir=rtl 就自动翻转，需要组件层显式用 scaleX(-1)', async ({ page }) => {

@@ -6,6 +6,7 @@ import {
 } from '@lotus/foundation/input/pin-code';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type PinCodeSize = 'small' | 'default' | 'large';
 export type PinCodeValidateStatus = 'default' | 'error' | 'warning';
@@ -22,14 +23,14 @@ export interface PinCodeApi {
 }
 
 export interface PinCodeProps {
-    value?: string;
+    value?: MaybeTracked<string>;
     defaultValue?: string;
     count?: number;
-    format?: PinCodeFormat;
+    format?: MaybeTracked<PinCodeFormat>;
     size?: PinCodeSize;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     autoFocus?: boolean;
-    validateStatus?: PinCodeValidateStatus;
+    validateStatus?: MaybeTracked<PinCodeValidateStatus>;
     onChange?: (value: string) => void;
     onComplete?: (value: string) => void;
     getPinCodeApi?: (api: PinCodeApi) => void;
@@ -69,15 +70,15 @@ function inputModeFor(format: PinCodeFormat): 'numeric' | 'text' {
  * 少见的"Semi 全面空白、chenzy.design 全面补齐"的组件，直接采纳其方案
  * 作为 lotus 基线。
  */
-export function PinCode(&{
-    value,
+export function PinCode({
+    value: valueProp,
     defaultValue,
     count = 6,
-    format = 'number',
+    format: formatProp = 'number',
     size = 'default',
-    disabled = false,
+    disabled: disabledProp = false,
     autoFocus = true,
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     onChange,
     onComplete,
     getPinCodeApi,
@@ -85,14 +86,18 @@ export function PinCode(&{
     style,
     class: className,
 }: PinCodeProps) @{
+    const format = track(() => resolveProp(formatProp));
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const isControlled = value !== undefined;
+    const isControlled = valueProp !== undefined;
 
-    let &[state] = track<PinCodeState>({
+    const state = track<PinCodeState>({
         valueList: (() => {
-            const chars = (isControlled ? value : defaultValue)?.split('').slice(0, count) ?? [];
+            const chars = (isControlled ? value.value : defaultValue)?.split('').slice(0, count) ?? [];
             const list = [...chars];
             while (list.length < count) {
                 list.push('');
@@ -101,11 +106,11 @@ export function PinCode(&{
         })(),
     });
 
-    const foundationOpts = { count, format };
+    const foundationOpts = { count, format: untrack(() => format.value) };
     const foundation = new PinCodeFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<PinCodeState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<PinCodeState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         foundationOpts,
     );
@@ -117,12 +122,12 @@ export function PinCode(&{
     // 直接修改共享的 opts 对象引用即可让下一次方法调用读到新值）。
     effect(() => {
         foundationOpts.count = count;
-        foundationOpts.format = format;
+        foundationOpts.format = format.value;
     });
 
     effect(() => {
-        if (value === undefined) return;
-        const v = value;
+        if (value.value === undefined) return;
+        const v = value.value;
         // 读取 count 建立响应式依赖：count 变化时也要重新归一化 valueList 长度。
         count;
         untrack(() => foundation.syncValueList(v));
@@ -153,18 +158,18 @@ export function PinCode(&{
     }
 
     function handleCellInput(index: number, event: Event) {
-        if (disabled) return;
+        if (disabled.value) return;
         const input = event.target as HTMLInputElement;
         const raw = input.value;
         if (composingIndex === index) return;
         const char = raw.slice(-1);
         if (char === '') {
-            input.value = untrack(() => state).valueList[index] ?? '';
+            input.value = untrack(() => state.value).valueList[index] ?? '';
             return;
         }
         const result = foundation.writeChar(index, char, isControlled);
         if (!result) {
-            input.value = untrack(() => state).valueList[index] ?? '';
+            input.value = untrack(() => state.value).valueList[index] ?? '';
             return;
         }
         emitChange(result.valueList);
@@ -181,12 +186,12 @@ export function PinCode(&{
         const char = event.data.slice(-1);
         const input = cellNodes[index];
         if (!char) {
-            if (input) input.value = untrack(() => state).valueList[index] ?? '';
+            if (input) input.value = untrack(() => state.value).valueList[index] ?? '';
             return;
         }
         const result = foundation.writeChar(index, char, isControlled);
         if (!result) {
-            if (input) input.value = untrack(() => state).valueList[index] ?? '';
+            if (input) input.value = untrack(() => state.value).valueList[index] ?? '';
             return;
         }
         emitChange(result.valueList);
@@ -195,7 +200,7 @@ export function PinCode(&{
     }
 
     function handleCellKeyDown(index: number, event: KeyboardEvent) {
-        if (disabled) return;
+        if (disabled.value) return;
         if (event.key !== 'Backspace' && event.key !== 'Delete' && event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
         event.preventDefault();
         const result = foundation.handleFocusMoveKey(event.key, index, isControlled);
@@ -205,7 +210,7 @@ export function PinCode(&{
     }
 
     function handleCellPaste(index: number, event: ClipboardEvent) {
-        if (disabled) return;
+        if (disabled.value) return;
         event.preventDefault();
         const text = event.clipboardData?.getData('text') ?? '';
         if (text === '') return;
@@ -216,33 +221,33 @@ export function PinCode(&{
     }
 
     effect(() => {
-        if (!autoFocus || disabled) return;
+        if (!autoFocus || disabled.value) return;
         untrack(() => cellNodes[0]?.focus());
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-pin-code',
             `lotus-pin-code-${size}`,
-            validateStatus !== 'default' ? `lotus-pin-code-${validateStatus}` : '',
-            disabled ? 'lotus-pin-code-disabled' : '',
+            validateStatus.value !== 'default' ? `lotus-pin-code-${validateStatus.value}` : '',
+            disabled.value ? 'lotus-pin-code-disabled' : '',
             className ?? '',
         ].filter(Boolean).join(' '),
     );
 
     <>
-        <div class={classes} style={style} role="group" aria-label={ariaLabel}>
-            @for (const cell of state.valueList; index ci) {
+        <div class={classes.value} style={style} role="group" aria-label={ariaLabel}>
+            @for (const cell of state.value.valueList; index ci) {
                 <input
                     type="text"
-                    inputmode={inputModeFor(format)}
+                    inputmode={inputModeFor(format.value)}
                     autocomplete="one-time-code"
                     class="lotus-pin-code-cell"
                     value={cell}
-                    disabled={disabled}
+                    disabled={disabled.value}
                     maxlength={1}
-                    aria-label={locale.PinCode.digitLabel(ci + 1, count)}
-                    aria-invalid={validateStatus === 'error'}
+                    aria-label={locale.value.PinCode.digitLabel(ci + 1, count)}
+                    aria-invalid={validateStatus.value === 'error'}
                     onInput={(e: Event) => handleCellInput(ci, e)}
                     onKeyDown={(e: KeyboardEvent) => handleCellKeyDown(ci, e)}
                     onPaste={(e: ClipboardEvent) => handleCellPaste(ci, e)}

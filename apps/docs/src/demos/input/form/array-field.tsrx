@@ -1,10 +1,11 @@
+import { track } from 'ripple';
 import { Form, ArrayField, Field, Input, Button, Space } from '@lotus/ripple';
 import type { ArrayFieldRenderProps, FieldRenderProps } from '@lotus/ripple';
 
-function ContactNameInput(&{ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function ContactNameInput({ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Input
-            value={value ?? ''}
+            value={track<string>(() => value.value ?? '')}
             disabled={disabled}
             onChange={(v) => onChange(v)}
             onBlur={onBlur}
@@ -14,9 +15,9 @@ function ContactNameInput(&{ value, disabled, onChange, onBlur, 'aria-label': ar
     );
 }
 
-function ContactsArrayFieldContent(&{ arrayFields, add, addWithInitValue }: ArrayFieldRenderProps) @{
+function ContactsArrayFieldContent({ arrayFields, add, addWithInitValue }: ArrayFieldRenderProps) @{
     <Space vertical align="start" style={{ width: '100%', gap: '8px' }}>
-        @for (const item of arrayFields; key item.key) {
+        @for (const item of arrayFields.value; key item.key) {
             <Space>
                 <Field field={item.field} noLabel Comp={ContactNameInput} />
                 <Button onClick={item.remove}>删除</Button>

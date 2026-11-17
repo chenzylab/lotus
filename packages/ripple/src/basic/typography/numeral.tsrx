@@ -19,7 +19,7 @@ export interface TypographyNumeralProps extends Omit<TypographyTextProps, 'child
  * 纯字符串（对齐 lotus Text/Paragraph 的 ellipsis/copyable 已有惯例：
  * 数值格式化本就只对文本内容有意义，非字符串 children 场景不存在）。
  */
-export function TypographyNumeral(&{
+export function TypographyNumeral({
     children,
     rule = 'text',
     precision = 0,

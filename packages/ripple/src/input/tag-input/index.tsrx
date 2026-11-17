@@ -15,15 +15,16 @@ import { Popover, type PopoverProps } from '../../show/popover/index.tsrx';
 import { IconClear, IconHandle } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type TagInputSize = 'small' | 'default' | 'large';
 export type TagInputValidateStatus = 'default' | 'error' | 'warning';
 export type TagInputRestTagsPopoverProps = Omit<PopoverProps, 'children' | 'content'>;
 
 export interface TagInputProps {
-    value?: string[];
+    value?: MaybeTracked<string[]>;
     defaultValue?: string[];
-    inputValue?: string;
+    inputValue?: MaybeTracked<string>;
     onChange?: (value: string[]) => void;
     onInputChange?: (value: string) => void;
     onAdd?: (addedValue: string[]) => void;
@@ -36,9 +37,9 @@ export interface TagInputProps {
     /** 原生 keydown 事件透传通知（对齐 Semi onKeyDown），在 Foundation 已处理
      * Enter/Backspace 之后仍会触发，供调用方扩展额外快捷键。 */
     onKeyDown?: (event: KeyboardEvent) => void;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     size?: TagInputSize;
-    validateStatus?: TagInputValidateStatus;
+    validateStatus?: MaybeTracked<TagInputValidateStatus>;
     placeholder?: string;
     separator?: Separator;
     allowDuplicates?: boolean;
@@ -116,8 +117,8 @@ interface DragState {
  * 判定），document 级 mousemove/mouseup 监听（复用 lotus Slider/Transfer
  * 已验证的拖拽模式，onMouseDown 不用 onPointerDown，对齐踩坑 #81）。
  */
-export function TagInput(&{
-    value,
+export function TagInput({
+    value: valueProp,
     defaultValue = [],
     inputValue: inputValueProp,
     onChange,
@@ -129,9 +130,9 @@ export function TagInput(&{
     onFocus,
     onBlur,
     onKeyDown,
-    disabled = false,
+    disabled: disabledProp = false,
     size = 'default',
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     placeholder,
     separator = ',',
     allowDuplicates = true,
@@ -158,22 +159,26 @@ export function TagInput(&{
     style,
     class: className,
 }: TagInputProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const isControlled = value !== undefined;
+    const isControlled = valueProp !== undefined;
     const isInputControlled = inputValueProp !== undefined;
+    const inputValueExt = track(() => resolveProp(inputValueProp));
 
-    let &[state] = track<TagInputState>({
-        tagsArray: isControlled ? value! : defaultValue,
-        inputValue: isInputControlled ? inputValueProp! : '',
+    const state = track<TagInputState>({
+        tagsArray: isControlled ? untrack(() => value.value)! : defaultValue,
+        inputValue: isInputControlled ? untrack(() => inputValueExt.value)! : '',
     });
 
     const foundationOpts = { separator, allowDuplicates, max, maxLength };
     const foundation = new TagInputFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<TagInputState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<TagInputState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         foundationOpts,
     );
@@ -190,21 +195,22 @@ export function TagInput(&{
     });
 
     effect(() => {
-        if (value === undefined) return;
-        untrack(() => foundation.syncTagsArray(value!));
+        const next = value.value;
+        if (next === undefined) return;
+        untrack(() => foundation.syncTagsArray(next));
     });
 
     effect(() => {
-        if (inputValueProp === undefined) return;
-        const v = inputValueProp;
-        untrack(() => { state = { ...state, inputValue: v }; });
+        const v = inputValueExt.value;
+        if (v === undefined) return;
+        untrack(() => { state.value = { ...state.value, inputValue: v }; });
     });
 
     let inputNode: HTMLInputElement | null = null;
-    let &[restExpanded] = track<boolean>(false);
+    const restExpanded = track<boolean>(false);
 
     effect(() => {
-        if (!autoFocus || disabled) return;
+        if (!autoFocus || disabled.value) return;
         untrack(() => inputNode?.focus(preventScroll !== undefined ? { preventScroll } : undefined));
     });
 
@@ -216,7 +222,7 @@ export function TagInput(&{
         const input = event.target as HTMLInputElement;
         const v = input.value;
         if (!foundation.checkInputMaxLength(v, split)) {
-            input.value = untrack(() => state).inputValue;
+            input.value = untrack(() => state.value).inputValue;
             onInputExceed?.(v);
             return;
         }
@@ -236,10 +242,10 @@ export function TagInput(&{
     }
 
     function handleKeyDown(event: KeyboardEvent) {
-        if (!disabled) {
+        if (!disabled.value) {
             if (event.key === 'Enter') {
                 event.preventDefault();
-                if (untrack(() => state).inputValue !== '') commitInput();
+                if (untrack(() => state.value).inputValue !== '') commitInput();
             } else if (event.key === 'Backspace') {
                 const result = foundation.removeLastTag(isControlled);
                 if (result) {
@@ -252,7 +258,7 @@ export function TagInput(&{
     }
 
     function handleBlur(event: FocusEvent) {
-        if (addOnBlur && untrack(() => state).inputValue !== '') commitInput();
+        if (addOnBlur && untrack(() => state.value).inputValue !== '') commitInput();
         onBlur?.(event);
     }
 
@@ -261,7 +267,7 @@ export function TagInput(&{
     }
 
     function handleRemoveTag(index: number) {
-        if (disabled) return;
+        if (disabled.value) return;
         const result = foundation.removeTagAt(index, isControlled);
         if (!result) return;
         onRemove?.(result.removed, index);
@@ -269,25 +275,25 @@ export function TagInput(&{
     }
 
     function handleClear() {
-        if (disabled) return;
+        if (disabled.value) return;
         const next = foundation.clearAll(isControlled);
         onChange?.(next);
     }
 
     function focusInput() {
-        if (disabled) return;
+        if (disabled.value) return;
         inputNode?.focus(preventScroll !== undefined ? { preventScroll } : undefined);
     }
 
     // ===================== maxTagCount 折叠 =====================
 
-    let &[foldResult] = track(() => foldTags(state.tagsArray, maxTagCount));
-    let &[showFolded] = track<boolean>(() => foldResult.restCount > 0 && !restExpanded);
-    let &[visibleTags] = track<string[]>(() => (showFolded ? foldResult.visible : state.tagsArray));
+    const foldResult = track(() => foldTags(state.value.tagsArray, maxTagCount));
+    const showFolded = track<boolean>(() => foldResult.value.restCount > 0 && !restExpanded.value);
+    const visibleTags = track<string[]>(() => (showFolded.value ? foldResult.value.visible : state.value.tagsArray));
 
     function toggleRestExpanded() {
         if (!expandRestTagsOnClick) return;
-        untrack(() => { restExpanded = !restExpanded; });
+        untrack(() => { restExpanded.value = !restExpanded.value; });
     }
 
     function handleRestKeyDown(event: KeyboardEvent) {
@@ -298,7 +304,7 @@ export function TagInput(&{
 
     // ===================== 拖拽排序（wrap 二维几何） =====================
 
-    let &[dragState] = track<DragState>({ activeIndex: null, startX: 0, startY: 0, currentX: 0, currentY: 0 });
+    const dragState = track<DragState>({ activeIndex: null, startX: 0, startY: 0, currentX: 0, currentY: 0 });
     let tagNodes: Array<HTMLElement | null> = [];
     // 拖拽开始时的静态矩形快照——拖拽过程中被拖拽项会应用 CSS transform 位移，
     // getBoundingClientRect() 会反映变换后的视觉位置而非原始布局位置，若在
@@ -322,28 +328,28 @@ export function TagInput(&{
     }
 
     function handleDragStart(index: number, event: MouseEvent) {
-        if (!draggable || disabled) return;
+        if (!draggable || disabled.value) return;
         dragStartRects = measureRects();
         untrack(() => {
-            dragState = { activeIndex: index, startX: event.clientX, startY: event.clientY, currentX: event.clientX, currentY: event.clientY };
+            dragState.value = { activeIndex: index, startX: event.clientX, startY: event.clientY, currentX: event.clientX, currentY: event.clientY };
         });
     }
 
     effect(() => {
         const handleMove = (event: MouseEvent) => {
-            const current = untrack(() => dragState);
+            const current = untrack(() => dragState.value);
             if (current.activeIndex === null) return;
-            untrack(() => { dragState = { ...current, currentX: event.clientX, currentY: event.clientY }; });
+            untrack(() => { dragState.value = { ...current, currentX: event.clientX, currentY: event.clientY }; });
         };
         const handleUp = () => {
-            const current = untrack(() => dragState);
+            const current = untrack(() => dragState.value);
             if (current.activeIndex === null) return;
             const rects = dragStartRects;
             const activeRect = rects[current.activeIndex];
             const pointerX = activeRect ? activeRect.left + activeRect.width / 2 + (current.currentX - current.startX) : current.currentX;
             const pointerY = activeRect ? activeRect.top + activeRect.height / 2 + (current.currentY - current.startY) : current.currentY;
             const targetIndex = computeTargetIndexWrap(pointerX, pointerY, rects);
-            untrack(() => { dragState = { activeIndex: null, startX: 0, startY: 0, currentX: 0, currentY: 0 }; });
+            untrack(() => { dragState.value = { activeIndex: null, startX: 0, startY: 0, currentX: 0, currentY: 0 }; });
             if (targetIndex !== current.activeIndex) {
                 const next = foundation.moveTag(current.activeIndex, targetIndex, isControlled);
                 onChange?.(next);
@@ -357,41 +363,41 @@ export function TagInput(&{
         };
     });
 
-    let &[dragTransforms] = track<Array<{ x: number; y: number }>>(() => {
-        if (dragState.activeIndex === null) return [];
+    const dragTransforms = track<Array<{ x: number; y: number }>>(() => {
+        if (dragState.value.activeIndex === null) return [];
         const rects = dragStartRects;
-        const activeRect = rects[dragState.activeIndex];
-        const pointerX = activeRect ? activeRect.left + activeRect.width / 2 + (dragState.currentX - dragState.startX) : dragState.currentX;
-        const pointerY = activeRect ? activeRect.top + activeRect.height / 2 + (dragState.currentY - dragState.startY) : dragState.currentY;
+        const activeRect = rects[dragState.value.activeIndex];
+        const pointerX = activeRect ? activeRect.left + activeRect.width / 2 + (dragState.value.currentX - dragState.value.startX) : dragState.value.currentX;
+        const pointerY = activeRect ? activeRect.top + activeRect.height / 2 + (dragState.value.currentY - dragState.value.startY) : dragState.value.currentY;
         const targetIndex = computeTargetIndexWrap(pointerX, pointerY, rects);
         return computeItemTransformsWrap(
-            dragState.activeIndex,
+            dragState.value.activeIndex,
             targetIndex,
-            dragState.currentX - dragState.startX,
-            dragState.currentY - dragState.startY,
+            dragState.value.currentX - dragState.value.startX,
+            dragState.value.currentY - dragState.value.startY,
             rects,
         );
     });
 
     // ===================== 派生展示值 =====================
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-tag-input',
             `lotus-tag-input-${size}`,
-            validateStatus !== 'default' ? `lotus-tag-input-${validateStatus}` : '',
-            disabled ? 'lotus-tag-input-disabled' : '',
+            validateStatus.value !== 'default' ? `lotus-tag-input-${validateStatus.value}` : '',
+            disabled.value ? 'lotus-tag-input-disabled' : '',
             className ?? '',
         ].filter(Boolean).join(' '),
     );
 
     <>
         <div
-            class={classes}
+            class={classes.value}
             style={style}
             role="group"
             aria-label={ariaLabel}
-            aria-disabled={disabled}
+            aria-disabled={disabled.value}
             onClick={focusInput}
         >
             @if (prefix) {
@@ -400,17 +406,17 @@ export function TagInput(&{
                 <span class="lotus-tag-input-prefix" id={insetLabelId}>{insetLabel}</span>
             }
             <div class="lotus-tag-input-tags">
-                @for (const item of visibleTags; index ti; key item) {
+                @for (const item of visibleTags.value; index ti; key item) {
                     <span
                         class="lotus-tag-input-tag-wrapper"
-                        style={dragState.activeIndex === ti ? { transform: `translate(${dragTransforms[ti]?.x ?? 0}px, ${dragTransforms[ti]?.y ?? 0}px)`, position: 'relative', zIndex: 1 } : (dragTransforms[ti] ? { transform: `translate(${dragTransforms[ti]?.x ?? 0}px, ${dragTransforms[ti]?.y ?? 0}px)` } : undefined)}
+                        style={dragState.value.activeIndex === ti ? { transform: `translate(${dragTransforms.value[ti]?.x ?? 0}px, ${dragTransforms.value[ti]?.y ?? 0}px)`, position: 'relative', zIndex: 1 } : (dragTransforms.value[ti] ? { transform: `translate(${dragTransforms.value[ti]?.x ?? 0}px, ${dragTransforms.value[ti]?.y ?? 0}px)` } : undefined)}
                         ref={(node: HTMLElement) => { tagNodes[ti] = node; }}
                     >
                         @if (draggable) {
                             <span
                                 class="lotus-tag-input-drag-handle"
                                 role="button"
-                                aria-label={locale.TagInput.dragHandle(item)}
+                                aria-label={locale.value.TagInput.dragHandle(item)}
                                 onMouseDown={(e: MouseEvent) => handleDragStart(ti, e)}
                             >
                                 <IconHandle />
@@ -421,10 +427,10 @@ export function TagInput(&{
                                 color="white"
                                 type="light"
                                 size={size === 'large' ? 'default' : size}
-                                closable={!disabled}
+                                closable={track(() => !disabled.value)}
                                 visible={true}
                                 onClose={() => handleRemoveTag(ti)}
-                                aria-label={!disabled ? locale.TagInput.closableTag(item) : locale.TagInput.plainTag(item)}
+                                aria-label={!disabled.value ? locale.value.TagInput.closableTag(item) : locale.value.TagInput.plainTag(item)}
                             >
                                 <span
                                     class={showContentTooltip ? 'lotus-tag-input-tag-text lotus-tag-input-tag-text-ellipsis' : 'lotus-tag-input-tag-text'}
@@ -436,14 +442,14 @@ export function TagInput(&{
                         )}
                     </span>
                 }
-                @if (showFolded) {
+                @if (showFolded.value) {
                     @if (showRestTagsPopover) {
                         <Popover
                             trigger="hover"
                             {...(restTagsPopoverProps ?? {})}
                             content={
                                 <div class="lotus-tag-input-rest-popover">
-                                    @for (const item of foldResult.rest; index ri; key item) {
+                                    @for (const item of foldResult.value.rest; index ri; key item) {
                                         <Tag color="white" type="light" size="small" aria-label={item}>{item}</Tag>
                                     }
                                 </div>
@@ -453,11 +459,11 @@ export function TagInput(&{
                                 class="lotus-tag-input-rest"
                                 role="button"
                                 tabIndex={0}
-                                aria-label={locale.TagInput.moreTagsExpand(foldResult.restCount)}
+                                aria-label={locale.value.TagInput.moreTagsExpand(foldResult.value.restCount)}
                                 onClick={toggleRestExpanded}
                                 onKeyDown={handleRestKeyDown}
                             >
-                                +{foldResult.restCount}
+                                +{foldResult.value.restCount}
                             </span>
                         </Popover>
                     } @else {
@@ -465,21 +471,21 @@ export function TagInput(&{
                             class="lotus-tag-input-rest"
                             role="button"
                             tabIndex={0}
-                            aria-label={locale.TagInput.moreTagsExpand(foldResult.restCount)}
+                            aria-label={locale.value.TagInput.moreTagsExpand(foldResult.value.restCount)}
                             onClick={toggleRestExpanded}
                             onKeyDown={handleRestKeyDown}
                         >
-                            +{foldResult.restCount}
+                            +{foldResult.value.restCount}
                         </span>
                     }
                 }
                 <input
                     type="text"
                     class="lotus-tag-input-input"
-                    value={state.inputValue}
-                    placeholder={state.tagsArray.length === 0 ? placeholder : undefined}
-                    disabled={disabled}
-                    aria-label={locale.TagInput.inputLabel}
+                    value={state.value.inputValue}
+                    placeholder={state.value.tagsArray.length === 0 ? placeholder : undefined}
+                    disabled={disabled.value}
+                    aria-label={locale.value.TagInput.inputLabel}
                     onInput={handleInput}
                     onKeyDown={handleKeyDown}
                     onFocus={handleFocus}
@@ -487,12 +493,12 @@ export function TagInput(&{
                     ref={(node: HTMLInputElement) => { inputNode = node; }}
                 />
             </div>
-            @if (showClear && state.tagsArray.length > 0 && !disabled) {
+            @if (showClear && state.value.tagsArray.length > 0 && !disabled.value) {
                 <span
                     class="lotus-tag-input-clear"
                     role="button"
                     tabIndex={0}
-                    aria-label={locale.TagInput.clearAll}
+                    aria-label={locale.value.TagInput.clearAll}
                     onClick={handleClear}
                     onKeyDown={(e: KeyboardEvent) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClear(); } }}
                 >

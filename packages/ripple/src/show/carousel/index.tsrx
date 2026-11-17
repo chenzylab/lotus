@@ -3,6 +3,7 @@ import { IconChevronLeft, IconChevronRight } from '@lotus/icons';
 import { CarouselFoundation, type CarouselState } from '@lotus/foundation/show/carousel';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type CarouselAnimation = 'slide' | 'fade';
 export type CarouselTheme = 'primary' | 'light' | 'dark';
@@ -23,7 +24,7 @@ export interface CarouselProps {
      * 相对 Semi 原始 API（纯 JSX children）的一处必要设计调整，非遗漏。
      */
     items: any[];
-    activeIndex?: number;
+    activeIndex?: MaybeTracked<number>;
     defaultActiveIndex?: number;
     animation?: CarouselAnimation;
     autoPlay?: boolean | CarouselAutoPlayConfig;
@@ -43,7 +44,7 @@ export interface CarouselProps {
 
 const DEFAULT_INTERVAL = 2000;
 
-export function Carousel(&{
+export function Carousel({
     items,
     activeIndex: activeIndexProp,
     defaultActiveIndex = 0,
@@ -63,31 +64,32 @@ export function Carousel(&{
     'aria-label': ariaLabel,
 }: CarouselProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     // 左右切换箭头是方向性图标：对齐 Semi 一手来源
     // semi-foundation/carousel/rtl.scss——RTL 下箭头容器的物理位置随
     // inset-inline-start/end 逻辑属性自动镜像（prev 挪到右侧、next 挪到
     // 左侧），图标本身同时需要 scaleX(-1) 镜像朝向。
-    let &[rtlIconStyle] = track<Record<string, any> | undefined>(() => (locale.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
+    const rtlIconStyle = track<Record<string, any> | undefined>(() => (locale.value.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
 
     const isControlled = activeIndexProp !== undefined;
 
-    let &[state] = track<CarouselState>({
-        activeIndex: isControlled ? activeIndexProp! : defaultActiveIndex,
+    const state = track<CarouselState>({
+        activeIndex: isControlled ? untrack(() => resolveProp(activeIndexProp))! : defaultActiveIndex,
         isReverse: false,
     });
 
     const foundation = new CarouselFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     effect(() => {
         if (!isControlled) return;
-        const current = untrack(() => state);
-        if (activeIndexProp === current.activeIndex) return;
-        state = { ...current, activeIndex: activeIndexProp!, isReverse: activeIndexProp! < current.activeIndex };
+        const next = resolveProp(activeIndexProp)!;
+        const current = untrack(() => state.value);
+        if (next === current.activeIndex) return;
+        untrack(() => { state.value = { ...current, activeIndex: next, isReverse: next < current.activeIndex }; });
     });
 
     function resolveIntervalMs(): number {
@@ -107,7 +109,7 @@ export function Carousel(&{
     });
 
     function handleChange(nextIndex: number) {
-        const prevIndex = untrack(() => state).activeIndex;
+        const prevIndex = untrack(() => state.value).activeIndex;
         onChange?.(nextIndex, prevIndex);
     }
 
@@ -143,7 +145,7 @@ export function Carousel(&{
         if (trigger === 'hover') goTo(index);
     }
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-carousel',
             `lotus-carousel-theme-${theme}`,
@@ -151,7 +153,7 @@ export function Carousel(&{
         ].filter(Boolean).join(' '),
     );
 
-    let &[indicatorClasses] = track<string>(() =>
+    const indicatorClasses = track<string>(() =>
         [
             'lotus-carousel-indicators',
             `lotus-carousel-indicators-${indicatorPosition}`,
@@ -160,15 +162,15 @@ export function Carousel(&{
     );
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
+        <div class={classes.value} style={style} aria-label={ariaLabel} onMouseEnter={handleMouseEnter} onMouseLeave={handleMouseLeave}>
             <div class="lotus-carousel-viewport">
                 @for (const item of items; index i) {
                     <div
                         class={[
                             'lotus-carousel-item',
                             `lotus-carousel-item-${animation}`,
-                            i === state.activeIndex ? 'lotus-carousel-item-active' : '',
-                            i === state.activeIndex && state.isReverse ? 'lotus-carousel-item-reverse' : '',
+                            i === state.value.activeIndex ? 'lotus-carousel-item-active' : '',
+                            i === state.value.activeIndex && state.value.isReverse ? 'lotus-carousel-item-reverse' : '',
                         ].filter(Boolean).join(' ')}
                         style={{ transitionDuration: `${speed}ms`, animationDuration: `${speed}ms` }}
                     >
@@ -181,7 +183,7 @@ export function Carousel(&{
                 <button
                     type="button"
                     class={['lotus-carousel-arrow', 'lotus-carousel-arrow-left', arrowType === 'hover' ? 'lotus-carousel-arrow-hover' : ''].filter(Boolean).join(' ')}
-                    aria-label={locale.Carousel.prev}
+                    aria-label={locale.value.Carousel.prev}
                     onClick={handlePrev}
                 >
                     <IconChevronLeft style={rtlIconStyle} />
@@ -191,7 +193,7 @@ export function Carousel(&{
                 <button
                     type="button"
                     class={['lotus-carousel-arrow', 'lotus-carousel-arrow-right', arrowType === 'hover' ? 'lotus-carousel-arrow-hover' : ''].filter(Boolean).join(' ')}
-                    aria-label={locale.Carousel.next}
+                    aria-label={locale.value.Carousel.next}
                     onClick={handleNext}
                 >
                     <IconChevronRight style={rtlIconStyle} />
@@ -199,10 +201,10 @@ export function Carousel(&{
             }
 
             @if (showIndicator && items.length > 1) {
-                <div class={indicatorClasses}>
+                <div class={indicatorClasses.value}>
                     @for (const item of items; index i) {
                         <span
-                            class={['lotus-carousel-indicator-item', i === state.activeIndex ? 'lotus-carousel-indicator-item-active' : ''].filter(Boolean).join(' ')}
+                            class={['lotus-carousel-indicator-item', i === state.value.activeIndex ? 'lotus-carousel-indicator-item-active' : ''].filter(Boolean).join(' ')}
                             onClick={() => handleIndicatorTrigger(i)}
                             onMouseEnter={() => handleIndicatorHover(i)}
                         />

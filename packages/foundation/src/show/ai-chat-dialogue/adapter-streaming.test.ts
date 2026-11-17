@@ -59,6 +59,37 @@ describe('streamingResponseToMessage', () => {
     expect((second.message?.content as any[])[0].content[0].text).toBe('ab');
   });
 
+  it('不带 output 的 response.completed 只标记完成，保留已累积内容', () => {
+    const first = streamingResponseToMessage([
+      { type: 'response.output_item.added', sequence_number: 0, output_index: 0, item: { type: 'message' } },
+      { type: 'response.output_text.delta', sequence_number: 1, output_index: 0, content_index: 0, delta: 'hi' },
+    ])!;
+    const done = streamingResponseToMessage([{ type: 'response.completed', sequence_number: 2, response: { status: 'completed' } }], first.nextState)!;
+    expect(done.message?.status).toBe('completed');
+    expect((done.message?.content as any[])[0].content[0].text).toBe('hi');
+  });
+
+  it('纯函数：增量调用不改动上一次的消息/状态，变化的输出项获得新引用', () => {
+    const first = streamingResponseToMessage([
+      { type: 'response.output_item.added', sequence_number: 0, output_index: 0, item: { type: 'message' } },
+      { type: 'response.output_item.added', sequence_number: 1, output_index: 1, item: { type: 'function_call', arguments: '' } },
+      { type: 'response.output_text.delta', sequence_number: 2, output_index: 0, content_index: 0, delta: 'a' },
+    ])!;
+    const firstItems = first.message!.content as any[];
+    const second = streamingResponseToMessage(
+      [{ type: 'response.output_text.delta', sequence_number: 3, output_index: 0, content_index: 0, delta: 'b' }],
+      first.nextState,
+    )!;
+    const secondItems = second.message!.content as any[];
+    // 上一次的结果保持不变
+    expect(firstItems[0].content[0].text).toBe('a');
+    expect(first.nextState!.outputs.get(0).content[0].text).toBe('a');
+    // 变化项新引用，未变化项保持原引用
+    expect(secondItems[0]).not.toBe(firstItems[0]);
+    expect(secondItems[0].content[0]).not.toBe(firstItems[0].content[0]);
+    expect(secondItems[1]).toBe(firstItems[1]);
+  });
+
   it('无序缓冲：块 [0,2] 先到缓冲 2，[1] 补齐后按序处理 0,1,2', () => {
     const s1 = streamingResponseToMessage([
       { type: 'response.output_item.added', sequence_number: 0, output_index: 0, item: { type: 'message' } },

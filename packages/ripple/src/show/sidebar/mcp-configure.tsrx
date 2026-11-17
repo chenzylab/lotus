@@ -41,7 +41,7 @@ function buildModeOptions(locale: LocaleShape) {
  * 节流搜索（严格对齐 Semi 源码的 Radio 二选一交互，不采用 chenzy.design
  * 主动改进的并列双列表方案——UX 改版属于产品决策，本次不代为决定）。
  */
-export function MCPConfigure(&{
+export function MCPConfigure({
     options,
     customOptions,
     filter,
@@ -55,15 +55,15 @@ export function MCPConfigure(&{
     style,
 }: MCPConfigureProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
-    let &[modeOptions] = track(() => buildModeOptions(locale));
+    const locale = track(() => localeTracked?.value ?? zhCN);
+    const modeOptions = track(() => buildModeOptions(locale.value));
 
-    let &[state] = track<MCPConfigureState>({ mode: 'inner', inputValue: '', showOptions: options ?? [] });
+    const state = track<MCPConfigureState>({ mode: 'inner', inputValue: '', showOptions: options ?? [] });
 
     const foundation = new MCPConfigureFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<MCPConfigureState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<MCPConfigureState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         {
             getOptions: () => options ?? [],
@@ -87,39 +87,39 @@ export function MCPConfigure(&{
     }
 
     function handleToggleActive(option: MCPOption) {
-        const isCustom = untrack(() => state).mode === 'custom';
+        const isCustom = untrack(() => state.value).mode === 'custom';
         const nextOptions = isCustom ? (options ?? []) : (options ?? []).map((o) => (o.value === option.value ? { ...o, active: !o.active } : o));
         const nextCustomOptions = isCustom ? (customOptions ?? []).map((o) => (o.value === option.value ? { ...o, active: !o.active } : o)) : (customOptions ?? []);
         onStatusChange?.(nextOptions, nextCustomOptions);
     }
 
-    let &[isCustomMode] = track<boolean>(() => state.mode === 'custom');
-    let &[showOptions] = track<MCPOption[]>(() => state.showOptions);
+    const isCustomMode = track<boolean>(() => state.value.mode === 'custom');
+    const showOptions = track<MCPOption[]>(() => state.value.showOptions);
 
     <>
         <div class={['lotus-sidebar-mcp-configure', className ?? ''].filter(Boolean).join(' ')} style={style}>
-            <RadioGroup options={modeOptions} value={state.mode} onChange={handleModeChange} />
+            <RadioGroup options={modeOptions} value={track(() => state.value.mode)} onChange={handleModeChange} />
 
             <Input
-                value={state.inputValue}
-                placeholder={placeholder ?? locale.McpConfigure.searchPlaceholder}
+                value={track(() => state.value.inputValue)}
+                placeholder={placeholder ?? locale.value.McpConfigure.searchPlaceholder}
                 showClear={true}
                 onChange={handleSearch}
                 style={{ marginTop: '8px', marginBottom: '8px' }}
             />
 
-            @if (showOptions.length === 0) {
+            @if (showOptions.value.length === 0) {
                 <div class="lotus-sidebar-mcp-configure-empty">
-                    <Empty title={isCustomMode ? locale.McpConfigure.emptyCustom : locale.McpConfigure.emptyAvailable} />
-                    @if (isCustomMode) {
-                        <Button theme="light" onClick={() => onAddClick?.()}>{locale.McpConfigure.addTool}</Button>
+                    <Empty title={isCustomMode.value ? locale.value.McpConfigure.emptyCustom : locale.value.McpConfigure.emptyAvailable} />
+                    @if (isCustomMode.value) {
+                        <Button theme="light" onClick={() => (onAddClick && onAddClick())}>{locale.value.McpConfigure.addTool}</Button>
                     }
                 </div>
             } @else {
                 <div class="lotus-sidebar-mcp-configure-list">
-                    @for (const option of showOptions; key option.value) {
+                    @for (const option of showOptions.value; key option.value) {
                         @if (renderItem) {
-                            <>{renderItem({ option, custom: isCustomMode })}</>
+                            <>{renderItem({ option, custom: isCustomMode.value })}</>
                         } @else {
                             <div class={['lotus-sidebar-mcp-configure-item', option.disabled ? 'lotus-sidebar-mcp-configure-item-disabled' : ''].filter(Boolean).join(' ')}>
                                 @if (option.icon) {
@@ -135,13 +135,13 @@ export function MCPConfigure(&{
                                     <button
                                         type="button"
                                         class="lotus-sidebar-mcp-configure-item-action"
-                                        onClick={() => (isCustomMode ? onEditClick?.(option) : onConfigureClick?.(option))}
+                                        onClick={() => (isCustomMode.value ? onEditClick?.(option) : onConfigureClick?.(option))}
                                     >
-                                        {isCustomMode ? locale.McpConfigure.edit : locale.McpConfigure.configure}
+                                        {isCustomMode.value ? locale.value.McpConfigure.edit : locale.value.McpConfigure.configure}
                                     </button>
                                 }
                                 @if (option.disabled) {
-                                    <Tooltip content={locale.McpConfigure.alwaysEnabledTip}>
+                                    <Tooltip content={locale.value.McpConfigure.alwaysEnabledTip}>
                                         <span
                                             role="switch"
                                             aria-checked={true}

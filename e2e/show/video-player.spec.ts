@@ -30,6 +30,8 @@ test.describe('VideoPlayer', () => {
     await page.goto('/');
     const player = page.locator('.demo-video-player');
     await expect(player).toBeVisible();
+    await expect(player.locator('.lotus-video-player')).toHaveCSS('width', '480px');
+    await expect(player.locator('.lotus-video-player')).toHaveCSS('height', '270px');
     await expect(player.locator('.lotus-video-player-center-play')).toBeVisible();
     await expect(player.locator('[aria-label="播放"]').first()).toBeVisible();
   });

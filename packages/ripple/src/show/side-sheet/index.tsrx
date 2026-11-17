@@ -6,12 +6,14 @@ import { IconClose } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { ConfigContext } from '../../other/config-provider/config-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
+import { toCssSize } from '../../_shared/css-size.js';
 
 export type SideSheetPlacement = 'top' | 'right' | 'bottom' | 'left';
 export type SideSheetSize = 'small' | 'medium' | 'large';
 
 export interface SideSheetProps {
-    visible?: boolean;
+    visible?: MaybeTracked<boolean>;
     title?: any;
     children?: any;
     footer?: any;
@@ -61,8 +63,10 @@ function isVerticalPlacement(placement: SideSheetPlacement): boolean {
     return placement === 'left' || placement === 'right';
 }
 
-export function SideSheet(&{
-    visible = false,
+let sideSheetIdCounter = 0;
+
+export function SideSheet({
+    visible: visibleProp = false,
     title,
     children,
     footer,
@@ -90,15 +94,18 @@ export function SideSheet(&{
     canVerticalSetWidth = false,
     'aria-label': ariaLabel,
 }: SideSheetProps) @{
+    const visible = track(() => !!resolveProp(visibleProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
+    // dialog 用 aria-labelledby 关联标题（无 aria-label 时），id 按实例自增
+    const dialogId = `lotus-side-sheet-${++sideSheetIdCounter}`;
     const configTracked = ConfigContext.get();
 
-    let &[state] = track<SideSheetState>(initialSideSheetState(untrack(() => visible)));
+    const state = track<SideSheetState>(initialSideSheetState(untrack(() => visible.value)));
 
     const foundation = new SideSheetFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<SideSheetState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<SideSheetState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     function resolvePortalTarget(): HTMLElement | null {
@@ -107,11 +114,11 @@ export function SideSheet(&{
         return typeof document !== 'undefined' ? document.body : null;
     }
 
-    let &[contentNode] = track<HTMLDivElement | null>(null);
+    const contentNode = track<HTMLDivElement | null>(null);
     let prevFocusElement: HTMLElement | null = null;
 
     effect(() => {
-        if (visible) {
+        if (visible.value) {
             untrack(() => foundation.handleShow());
         } else if (!motion) {
             // 无动画时不会触发 onTransitionEnd，直接同步走完“动画结束”状态迁移
@@ -123,7 +130,7 @@ export function SideSheet(&{
 
     effect(() => {
         if (!untrack(() => disableScroll)) return;
-        if (visible) {
+        if (visible.value) {
             lockBodyScroll();
             return () => unlockBodyScroll();
         }
@@ -132,8 +139,8 @@ export function SideSheet(&{
     // 焦点管理对齐 Modal 的处理水平（Semi 自身在 SideSheet 上未实现，本次主动补齐）：
     // 打开时记录触发前焦点并把焦点移入面板，Tab 键在面板内循环，关闭动画结束后归还焦点。
     effect(() => {
-        const container = contentNode;
-        if (!visible || !container) return;
+        const container = contentNode.value;
+        if (!visible.value || !container) return;
         prevFocusElement = untrack(() => document.activeElement instanceof HTMLElement ? document.activeElement : null);
         if (prevFocusElement && container.contains(prevFocusElement)) return;
         const focusable = getFocusableElements(container);
@@ -142,7 +149,7 @@ export function SideSheet(&{
 
     function handleContentKeyDown(event: KeyboardEvent) {
         if (event.key !== 'Tab') return;
-        const container = contentNode;
+        const container = contentNode.value;
         if (!container) return;
         const focusable = getFocusableElements(container);
         const target = resolveTabWrapTarget(focusable, document.activeElement, event.shiftKey);
@@ -153,7 +160,7 @@ export function SideSheet(&{
     }
 
     function handleContentTransitionEnd() {
-        if (!visible) {
+        if (!visible.value) {
             foundation.handleAnimationEnd(false);
             prevFocusElement?.focus({ preventScroll: true });
             afterVisibleChange?.(false);
@@ -174,7 +181,7 @@ export function SideSheet(&{
     effect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
             if (!closeOnEsc) return;
-            if (!untrack(() => visible)) return;
+            if (!untrack(() => visible.value)) return;
             if (event.key === 'Escape') handleCancel(event);
         };
         window.addEventListener('keydown', handleKeyDown);
@@ -184,13 +191,13 @@ export function SideSheet(&{
     // 对齐 Semi shouldRender：受控 visible 为 true 或 keepDOM 时始终渲染；否则退化
     // 为"还在播放关闭动画（displayNone 还没置 true）就先别卸载"（motion=false 时
     // displayNone 会同步置 true，等价于 visible 一变 false 就立即卸载）。
-    let &[shouldRender] = track<boolean>(() => visible || keepDOM || (motion && !state.displayNone));
+    const shouldRender = track<boolean>(() => visible.value || keepDOM || (motion && !state.value.displayNone));
 
-    let &[maskClasses] = track<string>(() =>
+    const maskClasses = track<string>(() =>
         [
             'lotus-side-sheet-mask',
-            visible ? 'lotus-side-sheet-mask-visible' : '',
-            keepDOM && !visible ? 'lotus-side-sheet-hidden' : '',
+            visible.value ? 'lotus-side-sheet-mask-visible' : '',
+            keepDOM && !visible.value ? 'lotus-side-sheet-hidden' : '',
             motion ? '' : 'lotus-side-sheet-no-motion',
         ].filter(Boolean).join(' '),
     );
@@ -200,54 +207,55 @@ export function SideSheet(&{
     // sideSheet/rtl.scss 一手来源）——placement="left"/"right" 本身不因
     // RTL 互换视觉位置，Semi 源码确认 class 直接用原始 placement 值生成，
     // RTL 不改变 SideSheet 挂载的物理侧边。
-    let &[isRtl] = track<boolean>(() => locale.dir === 'rtl');
+    const isRtl = track<boolean>(() => locale.value.dir === 'rtl');
 
-    let &[contentClasses] = track<string>(() =>
+    const contentClasses = track<string>(() =>
         [
             'lotus-side-sheet-content',
             `lotus-side-sheet-content-${placement}`,
-            visible ? 'lotus-side-sheet-content-visible' : '',
-            keepDOM && !visible ? 'lotus-side-sheet-hidden' : '',
+            visible.value ? 'lotus-side-sheet-content-visible' : '',
+            keepDOM && !visible.value ? 'lotus-side-sheet-hidden' : '',
             motion ? '' : 'lotus-side-sheet-no-motion',
-            isRtl ? 'lotus-side-sheet-rtl' : '',
+            isRtl.value ? 'lotus-side-sheet-rtl' : '',
             className ?? '',
         ].filter(Boolean).join(' '),
     );
 
-    let &[contentStyle] = track<Record<string, any>>(() => {
+    const contentStyle = track<Record<string, any>>(() => {
         const vertical = isVerticalPlacement(placement);
         return {
             ...style,
-            width: (vertical || canVerticalSetWidth) ? (width ?? SIZE_WIDTH[size]) : undefined,
-            height: !vertical ? (height ?? SIZE_HEIGHT[size]) : undefined,
+            width: (vertical || canVerticalSetWidth) ? toCssSize(width ?? SIZE_WIDTH[size]) : undefined,
+            height: !vertical ? toCssSize(height ?? SIZE_HEIGHT[size]) : undefined,
         };
     });
 
     <>
-        @if (shouldRender) {
+        @if (shouldRender.value) {
             <Portal target={resolvePortalTarget()}>
                 @if (mask) {
-                    <div class={maskClasses} style={{ zIndex, ...maskStyle }} aria-hidden="true" onClick={handleMaskClick} />
+                    <div class={maskClasses.value} style={{ zIndex, ...maskStyle }} aria-hidden="true" onClick={handleMaskClick} />
                 }
                 <div
-                    class={contentClasses}
-                    style={{ zIndex: zIndex + 1, ...contentStyle }}
+                    class={contentClasses.value}
+                    style={{ zIndex: zIndex + 1, ...contentStyle.value }}
                     role="dialog"
                     aria-modal="true"
                     tabIndex={-1}
                     aria-label={ariaLabel}
+                    aria-labelledby={!ariaLabel && title !== undefined ? `${dialogId}-title` : undefined}
                     onClick={(e: MouseEvent) => e.stopPropagation()}
                     onTransitionEnd={handleContentTransitionEnd}
                     onKeyDown={handleContentKeyDown}
-                    ref={(node: HTMLDivElement | null) => { contentNode = node; }}
+                    ref={(node: HTMLDivElement | null) => { contentNode.value = node; }}
                 >
                     @if (title !== undefined) {
                         <div class="lotus-side-sheet-header" style={headerStyle} role="heading" aria-level={1}>
-                            <div class="lotus-side-sheet-title">{title}</div>
+                            <div class="lotus-side-sheet-title" id={`${dialogId}-title`}>{title}</div>
                         </div>
                     }
                     @if (closable) {
-                        <button type="button" class="lotus-side-sheet-close" aria-label={locale.SideSheet.close} onClick={handleCancel}>
+                        <button type="button" class="lotus-side-sheet-close" aria-label={locale.value.SideSheet.close} onClick={handleCancel}>
                             {closeIcon ?? <IconClose />}
                         </button>
                     }

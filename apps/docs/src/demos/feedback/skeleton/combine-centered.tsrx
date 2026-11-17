@@ -7,7 +7,7 @@ export function CombineCenteredSkeletonDemo() {
         alignItems: 'center',
         width: '300px',
         marginBottom: '10px',
-    };
+    } as const;
 
     const placeholder = <div style={wrapperStyle}>
         <SkeletonParagraph style={wrapperStyle} rows={3} />

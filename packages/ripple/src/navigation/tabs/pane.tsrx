@@ -22,7 +22,7 @@ export interface TabPaneProps {
  * activeKey 时渲染 children（不像 tabList 数组方案那样把渲染函数交给
  * 父组件持有）。
  */
-export function TabPane(&{ itemKey, tab, icon, disabled = false, closable = false, children, class: className, style }: TabPaneProps) @{
+export function TabPane({ itemKey, tab, icon, disabled = false, closable = false, children, class: className, style }: TabPaneProps) @{
     const tabsTracked = TabsContext.get();
 
     effect(() => {
@@ -30,10 +30,10 @@ export function TabPane(&{ itemKey, tab, icon, disabled = false, closable = fals
         return () => untrack(() => tabsTracked?.value.unregisterPane(itemKey));
     });
 
-    let &[isActive] = track<boolean>(() => tabsTracked?.value.activeKey === itemKey);
+    const isActive = track<boolean>(() => tabsTracked?.value.activeKey === itemKey);
 
     <>
-        @if (isActive) {
+        @if (isActive.value) {
             <div class={['lotus-tabs-pane-content', className ?? ''].filter(Boolean).join(' ')} style={style} role="tabpanel">
                 {children}
             </div>

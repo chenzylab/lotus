@@ -52,7 +52,9 @@ export class AiChatInputFoundation extends Foundation<AiChatInputState> {
   handleContentChange(json: unknown, html: string, transformer?: Map<string, (node: unknown) => AiInputContent>): AiInputContent[] {
     const inputContents = transformDocToContents(json, transformer);
     const currentSkill = findSkillSlotInString(html);
-    this.setState({ inputContents, currentSkill });
+    // 对齐 Semi handleContentChange：技能被移除时一并收起模版面板
+    const skillRemoved = !!this.getState().currentSkill && !currentSkill;
+    this.setState(skillRemoved ? { inputContents, currentSkill, templateVisible: false } : { inputContents, currentSkill });
     return inputContents;
   }
 
@@ -143,6 +145,10 @@ export class AiChatInputFoundation extends Foundation<AiChatInputState> {
       attachments: [],
       references: [],
       currentSkill: keepSkillAfterSend ? currentSkill : undefined,
+      // 对齐 Semi handleSend：发送后关闭模版/技能/建议浮层
+      templateVisible: false,
+      skillPanelVisible: false,
+      suggestionVisible: false,
     });
     return message;
   }

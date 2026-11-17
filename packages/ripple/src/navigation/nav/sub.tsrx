@@ -3,6 +3,7 @@ import { Popover } from '../../show/popover/index.tsrx';
 import { NavContext, type NavContextValue } from './nav-context.js';
 import type { ItemKey } from '@lotus/foundation/navigation/nav';
 import { IconChevronDown, IconChevronRight } from '@lotus/icons';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface NavSubProps {
     children?: any;
@@ -26,13 +27,18 @@ export interface NavSubProps {
  * `@if` 条件判断在非 `@{}` 组件函数体内失效），详见 footer.tsrx 的 DefaultCollapseButton
  * 注释与 specs/cross-cutting/foundation-adapter-pattern.md 踩坑 #20。
  */
-function SubNavTitleContent(&{ text, icon, indent, isOpen, toggleIconPosition, showChevron, useChevronRight, expandIcon }: { text: any; icon: any; indent?: boolean; isOpen: boolean; toggleIconPosition: string; showChevron: boolean; useChevronRight: boolean; expandIcon?: any }) @{
+function SubNavTitleContent({ text, icon, indent, isOpen: isOpenProp, toggleIconPosition: toggleIconPositionProp, showChevron: showChevronProp, useChevronRight: useChevronRightProp, expandIcon: expandIconProp }: { text: any; icon: any; indent?: boolean; isOpen: MaybeTracked<boolean>; toggleIconPosition: MaybeTracked<string>; showChevron: MaybeTracked<boolean>; useChevronRight: MaybeTracked<boolean>; expandIcon?: MaybeTracked<any> }) @{
+    const isOpen = track(() => !!resolveProp(isOpenProp));
+    const toggleIconPosition = track(() => resolveProp(toggleIconPositionProp));
+    const showChevron = track(() => !!resolveProp(showChevronProp));
+    const useChevronRight = track(() => !!resolveProp(useChevronRightProp));
+    const expandIcon = track(() => resolveProp(expandIconProp));
     <>
-        @if (toggleIconPosition === 'left' && showChevron) {
-            <i class={['lotus-nav-item-icon', 'lotus-nav-subnav-toggle', !useChevronRight && isOpen ? 'lotus-nav-subnav-toggle-open' : ''].filter(Boolean).join(' ')}>
-                @if (expandIcon) {
-                    <span style="display:contents">{expandIcon}</span>
-                } @else if (useChevronRight) {
+        @if (toggleIconPosition.value === 'left' && showChevron.value) {
+            <i class={['lotus-nav-item-icon', 'lotus-nav-subnav-toggle', !useChevronRight.value && isOpen.value ? 'lotus-nav-subnav-toggle-open' : ''].filter(Boolean).join(' ')}>
+                @if (expandIcon.value) {
+                    <span style="display:contents">{expandIcon.value}</span>
+                } @else if (useChevronRight.value) {
                     <IconChevronRight />
                 } @else {
                     <IconChevronDown />
@@ -45,11 +51,11 @@ function SubNavTitleContent(&{ text, icon, indent, isOpen, toggleIconPosition, s
         @if (text != null) {
             <span class="lotus-nav-item-text">{text}</span>
         }
-        @if (toggleIconPosition === 'right' && showChevron) {
-            <i class={['lotus-nav-item-icon', 'lotus-nav-subnav-toggle', !useChevronRight && isOpen ? 'lotus-nav-subnav-toggle-open' : ''].filter(Boolean).join(' ')}>
-                @if (expandIcon) {
-                    <span style="display:contents">{expandIcon}</span>
-                } @else if (useChevronRight) {
+        @if (toggleIconPosition.value === 'right' && showChevron.value) {
+            <i class={['lotus-nav-item-icon', 'lotus-nav-subnav-toggle', !useChevronRight.value && isOpen.value ? 'lotus-nav-subnav-toggle-open' : ''].filter(Boolean).join(' ')}>
+                @if (expandIcon.value) {
+                    <span style="display:contents">{expandIcon.value}</span>
+                } @else if (useChevronRight.value) {
                     <IconChevronRight />
                 } @else {
                     <IconChevronDown />
@@ -59,7 +65,7 @@ function SubNavTitleContent(&{ text, icon, indent, isOpen, toggleIconPosition, s
     </>
 }
 
-export function NavSub(&{
+export function NavSub({
     children,
     itemKey,
     text,
@@ -76,19 +82,19 @@ export function NavSub(&{
 }: NavSubProps) @{
     const contextTracked = NavContext.get();
 
-    let &[isCollapsed] = track(() => contextTracked?.value.isCollapsed ?? false);
-    let &[mode] = track(() => contextTracked?.value.mode ?? 'vertical');
-    let &[openKeys] = track(() => contextTracked?.value.openKeys ?? []);
-    let &[toggleIconPosition] = track(() => contextTracked?.value.toggleIconPosition ?? 'right');
-    let &[isInSubNav] = track(() => contextTracked?.value.isInSubNav ?? false);
-    let &[getPopupContainer] = track(() => contextTracked?.value.getPopupContainer);
-    let &[subNavOpenDelay] = track(() => contextTracked?.value.subNavOpenDelay ?? 50);
-    let &[subNavCloseDelay] = track(() => contextTracked?.value.subNavCloseDelay ?? 50);
-    let &[expandIcon] = track(() => contextTracked?.value.expandIcon);
-    let &[subDropdownProps] = track(() => contextTracked?.value.subDropdownProps);
-    let &[resolvedDropdownProps] = track(() => dropdownProps ?? subDropdownProps ?? {});
+    const isCollapsed = track(() => contextTracked?.value.isCollapsed ?? false);
+    const mode = track(() => contextTracked?.value.mode ?? 'vertical');
+    const openKeys = track(() => contextTracked?.value.openKeys ?? []);
+    const toggleIconPosition = track(() => contextTracked?.value.toggleIconPosition ?? 'right');
+    const isInSubNav = track(() => contextTracked?.value.isInSubNav ?? false);
+    const getPopupContainer = track(() => contextTracked?.value.getPopupContainer);
+    const subNavOpenDelay = track(() => contextTracked?.value.subNavOpenDelay ?? 50);
+    const subNavCloseDelay = track(() => contextTracked?.value.subNavCloseDelay ?? 50);
+    const expandIcon = track(() => contextTracked?.value.expandIcon);
+    const subDropdownProps = track(() => contextTracked?.value.subDropdownProps);
+    const resolvedDropdownProps = track(() => dropdownProps ?? subDropdownProps.value ?? {});
 
-    let &[isOpen] = track(() => itemKey != null && openKeys.includes(itemKey));
+    const isOpen = track(() => itemKey != null && openKeys.value.includes(itemKey));
 
     // SubNav 的子孙需要知道自己身处某个 SubNav 内部（isInSubNav=true），影响子项选中态样式与
     // 折叠态 Tooltip 显示逻辑。Ripple Context 是树形作用域值传递，在这里重新 set 一份
@@ -96,7 +102,7 @@ export function NavSub(&{
     // 派生 track 表达式内部不能用 untrack 包裹对 contextTracked 的读取——那样会切断对父级
     // Context 变化的响应式依赖，导致子树永远拿着 mount 时刻的旧值（真机实测：选中态点击后
     // 高亮不更新，即本文件的踩坑 #18）。
-    let &[, childContextTracked] = track<NavContextValue>(() => ({
+    const childContextTracked = track<NavContextValue>(() => ({
         ...(contextTracked?.value as NavContextValue),
         isInSubNav: true,
     }));
@@ -111,18 +117,21 @@ export function NavSub(&{
     // 必须用显式 track()（而非普通 const）——tsrx 编译器判定 JSX 属性/条件分支是否需要
     // 响应式更新是纯语法层面的，裸 const 只在挂载时求值一次，详见 item.tsrx 里的踩坑记录
     // 与 specs/cross-cutting/foundation-adapter-pattern.md 踩坑 #19。
-    let &[usePopover] = track(() => isCollapsed || mode === 'horizontal');
-    let &[showChevron] = track(() => (!isCollapsed && mode !== 'horizontal') || (isCollapsed && isInSubNav));
+    const usePopover = track(() => isCollapsed.value || mode.value === 'horizontal');
+    const showChevron = track(() => (!isCollapsed.value && mode.value !== 'horizontal') || (isCollapsed.value && isInSubNav.value));
     // 对齐 Semi SubNav.tsx 的 isIconChevronRightShow：折叠态子菜单，或非折叠态下水平模式的
     // 二级子菜单（isInSubNav && horizontal），箭头朝右；其余情况箭头朝下并随展开状态旋转。
-    let &[useChevronRight] = track(() => (isCollapsed && isInSubNav) || (!isCollapsed && mode === 'horizontal' && isInSubNav));
+    const useChevronRight = track(() => (isCollapsed.value && isInSubNav.value) || (!isCollapsed.value && mode.value === 'horizontal' && isInSubNav.value));
 
-    let &[classes] = track(() =>
+    // 折叠态文字被隐藏，补上可访问名称（text 为字符串时）
+    const collapsedLabel = track<string | undefined>(() => (isCollapsed.value && typeof text === 'string' ? text : undefined));
+
+    const classes = track(() =>
         [
             'lotus-nav-item',
             'lotus-nav-subnav-title',
             disabled ? 'lotus-nav-item-disabled' : '',
-            isCollapsed ? 'lotus-nav-item-collapsed' : '',
+            isCollapsed.value ? 'lotus-nav-item-collapsed' : '',
             className ?? '',
         ]
             .filter(Boolean)
@@ -132,18 +141,19 @@ export function NavSub(&{
     <>
         <li
             class="lotus-nav-subnav"
+            role="none"
             style={style}
             onMouseEnter={onMouseEnter}
             onMouseLeave={onMouseLeave}
         >
-            @if (usePopover) {
+            @if (usePopover.value) {
                 <Popover
                     trigger="hover"
-                    position={mode === 'horizontal' && !isInSubNav ? 'bottom' : 'rightTop'}
-                    mouseEnterDelay={subNavOpenDelay}
-                    mouseLeaveDelay={subNavCloseDelay}
-                    getPopupContainer={getPopupContainer}
-                    {...resolvedDropdownProps}
+                    position={mode.value === 'horizontal' && !isInSubNav.value ? 'bottom' : 'rightTop'}
+                    mouseEnterDelay={subNavOpenDelay.value}
+                    mouseLeaveDelay={subNavCloseDelay.value}
+                    getPopupContainer={getPopupContainer.value}
+                    {...resolvedDropdownProps.value}
                     content={
                         <ul class="lotus-nav-subnav-popover-list" role="menu">
                             {children}
@@ -151,11 +161,13 @@ export function NavSub(&{
                     }
                 >
                     <div
-                        role="button"
+                        role="menuitem"
+                        aria-haspopup="menu"
                         tabIndex={disabled ? -1 : 0}
                         aria-disabled={disabled}
-                        aria-expanded={isOpen}
-                        class={classes}
+                        aria-expanded={isOpen.value}
+                        aria-label={collapsedLabel.value}
+                        class={classes.value}
                     >
                         <SubNavTitleContent text={text} icon={icon} indent={indent} isOpen={isOpen} toggleIconPosition={toggleIconPosition} showChevron={showChevron} useChevronRight={useChevronRight} expandIcon={expandIcon} />
                     </div>
@@ -163,16 +175,18 @@ export function NavSub(&{
             } @else {
                 <>
                     <div
-                        role="button"
+                        role="menuitem"
+                        aria-haspopup="menu"
                         tabIndex={disabled ? -1 : 0}
                         aria-disabled={disabled}
-                        aria-expanded={isOpen}
-                        class={classes}
+                        aria-expanded={isOpen.value}
+                        aria-label={collapsedLabel.value}
+                        class={classes.value}
                         onClick={handleToggle}
                     >
                         <SubNavTitleContent text={text} icon={icon} indent={indent} isOpen={isOpen} toggleIconPosition={toggleIconPosition} showChevron={showChevron} useChevronRight={useChevronRight} />
                     </div>
-                    @if (isOpen) {
+                    @if (isOpen.value) {
                         <ul class="lotus-nav-subnav-list" style={{ maxHeight: `${maxHeight}px` }} role="menu">
                             {children}
                         </ul>
@@ -190,13 +204,28 @@ export function NavSub(&{
                 justify-content: space-between;
             }
 
-            .lotus-nav-subnav-toggle {
+            /* 上面这条带作用域 hash，优先级高于 item.tsrx 里 :global 的折叠居中规则，这里补回 */
+            .lotus-nav-subnav-title.lotus-nav-item-collapsed {
+                justify-content: center;
+            }
+
+            /* 折叠/水平模式下标题包在 Popover 触发器里，触发器默认 inline-block 会按内容收缩 */
+            .lotus-nav-subnav :global(.lotus-popover-trigger) {
+                display: block;
+            }
+
+            .lotus-nav-subnav-title :global(.lotus-nav-item-text) {
+                flex: 1;
+                min-width: 0;
+            }
+
+            .lotus-nav-subnav-title :global(.lotus-nav-subnav-toggle) {
                 width: 14px;
                 height: 14px;
                 transition: transform 0.2s ease;
             }
 
-            .lotus-nav-subnav-toggle-open {
+            .lotus-nav-subnav-title :global(.lotus-nav-subnav-toggle-open) {
                 transform: rotate(180deg);
             }
 

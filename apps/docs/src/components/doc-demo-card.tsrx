@@ -1,5 +1,3 @@
-import { Fragment } from 'ripple';
-
 export interface DocDemoCardProps {
     children?: any;
     highlightedSource: string;
@@ -15,9 +13,8 @@ export function DocDemoCard({ children, highlightedSource }: DocDemoCardProps) @
             <div class="lotus-demo-preview">
                 {children}
             </div>
-            <div class="lotus-demo-source">
-                <Fragment innerHTML={highlightedSource} />
-            </div>
+            {/* 用元素的 innerHTML 而非 <Fragment innerHTML>：Ripple 0.4.7 下 Fragment innerHTML 的 SSR 水合会让后续节点游标错位 */}
+            <div class="lotus-demo-source" innerHTML={highlightedSource} />
         </div>
 
         <style>

@@ -25,7 +25,7 @@ export interface TagGroupProps<T extends TagProps = TagProps> {
     'aria-label'?: string;
 }
 
-export function TagGroup<T extends TagProps = TagProps>(&{
+export function TagGroup<T extends TagProps = TagProps>({
     tagList,
     style,
     class: className,
@@ -39,7 +39,7 @@ export function TagGroup<T extends TagProps = TagProps>(&{
     onPlusNMouseEnter,
     'aria-label': ariaLabel,
 }: TagGroupProps<T>) @{
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-tag-group',
             maxTagCount !== undefined ? 'lotus-tag-group-max' : '',
@@ -49,7 +49,7 @@ export function TagGroup<T extends TagProps = TagProps>(&{
         ].filter(Boolean).join(' '),
     );
 
-    let &[resolvedTags] = track<T[]>(() =>
+    const resolvedTags = track<T[]>(() =>
         tagList.map((tag, index) => ({
             ...tag,
             size: tag.size ?? size,
@@ -58,9 +58,9 @@ export function TagGroup<T extends TagProps = TagProps>(&{
         })),
     );
 
-    let &[visibleTags] = track<T[]>(() => (maxTagCount === undefined ? resolvedTags : resolvedTags.slice(0, maxTagCount)));
-    let &[restTags] = track<T[]>(() => (maxTagCount === undefined ? [] : resolvedTags.slice(maxTagCount)));
-    let &[remainingCount] = track<number>(() => (restCount ?? restTags.length));
+    const visibleTags = track<T[]>(() => (maxTagCount === undefined ? resolvedTags.value : resolvedTags.value.slice(0, maxTagCount)));
+    const restTags = track<T[]>(() => (maxTagCount === undefined ? [] : resolvedTags.value.slice(maxTagCount)));
+    const remainingCount = track<number>(() => (restCount ?? restTags.value.length));
 
     function handleTagClose(tag: T) {
         return (children: any, event: MouseEvent | KeyboardEvent, tagKey: string | number | undefined) => {
@@ -70,11 +70,11 @@ export function TagGroup<T extends TagProps = TagProps>(&{
     }
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
-            @for (const tag of visibleTags; index i; key tag.tagKey ?? i) {
+        <div class={classes.value} style={style} aria-label={ariaLabel}>
+            @for (const tag of visibleTags.value; index i; key tag.tagKey ?? i) {
                 <Tag {...tag} onClose={handleTagClose(tag)} />
             }
-            @if (remainingCount > 0) {
+            @if (remainingCount.value > 0) {
                 <>
                     @if (showPopover) {
                         <Popover
@@ -86,20 +86,20 @@ export function TagGroup<T extends TagProps = TagProps>(&{
                             {...(popoverProps ?? {})}
                             content={
                                 <div class="lotus-tag-group-rest-list">
-                                    @for (const tag of restTags; index i; key tag.tagKey ?? i) {
+                                    @for (const tag of restTags.value; index i; key tag.tagKey ?? i) {
                                         <Tag {...tag} onClose={handleTagClose(tag)} />
                                     }
                                 </div>
                             }
                         >
                             <Tag closable={false} size={size} color="grey" style={{ backgroundColor: 'transparent' }} onMouseEnter={onPlusNMouseEnter}>
-                                {`+${remainingCount}`}
+                                {`+${remainingCount.value}`}
                             </Tag>
                         </Popover>
                     }
                     @if (!showPopover) {
                         <Tag closable={false} size={size} color="grey" style={{ backgroundColor: 'transparent' }} onMouseEnter={onPlusNMouseEnter}>
-                            {`+${remainingCount}`}
+                            {`+${remainingCount.value}`}
                         </Tag>
                     }
                 </>

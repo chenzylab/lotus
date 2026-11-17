@@ -29,6 +29,7 @@ const enUS: LocaleShape = {
   Modal: {
     okText: 'OK',
     cancelText: 'Cancel',
+    close: 'Close',
   },
   Calendar: {
     allDay: 'All Day',
@@ -43,13 +44,21 @@ const enUS: LocaleShape = {
       const displayHour = hour % 12 === 0 ? 12 : hour % 12;
       return `${displayHour} ${period}`;
     },
+    formatDate: (date) => {
+      const months = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+      return `${months[date.getMonth()]} ${date.getDate()}, ${date.getFullYear()}`;
+    },
     close: 'Close',
+  },
+  Rating: {
+    star: (value) => `${value} ${value === 1 ? 'star' : 'stars'}`,
   },
   UserGuide: {
     next: 'Next',
     prev: 'Prev',
     skip: 'Skip',
     finish: 'Finish',
+    stepIndicator: 'Step indicator',
   },
   TimePicker: {
     placeholder: 'Select time',
@@ -186,6 +195,8 @@ const enUS: LocaleShape = {
     filterConfirm: 'OK',
     filterLabel: 'Filter',
     emptyTitle: 'No data',
+    expandRow: 'Expand row',
+    collapseRow: 'Collapse row',
   },
   TagInput: {
     dragHandle: (item) => `Drag to reorder ${item}`,
@@ -220,7 +231,7 @@ const enUS: LocaleShape = {
     expandEllipsis: 'Expand breadcrumb ellipsis',
   },
   Tag: {
-    close: 'Close tag',
+    closable: (text) => `Closable tag: ${text}`,
   },
   Carousel: {
     prev: 'Previous',
@@ -254,6 +265,8 @@ const enUS: LocaleShape = {
   },
   Tabs: {
     closeTab: 'Close tab',
+    scrollPrev: 'Scroll tabs backward',
+    scrollNext: 'Scroll tabs forward',
   },
   BackTop: {
     label: 'Back to top',
@@ -264,14 +277,20 @@ const enUS: LocaleShape = {
   Banner: {
     close: 'Close',
   },
-  ImagePreview: {
-    prev: 'Previous',
-    next: 'Next',
-    zoomIn: 'Zoom in',
-    zoomOut: 'Zoom out',
-    rotate: 'Rotate',
-    download: 'Download',
+  Image: {
+    preview: 'Preview',
+    loading: 'Loading',
+    loadError: 'Failed to load',
+    prevTip: 'Previous',
+    nextTip: 'Next',
+    zoomInTip: 'Zoom in',
+    zoomOutTip: 'Zoom out',
+    rotateTip: 'Rotate',
+    downloadTip: 'Download',
+    adaptiveTip: 'Adapt to the page',
+    originTip: 'Original size',
     close: 'Close',
+    zoomRatio: 'Zoom ratio',
   },
   Nav: {
     expandNav: 'Expand navigation',
@@ -350,14 +369,25 @@ const enUS: LocaleShape = {
     quickHints: 'Quick hints',
     inputLabel: 'Chat input',
     sendLabel: 'Send message',
-    sendButton: 'Send',
+    deleteConfirm: 'Are you sure you want to delete this session?',
+    clearContext: 'Context cleared',
+    clearContextLabel: 'Clear context',
+    copySuccess: 'Copy successful.',
+    stop: 'Stop',
+    copy: 'Copy',
+    copied: 'Copied',
+    dropAreaText: 'Put the file here',
+    backBottom: 'Back to bottom',
+    upload: 'Upload attachment',
+    removeAttachment: 'Remove attachment',
+    uploadFailed: 'Upload failed',
   },
   ChatMessage: {
-    contextDivider: 'Context divider',
     generating: 'Generating',
     copy: 'Copy',
     like: 'Like',
     dislike: 'Dislike',
+    reset: 'Regenerate',
     delete: 'Delete',
   },
   AiChatInput: {

@@ -1,10 +1,11 @@
+import { track } from 'ripple';
 import { Form, Field, Input, InputNumber, Button, Space } from '@lotus/ripple';
 import type { FieldRenderProps } from '@lotus/ripple';
 
-function FormUsernameInput(&{ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormUsernameInput({ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <Input
-            value={value ?? ''}
+            value={track<string>(() => value.value ?? '')}
             disabled={disabled}
             onChange={(v) => onChange(v)}
             onBlur={onBlur}
@@ -14,7 +15,7 @@ function FormUsernameInput(&{ value, disabled, onChange, onBlur, 'aria-label': a
     );
 }
 
-function FormAgeInput(&{ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
+function FormAgeInput({ value, disabled, onChange, onBlur, 'aria-label': ariaLabel }: FieldRenderProps) {
     return (
         <InputNumber
             value={value}

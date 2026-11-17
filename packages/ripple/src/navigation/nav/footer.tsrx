@@ -3,6 +3,7 @@ import { NavContext } from './nav-context.js';
 import { IconSidebar } from '@lotus/icons';
 import { zhCN, type LocaleShape } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface NavFooterProps {
     children?: any;
@@ -28,28 +29,31 @@ export interface NavFooterProps {
  * 正常，两侧行为不一致直接暴露了这个 client/server 编译路径不对称的 bug。详见
  * specs/cross-cutting/foundation-adapter-pattern.md 踩坑 #20。
  */
-function DefaultCollapseButton(&{ isCollapsed, collapseText, onToggle, locale }: { isCollapsed: boolean; collapseText?: (collapsed: boolean) => any; onToggle: () => void; locale: LocaleShape }) @{
+function DefaultCollapseButton({ isCollapsed: isCollapsedProp, collapseText, onToggle, locale: localeProp }: { isCollapsed: MaybeTracked<boolean>; collapseText?: (collapsed: boolean) => any; onToggle: () => void; locale: MaybeTracked<LocaleShape> }) @{
     const hasCollapseText = typeof collapseText === 'function';
-    <button type="button" class="lotus-nav-footer-collapse-btn" aria-label={isCollapsed ? locale.Nav.expandNav : locale.Nav.collapseNav} onClick={onToggle}>
+    const isCollapsed = track(() => !!resolveProp(isCollapsedProp));
+    const locale = track(() => resolveProp(localeProp));
+    const text = track(() => collapseText?.(isCollapsed.value));
+    <button type="button" class="lotus-nav-footer-collapse-btn" aria-label={isCollapsed.value ? locale.value.Nav.expandNav : locale.value.Nav.collapseNav} onClick={onToggle}>
         <IconSidebar />
         @if (hasCollapseText) {
-            <span class="lotus-nav-footer-collapse-text">{collapseText?.(isCollapsed)}</span>
+            <span class="lotus-nav-footer-collapse-text">{text.value}</span>
         }
     </button>
 }
 
-export function NavFooter(&{ children, collapseButton = false, collapseText, onClick, style, class: className }: NavFooterProps) @{
+export function NavFooter({ children, collapseButton = false, collapseText, onClick, style, class: className }: NavFooterProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const contextTracked = NavContext.get();
 
-    let &[isCollapsed] = track(() => contextTracked?.value.isCollapsed ?? false);
-    let &[mode] = track(() => contextTracked?.value.mode ?? 'vertical');
+    const isCollapsed = track(() => contextTracked?.value.isCollapsed ?? false);
+    const mode = track(() => contextTracked?.value.mode ?? 'vertical');
 
     // 必须用显式 track()（而非普通 const）——见 item.tsrx 踩坑记录（踩坑 #19）。
-    let &[classes] = track(() =>
-        ['lotus-nav-footer', isCollapsed ? 'lotus-nav-footer-collapsed' : '', className ?? '']
+    const classes = track(() =>
+        ['lotus-nav-footer', isCollapsed.value ? 'lotus-nav-footer-collapsed' : '', className ?? '']
             .filter(Boolean)
             .join(' '),
     );
@@ -59,14 +63,14 @@ export function NavFooter(&{ children, collapseButton = false, collapseText, onC
         ctx?.value.onCollapseToggle();
     };
 
-    let &[showDefaultCollapseButton] = track(() => children == null && collapseButton && mode !== 'horizontal');
+    const showDefaultCollapseButton = track(() => children == null && collapseButton && mode.value !== 'horizontal');
 
     <>
-        <div class={classes} style={style} onClick={onClick}>
+        <div class={classes.value} style={style} onClick={onClick}>
             @if (children != null) {
-                {children}
+                <>{children}</>
             } @else {
-                @if (showDefaultCollapseButton) {
+                @if (showDefaultCollapseButton.value) {
                     <DefaultCollapseButton isCollapsed={isCollapsed} collapseText={collapseText} onToggle={handleToggle} locale={locale} />
                 }
             }
@@ -85,7 +89,7 @@ export function NavFooter(&{ children, collapseButton = false, collapseText, onC
                 justify-content: center;
             }
 
-            .lotus-nav-footer-collapse-btn {
+            .lotus-nav-footer :global(.lotus-nav-footer-collapse-btn) {
                 display: inline-flex;
                 align-items: center;
                 gap: 6px;
@@ -97,12 +101,12 @@ export function NavFooter(&{ children, collapseButton = false, collapseText, onC
                 border-radius: var(--lotus-border-radius-small);
             }
 
-            .lotus-nav-footer-collapse-btn:hover {
+            .lotus-nav-footer :global(.lotus-nav-footer-collapse-btn:hover) {
                 background: var(--lotus-color-fill-0);
                 color: var(--lotus-color-text-0);
             }
 
-            .lotus-nav-footer-collapse-text {
+            .lotus-nav-footer :global(.lotus-nav-footer-collapse-text) {
                 font-size: var(--lotus-font-body-size);
             }
         </style>

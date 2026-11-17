@@ -51,7 +51,7 @@ test.describe('Input', () => {
   });
 
   test('受控组件：外部按钮驱动 value 变化时输入框同步更新（非本组件自身交互触发）', async ({ page }) => {
-    // 回归防护：组件 props 若用普通 {} 解构而非 &{} 懒解构，外部独立触发源驱动的
+    // 回归防护：受控 prop 若未按 MaybeTracked 约定接收 track 容器（Ripple 0.4 起 props 只在挂载时求值），外部独立触发源驱动的
     // 受控 prop 变化不会传导到组件视觉，详见
     // specs/cross-cutting/foundation-adapter-pattern.md 踩坑 #30。上面那条"受控组件"
     // 用例是在这个 input 自身 fill 触发的，走的是原生输入事件路径，不能验证这个场景。

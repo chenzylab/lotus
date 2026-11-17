@@ -6,18 +6,23 @@ import {
     normalizeIndex,
     type ScrollListItemData,
 } from '@lotus/foundation/show/scroll-list';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { ScrollListItemData };
 export type ScrollItemMode = 'normal' | 'wheel';
 
 export interface ScrollItemProps<T = any> {
-    list?: ScrollListItemData<T>[];
+    list?: MaybeTracked<ScrollListItemData<T>[]>;
     mode?: ScrollItemMode;
     cycled?: boolean;
-    selectedIndex?: number;
+    selectedIndex?: MaybeTracked<number>;
     onSelect?: (data: ScrollListItemData<T> & { index: number }) => void;
     type?: string | number;
     itemHeight?: number;
+    /** 选中项的文本变换（对齐 Semi transform），列表项数据里的 transform 优先。 */
+    transform?: (value: T, text?: string) => string;
+    /** 选中/键盘切换时是否平滑滚动到目标项。 */
+    motion?: boolean;
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
@@ -26,38 +31,52 @@ export interface ScrollItemProps<T = any> {
 const DEFAULT_ITEM_HEIGHT = 36;
 const SELECT_DEBOUNCE_MS = 34;
 
-export function ScrollItem(&{
-    list = [],
+export function ScrollItem({
+    list: listProp = [],
     mode = 'wheel',
     cycled = false,
-    selectedIndex = 0,
+    selectedIndex: selectedIndexProp = 0,
     onSelect,
     itemHeight = DEFAULT_ITEM_HEIGHT,
+    transform,
+    motion = true,
     style,
     class: className,
     'aria-label': ariaLabel,
 }: ScrollItemProps) @{
-    let &[containerHeight] = track<number>(0);
-    let &[cycledLayout] = track(() => cycled ? calcCycledListLayout(list.length, itemHeight, containerHeight) : { prependCount: 0, appendCount: 0 });
+    // 父级常按选中值重算出内容相同的新数组；结构相等时复用旧引用，避免列表重渲染打断平滑滚动
+    let prevList: ScrollListItemData[] = [];
+    const list = track(() => {
+        const next = resolveProp(listProp) ?? [];
+        const same = next.length === prevList.length
+            && next.every((item, i) => item.value === prevList[i]!.value && item.text === prevList[i]!.text && !!item.disabled === !!prevList[i]!.disabled);
+        if (!same) prevList = next;
+        return prevList;
+    });
+    const selectedIndex = track(() => resolveProp(selectedIndexProp));
+    const containerHeight = track<number>(0);
+    const cycledLayout = track(() => cycled ? calcCycledListLayout(list.value.length, itemHeight, containerHeight.value) : { prependCount: 0, appendCount: 0 });
 
-    let &[renderedItems] = track<ScrollListItemData[]>(() => {
-        if (!cycled || list.length === 0) return list;
-        const { prependCount, appendCount } = cycledLayout;
+    const renderedItems = track<ScrollListItemData[]>(() => {
+        if (!cycled || list.value.length === 0) return list.value;
+        const { prependCount, appendCount } = cycledLayout.value;
         const copies: ScrollListItemData[] = [];
         for (let c = -prependCount; c <= appendCount; c++) {
-            copies.push(...list);
+            copies.push(...list.value);
         }
         return copies;
     });
 
-    let &[baseOffset] = track<number>(() => {
-        if (!cycled || list.length === 0) return 0;
-        return cycledLayout.prependCount * list.length;
+    const baseOffset = track<number>(() => {
+        if (!cycled || list.value.length === 0) return 0;
+        return cycledLayout.value.prependCount * list.value.length;
     });
 
     let containerNode: HTMLElement | null = null;
     let selectTimer: ReturnType<typeof setTimeout> | null = null;
-    let &[lastSelectedIndex] = track<number>(untrack(() => selectedIndex));
+    // 程序化平滑滚动的目标 scrollTop：滚动途中末段事件稀疏会让防抖误提交中间项，抵达目标前忽略
+    let programmaticTop: number | null = null;
+    const lastSelectedIndex = track<number>(untrack(() => selectedIndex.value));
 
     /**
      * ResizeObserver 必须绑定在"尺寸不受自身渲染内容影响"的稳定外层容器上
@@ -73,7 +92,7 @@ export function ScrollItem(&{
             const entry = entries[0];
             if (!entry) return;
             const height = Math.round(entry.contentRect.height);
-            if (height !== untrack(() => containerHeight)) containerHeight = height;
+            if (height !== untrack(() => containerHeight.value)) containerHeight.value = height;
         });
         observer.observe(node);
         return () => observer.disconnect();
@@ -86,25 +105,35 @@ export function ScrollItem(&{
     }
 
     function commitSelection(renderedIndex: number) {
-        const dataIndex = normalizeIndex(renderedIndex - untrack(() => baseOffset), list.length);
+        const dataIndex = normalizeIndex(renderedIndex - untrack(() => baseOffset.value), list.value.length);
         if (dataIndex < 0) return;
-        const item = list[dataIndex];
+        const item = list.value[dataIndex];
         if (!item || item.disabled) return;
-        if (dataIndex !== untrack(() => lastSelectedIndex)) {
-            untrack(() => { lastSelectedIndex = dataIndex; });
+        if (dataIndex !== untrack(() => lastSelectedIndex.value)) {
+            untrack(() => { lastSelectedIndex.value = dataIndex; });
             onSelect?.({ ...item, index: dataIndex });
         }
+    }
+
+    function itemText(item: ScrollListItemData | undefined, selected: boolean): string {
+        const text = item?.text ?? String(item?.value ?? '');
+        if (!item || !selected) return text;
+        const fn = typeof item.transform === 'function' ? item.transform : transform;
+        return fn ? fn(item.value, item.text) : text;
     }
 
     function scrollToRenderedIndex(renderedIndex: number, smooth: boolean = true) {
         const node = containerNode;
         if (!node) return;
-        const height = untrack(() => containerHeight);
+        const height = untrack(() => containerHeight.value);
         // <ul> 首尾各有 (height-itemHeight)/2 的 padding（见 CSS），让首/尾项也能真正
         // 滚到视觉中心；scrollTop 坐标系相应整体偏移了这个 padding 量。
         const padding = Math.max((height - itemHeight) / 2, 0);
         const targetTop = getScrollTopForIndex(renderedIndex, itemHeight, height) + padding;
-        if (smooth && typeof node.scrollTo === 'function') {
+        if (smooth && motion && typeof node.scrollTo === 'function') {
+            // 已在目标位置不会产生 scroll 事件，无需标记
+            const maxTop = node.scrollHeight - node.clientHeight;
+            programmaticTop = Math.abs(node.scrollTop - Math.min(targetTop, maxTop)) > 1 ? targetTop : null;
             node.scrollTo({ top: targetTop, behavior: 'smooth' });
         } else {
             node.scrollTop = targetTop;
@@ -113,47 +142,91 @@ export function ScrollItem(&{
 
     function handleScroll() {
         const node = containerNode;
-        const height = untrack(() => containerHeight);
+        const height = untrack(() => containerHeight.value);
         if (!node || height === 0) return;
         if (selectTimer) clearTimeout(selectTimer);
+        if (programmaticTop !== null) {
+            const maxTop = node.scrollHeight - node.clientHeight;
+            if (Math.abs(node.scrollTop - Math.min(programmaticTop, maxTop)) > 1) return;
+            programmaticTop = null;
+            return;
+        }
         selectTimer = setTimeout(() => {
             const padding = Math.max((height - itemHeight) / 2, 0);
-            const nearest = findNearestIndex(untrack(() => renderedItems), itemHeight, node.scrollTop - padding, height);
+            const nearest = findNearestIndex(untrack(() => renderedItems.value), itemHeight, node.scrollTop - padding, height);
             if (nearest < 0) return;
             commitSelection(nearest);
         }, SELECT_DEBOUNCE_MS);
     }
 
+    // 用户中途接管滚动（滚轮/触摸/按下滚动条）时放弃程序化滚动标记，恢复正常防抖选择
+    function releaseProgrammatic() {
+        programmaticTop = null;
+    }
+
+    function handleScrollEnd() {
+        if (programmaticTop === null) return;
+        programmaticTop = null;
+        handleScroll();
+    }
+
     function handleItemClick(renderedIndex: number) {
-        const item = renderedItems[renderedIndex];
+        const item = untrack(() => renderedItems.value)[renderedIndex];
         if (!item || item.disabled) return;
         scrollToRenderedIndex(renderedIndex);
         commitSelection(renderedIndex);
     }
 
-    let &[hasPositioned] = track<boolean>(false);
+    // 键盘：上下方向键选上/下一个可用项（cycled 时首尾相接），Home/End 跳到首/尾可用项
+    function handleKeyDown(event: KeyboardEvent) {
+        const items = list.value;
+        const n = items.length;
+        if (n === 0) return;
+        const current = untrack(() => lastSelectedIndex.value);
+        const find = (start: number, step: number) => {
+            for (let k = 0, i = start; k < n; k++, i += step) {
+                const idx = cycled ? normalizeIndex(i, n) : i;
+                if (idx < 0 || idx >= n) return -1;
+                if (!items[idx]!.disabled) return idx;
+            }
+            return -1;
+        };
+        let next = -1;
+        if (event.key === 'ArrowDown') next = find(current + 1, 1);
+        else if (event.key === 'ArrowUp') next = find(current - 1, -1);
+        else if (event.key === 'Home') next = find(0, 1);
+        else if (event.key === 'End') next = find(n - 1, -1);
+        else return;
+        event.preventDefault();
+        if (next < 0 || next === current) return;
+        const renderedIndex = untrack(() => baseOffset.value) + next;
+        scrollToRenderedIndex(renderedIndex);
+        commitSelection(renderedIndex);
+    }
+
+    const hasPositioned = track<boolean>(false);
     effect(() => {
-        if (containerHeight === 0 || !containerNode) return;
-        const targetRenderedIndex = baseOffset + selectedIndex;
-        if (!untrack(() => hasPositioned)) {
-            untrack(() => { hasPositioned = true; lastSelectedIndex = selectedIndex; });
+        if (containerHeight.value === 0 || !containerNode) return;
+        const targetRenderedIndex = baseOffset.value + selectedIndex.value;
+        if (!untrack(() => hasPositioned.value)) {
+            untrack(() => { hasPositioned.value = true; lastSelectedIndex.value = selectedIndex.value; });
             scrollToRenderedIndex(targetRenderedIndex, false);
-        } else if (selectedIndex !== untrack(() => lastSelectedIndex)) {
-            untrack(() => { lastSelectedIndex = selectedIndex; });
+        } else if (selectedIndex.value !== untrack(() => lastSelectedIndex.value)) {
+            untrack(() => { lastSelectedIndex.value = selectedIndex.value; });
             scrollToRenderedIndex(targetRenderedIndex, false);
         }
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         ['lotus-scroll-item', `lotus-scroll-item-${mode}`, className ?? ''].filter(Boolean).join(' '),
     );
 
     // 首尾各留白 (containerHeight-itemHeight)/2，让首/尾项也能真正滚到视觉中心
     // （对齐 Semi 的 ::before 留白手法，这里用 padding 直接实现）。
-    let &[listPadding] = track<number>(() => Math.max((containerHeight - itemHeight) / 2, 0));
+    const listPadding = track<number>(() => Math.max((containerHeight.value - itemHeight) / 2, 0));
 
     <>
-        <div class={classes} style={style} ref={handleWrapperRef}>
+        <div class={classes.value} style={style} ref={handleWrapperRef}>
             @if (mode === 'wheel') {
                 <div class="lotus-scroll-item-selector" style={{ height: `${itemHeight}px` }} />
             }
@@ -162,23 +235,30 @@ export function ScrollItem(&{
                 role="listbox"
                 aria-multiselectable="false"
                 aria-label={ariaLabel}
-                style={{ height: `${Math.max(containerHeight - listPadding * 2, 0)}px`, paddingTop: `${listPadding}px`, paddingBottom: `${listPadding}px` }}
+                tabIndex={0}
+                onKeyDown={handleKeyDown}
+                style={{ height: `${Math.max(containerHeight.value - listPadding.value * 2, 0)}px`, paddingTop: `${listPadding.value}px`, paddingBottom: `${listPadding.value}px` }}
                 onScroll={handleScroll}
+                onScrollEnd={handleScrollEnd}
+                onWheel={releaseProgrammatic}
+                onTouchStart={releaseProgrammatic}
+                onPointerDown={releaseProgrammatic}
                 ref={handleListRef}
             >
-                @for (const item of renderedItems; index i) {
+                @for (const item of renderedItems.value; index i) {
                     <li
                         class={[
                             'lotus-scroll-item-option',
-                            normalizeIndex(i - baseOffset, list.length) === lastSelectedIndex ? 'lotus-scroll-item-option-selected' : '',
+                            normalizeIndex(i - baseOffset.value, list.value.length) === lastSelectedIndex.value ? 'lotus-scroll-item-option-selected' : '',
                             item?.disabled ? 'lotus-scroll-item-option-disabled' : '',
                         ].filter(Boolean).join(' ')}
                         role="option"
+                        aria-selected={normalizeIndex(i - baseOffset.value, list.value.length) === lastSelectedIndex.value}
                         aria-disabled={item?.disabled}
                         style={{ height: `${itemHeight}px` }}
                         onClick={() => handleItemClick(i)}
                     >
-                        {item?.text ?? String(item?.value ?? '')}
+                        {itemText(item, normalizeIndex(i - baseOffset.value, list.value.length) === lastSelectedIndex.value)}
                     </li>
                 }
             </ul>
@@ -203,6 +283,15 @@ export function ScrollItem(&{
                 border-bottom: 1px solid var(--lotus-color-border);
                 pointer-events: none;
                 z-index: 1;
+            }
+
+            .lotus-scroll-item-list:focus {
+                outline: none;
+            }
+
+            .lotus-scroll-item-list:focus-visible {
+                outline: 2px solid var(--lotus-color-primary);
+                outline-offset: -2px;
             }
 
             .lotus-scroll-item-list {

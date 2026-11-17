@@ -61,22 +61,44 @@ Tooltip 支持 12 个方向的弹出位置。
 
 | 属性 | 说明 | 类型 | 默认值 |
 | --- | --- | --- | --- |
+| afterClose | 弹出层完全关闭（离场动画结束）后的回调 | `() => void` | - |
+| arrowPointAtCenter | 箭头是否指向触发元素中心，仅 top/bottom/left/right 时有意义 | boolean | true |
 | autoAdjustOverflow | 弹出层被遮挡时是否自动调整方向 | boolean | true |
+| block | 触发元素是块级元素时设为 true，包裹层撑满宽度 | boolean | false |
 | children | 触发元素 | any | - |
 | class | 弹出层的样式名 | string | - |
+| clickToHide | 点击弹出层内任意位置时关闭 | boolean | false |
+| clickTriggerToHide | 弹出层打开时再次点击触发元素是否关闭 | boolean | false |
+| closeOnEsc | 按 Esc 是否关闭弹出层 | boolean | false |
 | condition | 是否允许 Tooltip 触发显示 | boolean | true |
 | content | 弹出层内容 | any | - |
+| disableArrowKeyDown | 关闭触发元素上 ArrowUp/ArrowDown 把焦点移入弹出层的行为 | boolean | false |
+| disableFocusListener | trigger 为 hover 时不响应键盘聚焦 | boolean | false |
 | getPopupContainer | 指定父级 DOM | `() => HTMLElement \| null` | `() => document.body` |
+| guardFocus | 焦点在弹出层内时，Tab 是否在弹出层内循环 | boolean | false |
+| keepDOM | 关闭后是否保留弹出层 DOM | boolean | false |
+| margin | 溢出判断时视口四边预留的距离，只影响是否翻转方向 | `number \| { marginLeft, marginTop, marginRight, marginBottom }` | 0 |
 | motion | 展开/收起是否带 fade+scale 过渡动画 | boolean | `true` |
 | mouseEnterDelay | 鼠标移入后延迟显示时间(ms) | number | 50 |
 | mouseLeaveDelay | 鼠标移出后延迟消失时间(ms) | number | 50 |
 | position | 弹出层展示位置，共 12 个值 | string | "top" |
+| preventScroll | 移动焦点时是否阻止滚动 | boolean | - |
+| rePosKey | 更新该值可手动触发重新定位 | string \| number | - |
+| returnFocusOnClose | 关闭后焦点是否回到触发元素（trigger 为 custom 时不生效） | boolean | false |
+| role | 弹出层的 role；为 tooltip 时触发元素挂 aria-describedby | string | "tooltip" |
+| showArrow | 是否显示箭头三角形，传入节点时替换默认箭头 | boolean \| any | true |
 | spacing | 弹出层与 children 元素的距离(px) | number | 8 |
-| showArrow | 是否显示箭头三角形 | boolean | true |
+| stopPropagation | 是否阻止弹出层上的点击事件冒泡 | boolean | false |
 | style | 弹出层的内联样式 | object | - |
-| trigger | 触发展示的时机，可选 hover、focus、click、custom、contextMenu | string | "hover" |
+| transformFromCenter | 缩放动画是否从触发元素中心展开 | boolean | true |
+| trigger | 触发展示的时机，可选 hover、focus、click、custom、contextMenu。click 时点击触发元素只打开，点外部关闭 | string | "hover" |
 | visible | 是否展示弹出层，需配合 trigger="custom" | boolean | - |
+| wrapperClassName | 包裹触发元素的 span 的样式名 | string | - |
+| wrapperId | 弹出层的 id，默认自动生成 | string | - |
+| wrapWhenSpecial | 触发元素 disabled/loading 时关闭其指针事件，由包裹层响应鼠标 | boolean | true |
 | zIndex | 弹层层级 | number | 1060 |
+| onClickOutSide | 点击触发元素与弹出层以外区域时的回调（click/contextMenu/custom） | `(e: MouseEvent) => void` | - |
+| onEscKeyDown | 按 Esc 时的回调，不受 closeOnEsc 影响 | `(e: KeyboardEvent) => void` | - |
 | onVisibleChange | 弹出层展示/隐藏时触发的回调 | `(visible: boolean) => void` | - |
 
 > 注意事项：lotus 的 `autoAdjustOverflow` 是简化版算法（原方向空间不足且对侧空间足够则整体翻转），不支持 Semi 那种半空间独立判断，也不支持 4 种 `xxxOver` 边缘变体。lotus 尚未实现 `arrowPointAtCenter`、`clickToHide`、`disableFocusListener`、`keepDOM`、`margin`、`prefixCls`、`preventScroll`、`rePosKey`、`stopPropagation`、`transformFromCenter`、`wrapperClassName`、`wrapperId`、`onClickOutSide`。

@@ -19,7 +19,7 @@ const DEMO_SRC =
     );
 
 export function BasicCropperDemo() @{
-    let &[resultUrl] = track<string>('');
+    const resultUrl = track<string>('');
     let apiRef: CropperApi | undefined;
 
     <div style={{ display: 'flex', gap: '16px', alignItems: 'flex-start' }}>
@@ -32,11 +32,11 @@ export function BasicCropperDemo() @{
             />
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-            <Button onClick={() => { const canvas = apiRef?.getCropperCanvas(); if (canvas) resultUrl = canvas.toDataURL(); }}>
+            <Button onClick={() => { const canvas = apiRef?.getCropperCanvas(); if (canvas) resultUrl.value = canvas.toDataURL(); }}>
                 获取裁切结果
             </Button>
-            @if (resultUrl) {
-                <img src={resultUrl} aria-label="Cropper 导出预览" style={{ width: '150px', border: '1px solid var(--lotus-color-border)' }} />
+            @if (resultUrl.value) {
+                <img src={resultUrl.value} aria-label="Cropper 导出预览" style={{ width: '150px', border: '1px solid var(--lotus-color-border)' }} />
             }
         </div>
     </div>

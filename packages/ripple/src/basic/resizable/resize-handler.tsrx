@@ -12,7 +12,7 @@ export interface ResizeHandlerProps {
  * 注册自己的 DOM 节点；按下时通过 ResizeContext 通知 Group 开始拖拽（Group
  * 按当前 handler 在注册顺序中的下标决定它左右/上下两侧是哪两个 item）。
  */
-export function ResizeHandler(&{ children, class: className, style }: ResizeHandlerProps) @{
+export function ResizeHandler({ children, class: className, style }: ResizeHandlerProps) @{
     let handlerNode: HTMLElement | null = null;
     let handlerIndex = -1;
 
@@ -23,7 +23,7 @@ export function ResizeHandler(&{ children, class: className, style }: ResizeHand
     });
 
     const context = ResizeContext.get();
-    let &[direction] = track(() => context?.direction ?? 'horizontal');
+    const direction = track(() => context?.direction ?? 'horizontal');
 
     // 直接闭包捕获 setup 阶段拿到的 context 引用，不在事件回调里重新调用
     // ResizeContext.get()——Context.get() 依赖 Ripple 运行时的"当前活跃组件"
@@ -37,7 +37,7 @@ export function ResizeHandler(&{ children, class: className, style }: ResizeHand
         <div
             class={[
                 'lotus-resizable-group-handler',
-                `lotus-resizable-group-handler-${direction}`,
+                `lotus-resizable-group-handler-${direction.value}`,
                 className ?? '',
             ].filter(Boolean).join(' ')}
             style={style}

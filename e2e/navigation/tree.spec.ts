@@ -257,4 +257,36 @@ test.describe('Tree', () => {
     await expect(labels.nth(1)).toHaveText('前端组');
     await expect(labels.nth(3)).toHaveText('产品部');
   });
+
+  test('键盘导航（WAI-ARIA Tree View）：roving tabindex，方向键移动/展开/收起，Enter 选中（Semi 没有，lotus 按 a11y 验收标准补齐）', async ({ page }) => {
+    await page.goto('/');
+    const tree = page.locator('[aria-label="单选 Tree"]');
+    const node = (text: string) => tree.locator('.lotus-tree-node', { hasText: text }).first();
+
+    // 同一时间只有一个节点可被 Tab 到
+    await expect(tree.locator('[role="treeitem"][tabindex="0"]')).toHaveCount(1);
+
+    await node('研发部').focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(node('前端组')).toBeFocused();
+    await expect(node('前端组')).toHaveAttribute('tabindex', '0');
+    await expect(node('研发部')).toHaveAttribute('tabindex', '-1');
+
+    await expect(node('前端组')).toHaveAttribute('aria-expanded', 'false');
+    await page.keyboard.press('ArrowRight');
+    await expect(node('前端组')).toHaveAttribute('aria-expanded', 'true');
+    await page.keyboard.press('ArrowRight');
+    await expect(node('张三')).toBeFocused();
+
+    await page.keyboard.press('Enter');
+    await expect(node('张三')).toHaveAttribute('aria-selected', 'true');
+
+    await page.keyboard.press('ArrowLeft');
+    await expect(node('前端组')).toBeFocused();
+    await page.keyboard.press('ArrowLeft');
+    await expect(node('前端组')).toHaveAttribute('aria-expanded', 'false');
+
+    await page.keyboard.press('Home');
+    await expect(node('研发部')).toBeFocused();
+  });
 });

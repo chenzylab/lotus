@@ -46,7 +46,7 @@ function buildExtensions(extraExtensions: AnyExtension[]): AnyExtension[] {
  * 集选型。编辑器实例通过 `getEditorApi` 回调交出（对齐 Cropper/Sidebar 已验证
  * 的命令式 API 模式）。
  */
-export function AiInputEditor(&{
+export function AiInputEditor({
     placeholder,
     sendHotKey = 'enter',
     skillHotKey,
@@ -64,7 +64,7 @@ export function AiInputEditor(&{
 }: AiInputEditorProps) @{
     let containerEl: HTMLDivElement | null = null;
     let editor: Editor | null = null;
-    let &[isEmpty] = track<boolean>(true);
+    const isEmpty = track<boolean>(true);
 
     effect(() => {
         const container = containerEl;
@@ -77,18 +77,21 @@ export function AiInputEditor(&{
                 attributes: {
                     class: 'lotus-ai-input-editor-content',
                     ...(placeholder ? { 'data-placeholder': placeholder } : {}),
+                    // contenteditable 的 textbox 需要可访问名称，用 placeholder 兜底
+                    ...(placeholder ? { 'aria-label': placeholder } : {}),
+                    'aria-multiline': 'true',
                 },
                 handleKeyDown: (view, event) => {
                     if (isSendHotKey(event.key, event.shiftKey, sendHotKey)) {
                         event.preventDefault();
-                        onSend?.();
+                        if (onSend) onSend();
                         return true;
                     }
                     if (skillHotKey && event.key === skillHotKey) {
                         const empty = view.state.selection.empty && view.state.doc.textContent.length === 0;
                         if (shouldOpenSkillPanel({ key: event.key, skillHotKey, isEmpty: empty, skillCount })) {
                             event.preventDefault();
-                            onOpenSkillPanel?.();
+                            if (onOpenSkillPanel) onOpenSkillPanel();
                             return true;
                         }
                     }
@@ -100,14 +103,14 @@ export function AiInputEditor(&{
                 },
             },
             onUpdate: ({ editor: e }) => {
-                isEmpty = e.isEmpty;
+                isEmpty.value = e.isEmpty;
                 onContentChange?.(e.getJSON(), e.getHTML(), e.getText());
             },
-            onFocus: () => onFocus?.(),
-            onBlur: () => onBlur?.(),
+            onFocus: () => (onFocus && onFocus()),
+            onBlur: () => (onBlur && onBlur()),
         });
         editor = instance;
-        isEmpty = instance.isEmpty;
+        isEmpty.value = instance.isEmpty;
         getEditorApi?.(instance);
         return () => {
             instance.destroy();
@@ -117,7 +120,7 @@ export function AiInputEditor(&{
 
     <>
         <div
-            class={['lotus-ai-input-editor', isEmpty ? 'lotus-ai-input-editor-empty' : '', className ?? ''].filter(Boolean).join(' ')}
+            class={['lotus-ai-input-editor', isEmpty.value ? 'lotus-ai-input-editor-empty' : '', className ?? ''].filter(Boolean).join(' ')}
             style={style}
             ref={(node: HTMLDivElement | null) => { containerEl = node; }}
         />

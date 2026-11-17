@@ -1,8 +1,11 @@
-import { mount, track } from 'ripple';
+import { track } from 'ripple';
+// mount 只在客户端入口导出（Ripple 0.4 服务端入口没有它），命名空间导入并在调用时读取，避免 SSR 求值模块时报缺失导出
+import * as RippleRuntime from 'ripple';
 import { ToastListFoundation, type ToastItem, type ToastType, type ToastTheme, type ToastGlobalConfig } from '@lotus/foundation/feedback/toast';
 import { IconTickCircle, IconAlertTriangle, IconAlertCircle, IconInfoCircle, IconClose } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { toCssSize } from '../../_shared/css-size.js';
 
 export type { ToastType, ToastItem, ToastTheme, ToastGlobalConfig };
 
@@ -73,10 +76,10 @@ function broadcastConfig(): void {
 
 function resolveWrapperStyle(override: ToastGlobalConfig): Record<string, any> {
     const style: Record<string, any> = {};
-    if (override.top !== undefined) style.top = override.top;
-    if (override.bottom !== undefined) { style.bottom = override.bottom; style.top = 'auto'; }
-    if (override.left !== undefined) { style.left = override.left; style.transform = 'none'; }
-    if (override.right !== undefined) { style.right = override.right; style.left = 'auto'; style.transform = 'none'; }
+    if (override.top !== undefined) style.top = toCssSize(override.top);
+    if (override.bottom !== undefined) { style.bottom = toCssSize(override.bottom); style.top = 'auto'; }
+    if (override.left !== undefined) { style.left = toCssSize(override.left); style.transform = 'none'; }
+    if (override.right !== undefined) { style.right = toCssSize(override.right); style.left = 'auto'; style.transform = 'none'; }
     if (override.zIndex !== undefined) style.zIndex = override.zIndex;
     return style;
 }
@@ -87,47 +90,47 @@ function resolveWrapperStyle(override: ToastGlobalConfig): Record<string, any> {
  * track() 不能在模块顶层直接使用，这是已验证可行的全局命令式 API 模式
  * （见 specs/cross-cutting/foundation-adapter-pattern.md 的验证记录）。
  */
-export function ToastListRoot(&{ registerController, registerConfigController, initialConfig, foundation }: ToastListRootProps) @{
+export function ToastListRoot({ registerController, registerConfigController, initialConfig, foundation }: ToastListRootProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[list] = track<Array<ToastItem>>([]);
-    let &[stackHovered] = track<boolean>(false);
-    let &[config] = track<ToastGlobalConfig>(initialConfig);
-    registerController((next: ToastItem[]) => { list = next; });
-    registerConfigController((next: ToastGlobalConfig) => { config = next; });
+    const list = track<Array<ToastItem>>([]);
+    const stackHovered = track<boolean>(false);
+    const config = track<ToastGlobalConfig>(initialConfig);
+    registerController((next: ToastItem[]) => { list.value = next; });
+    registerConfigController((next: ToastGlobalConfig) => { config.value = next; });
 
     function handleClose(id: string) {
         foundation.remove(id);
     }
 
-    let &[hasStack] = track<boolean>(() => list.some((item) => item.stack));
-    let &[classes] = track<string>(() =>
-        ['lotus-toast-wrapper', stackHovered ? 'lotus-toast-wrapper-expanded' : ''].filter(Boolean).join(' '),
+    const hasStack = track<boolean>(() => list.value.some((item) => item.stack));
+    const classes = track<string>(() =>
+        ['lotus-toast-wrapper', stackHovered.value ? 'lotus-toast-wrapper-expanded' : ''].filter(Boolean).join(' '),
     );
 
     <>
         <div
-            class={classes}
-            style={resolveWrapperStyle(config)}
-            onMouseEnter={() => { stackHovered = true; }}
-            onMouseLeave={() => { stackHovered = false; }}
+            class={classes.value}
+            style={resolveWrapperStyle(config.value)}
+            onMouseEnter={() => { stackHovered.value = true; }}
+            onMouseLeave={() => { stackHovered.value = false; }}
         >
-            @for (const item of list; index i; key item.id) {
+            @for (const item of list.value; index i; key item.id) {
                 <div
                     class={[
                         'lotus-toast',
                         `lotus-toast-${item.type}`,
                         `lotus-toast-theme-${item.theme}`,
-                        hasStack && !stackHovered && i < list.length - 1 ? 'lotus-toast-collapsed' : '',
+                        hasStack.value && !stackHovered.value && i < list.value.length - 1 ? 'lotus-toast-collapsed' : '',
                     ].filter(Boolean).join(' ')}
-                    style={{ '--lotus-toast-stack-depth': `${list.length - 1 - i}`, maxWidth: typeof item.textMaxWidth === 'number' ? `${item.textMaxWidth}px` : (item.textMaxWidth ?? '') }}
+                    style={{ '--lotus-toast-stack-depth': `${list.value.length - 1 - i}`, maxWidth: typeof item.textMaxWidth === 'number' ? `${item.textMaxWidth}px` : (item.textMaxWidth ?? '') }}
                     role="alert"
                 >
                     <span class="lotus-toast-icon">{item.icon ?? DEFAULT_ICONS[item.type]}</span>
                     <div class="lotus-toast-content">{item.content}</div>
                     @if (item.showClose) {
-                        <button type="button" class="lotus-toast-close" aria-label={locale.Toast.close} onClick={() => handleClose(item.id)}>
+                        <button type="button" class="lotus-toast-close" aria-label={locale.value.Toast.close} onClick={() => handleClose(item.id)}>
                             <IconClose />
                         </button>
                     }
@@ -232,7 +235,7 @@ export function ToastListRoot(&{ registerController, registerConfigController, i
 }
 
 function ensureMounted(getPopupContainer?: () => HTMLElement): ToastMountEntry {
-    const parent = getPopupContainer?.() ?? document.body;
+    const parent = (getPopupContainer && getPopupContainer()) ?? document.body;
     const existing = mounts.get(parent);
     if (existing) return existing;
 
@@ -241,7 +244,7 @@ function ensureMounted(getPopupContainer?: () => HTMLElement): ToastMountEntry {
     parent.appendChild(container);
     let pushUpdate: ToastUpdateFn | null = null;
     const foundation = new ToastListFoundation((list) => pushUpdate?.(list));
-    const unmountFn = mount(ToastListRoot as any, {
+    const unmountFn = (RippleRuntime as any).mount(ToastListRoot as any, {
         target: container,
         props: {
             registerController: (fn: ToastUpdateFn) => { pushUpdate = fn; },

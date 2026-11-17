@@ -1,4 +1,4 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import { FormContext } from './form-context.js';
 
 /**
@@ -30,7 +30,13 @@ import { FormContext } from './form-context.js';
  * 换来数据正确性——ArrayField 增删本就是低频操作，这个取舍合理）。
  */
 export interface ArrayFieldRenderProps {
-    arrayFields: Array<{ key: string; field: string; remove: () => void }>;
+    /** 传入 `track()` 返回的 Tracked 容器本身而非解出的 `.value`——`Comp`
+     * 是外部调用方提供的组件，挂载后长期存在（增删行不会让 `Comp` 自身
+     * 重新挂载），若这里传静态数组快照，已挂载的 `Comp` 实例收不到后续
+     * add/remove 触发的更新（真机复现：点击"添加"后新行完全不渲染）。
+     * `Comp` 内部读 `arrayFields.value` 建立响应式依赖，同
+     * `feedback_ripple_tracked_prop_must_pass_container` 记录的通用模式。 */
+    arrayFields: Tracked<Array<{ key: string; field: string; remove: () => void }>>;
     add: (index?: number) => void;
     addWithInitValue: (rowValue: unknown, index?: number) => void;
 }
@@ -53,7 +59,7 @@ export interface ArrayFieldProps {
 
 let arrayFieldKeyCounter = 0;
 
-export function ArrayField(&{ field, initValue, Comp }: ArrayFieldProps) @{
+export function ArrayField({ field, initValue, Comp }: ArrayFieldProps) @{
     const contextTracked = FormContext.get();
     const foundation = contextTracked?.value.foundation;
 
@@ -71,7 +77,13 @@ export function ArrayField(&{ field, initValue, Comp }: ArrayFieldProps) @{
         return () => queueMicrotask(() => foundation?.unregisterField(field));
     });
 
-    let &[keys] = track<string[]>(() => initialArray.map(() => String(arrayFieldKeyCounter++)));
+    // 注意：这里必须传入已经算好的数组值（而非 `() => ...` 函数形式）——
+    // `track(fn)` 单参数函数重载创建的是只读 Derived，后续 add/remove/
+    // effect 里对 `keys.value = ...` 的赋值会在开发模式下触发 Ripple 的
+    // "Writing to a read-only derived" 警告且不生效（真机复现：点击"添加"
+    // 后 keys 数组静默地没有更新，因为写入被判定为对只读派生值赋值）。
+    // 传非函数值才会落进 `track(value)` 重载，得到可写的 `Tracked<V>`。
+    const keys = track<string[]>(initialArray.map(() => String(arrayFieldKeyCounter++)));
 
     // 本组件自身触发的增删（add/addWithInitValue/remove）已经在各自的处理
     // 函数里同步维护了 keys，不依赖这个 effect 兜底——只用于捕获"外部通过
@@ -79,7 +91,7 @@ export function ArrayField(&{ field, initValue, Comp }: ArrayFieldProps) @{
     // 此时按标记位区分来源，直接整体重新生成全部 key（不复用任何旧
     // key，同 remove() 的取舍：换新 key 强制 Ripple 重新创建 Field 而非
     // 复用出错位的旧实例，见文件头注释）。
-    let lastKnownLength = untrack(() => keys).length;
+    let lastKnownLength = untrack(() => keys.value).length;
     let selfTriggeredChange = false;
     effect(() => {
         const currentValues = contextTracked?.value.state ? foundation?.getValue(field) : undefined;
@@ -91,7 +103,7 @@ export function ArrayField(&{ field, initValue, Comp }: ArrayFieldProps) @{
         if (length === untrack(() => lastKnownLength)) return;
         untrack(() => {
             lastKnownLength = length;
-            keys = Array.from({ length }, () => String(arrayFieldKeyCounter++));
+            keys.value = Array.from({ length }, () => String(arrayFieldKeyCounter++));
         });
     });
 
@@ -111,13 +123,13 @@ export function ArrayField(&{ field, initValue, Comp }: ArrayFieldProps) @{
         // 了一位——同 remove() 的道理，必须连带换新 key 强制这些行的 Field
         // 重新创建，不能只在数组头部插入一个新 key 而让后面的行继续沿用
         // 旧 key（那样会复用出与 remove() 完全相同的错位 bug）。
-        const currentKeys = untrack(() => keys);
+        const currentKeys = untrack(() => keys.value);
         const nextKeys = [
             ...currentKeys.slice(0, insertAt),
             String(arrayFieldKeyCounter++),
             ...currentKeys.slice(insertAt).map(() => String(arrayFieldKeyCounter++)),
         ];
-        untrack(() => { keys = nextKeys; });
+        untrack(() => { keys.value = nextKeys; });
     }
 
     function addWithInitValue(rowValue: unknown, index?: number) {
@@ -127,13 +139,13 @@ export function ArrayField(&{ field, initValue, Comp }: ArrayFieldProps) @{
         nextValues.splice(insertAt, 0, rowValue);
         untrack(() => { selfTriggeredChange = true; });
         foundation?.setValue(field, nextValues, contextTracked?.value.onValueChange);
-        const currentKeys = untrack(() => keys);
+        const currentKeys = untrack(() => keys.value);
         const nextKeys = [
             ...currentKeys.slice(0, insertAt),
             String(arrayFieldKeyCounter++),
             ...currentKeys.slice(insertAt).map(() => String(arrayFieldKeyCounter++)),
         ];
-        untrack(() => { keys = nextKeys; });
+        untrack(() => { keys.value = nextKeys; });
     }
 
     function remove(index: number) {
@@ -146,16 +158,16 @@ export function ArrayField(&{ field, initValue, Comp }: ArrayFieldProps) @{
         // 行原来的 key（那样 Ripple 会复用旧 Field 实例、其 value 停留在
         // 旧路径最后一次读到的值，界面上表现为数据错位/丢失，见文件头
         // 注释的框架限制说明），全部换新 key 强制重新创建。
-        const currentKeys = untrack(() => keys);
+        const currentKeys = untrack(() => keys.value);
         const nextKeys = [
             ...currentKeys.slice(0, index),
             ...currentKeys.slice(index + 1).map(() => String(arrayFieldKeyCounter++)),
         ];
-        untrack(() => { keys = nextKeys; });
+        untrack(() => { keys.value = nextKeys; });
     }
 
-    let &[arrayFields] = track<Array<{ key: string; field: string; remove: () => void }>>(() =>
-        keys.map((key, index) => ({ key, field: `${field}[${index}]`, remove: () => remove(index) })),
+    const arrayFields = track<Array<{ key: string; field: string; remove: () => void }>>(() =>
+        keys.value.map((key, index) => ({ key, field: `${field}[${index}]`, remove: () => remove(index) })),
     );
 
     <Comp arrayFields={arrayFields} add={add} addWithInitValue={addWithInitValue} />

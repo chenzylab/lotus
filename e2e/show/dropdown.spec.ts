@@ -48,4 +48,21 @@ test.describe('Dropdown', () => {
     await page.locator('body').click({ position: { x: 5, y: 5 } });
     await expect(page.locator('.lotus-dropdown-menu')).not.toBeVisible();
   });
+
+  test('menu 数组配置：渲染标题/菜单项/分割线；showTick 时 active 项显示勾；contentClassName 生效（对齐 Semi）', async ({ page }) => {
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Dropdown menu 数组示例触发器' }).click();
+    const card = page.locator('.lotus-popover.dropdown-menu-demo');
+    await expect(card).toBeVisible();
+    await expect(card.getByText('排序方式')).toBeVisible();
+    await expect(card.locator('.lotus-dropdown-divider')).toHaveCount(1);
+    const items = card.getByRole('menuitem');
+    await expect(items).toHaveCount(3);
+    await expect(items.nth(0)).toHaveClass(/lotus-dropdown-item-withTick/);
+    await expect(items.nth(0).locator('.lotus-dropdown-item-tick')).not.toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+    await expect(items.nth(1).locator('.lotus-dropdown-item-tick')).toHaveCSS('color', 'rgba(0, 0, 0, 0)');
+    await expect(items.nth(2)).toHaveAttribute('aria-disabled', 'true');
+    await items.nth(1).click();
+    await expect(page.getByTestId('dropdown-menu-clicked')).toHaveText('按热度');
+  });
 });

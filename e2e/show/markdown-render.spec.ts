@@ -55,7 +55,9 @@ test.describe('MarkdownRender', () => {
     const root = page.locator('.demo-markdown-render');
     const imageWrap = root.locator('.lotus-markdown-render-image');
     await expect(imageWrap).toBeVisible();
-    await expect(imageWrap.locator('img')).toHaveAttribute('src', 'https://example.com/image.png');
+    const image = imageWrap.locator('img');
+    await expect(image).toHaveAttribute('src', '/images/markdown-example.svg');
+    await expect.poll(() => image.evaluate((el: HTMLImageElement) => el.complete && el.naturalWidth > 0)).toBe(true);
     await expect(imageWrap.locator('.lotus-markdown-render-image-alt')).toHaveText('示例图片');
   });
 
@@ -98,5 +100,20 @@ test.describe('MarkdownRender', () => {
     expect(html).not.toContain('<script');
     expect(html.toLowerCase()).not.toContain('alert(');
     expect(dialogs).toEqual([]);
+  });
+
+  test('components 按标签名覆盖渲染：a 收到 href 与子内容，code 收到 className 与纯文本（含 pre>code 代码块）', async ({ page }) => {
+    await page.goto('/');
+    const md = page.locator('.demo-markdown-components');
+    const link = md.locator('a.demo-md-custom-link');
+    await expect(link).toHaveAttribute('href', 'https://example.com/x');
+    await expect(link).toHaveText('链接');
+    const codes = md.locator('code.demo-md-custom-code');
+    await expect(codes).toHaveCount(2);
+    await expect(codes.nth(0)).toHaveText('inline');
+    await expect(codes.nth(1)).toHaveAttribute('data-lang', 'language-js');
+    await expect(codes.nth(1)).toHaveText('const x = 1;');
+    // 覆盖 code 时跳过外层 pre 与内置 CodeHighlight
+    await expect(md.locator('pre')).toHaveCount(0);
   });
 });

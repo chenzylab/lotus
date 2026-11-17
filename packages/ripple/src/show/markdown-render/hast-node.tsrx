@@ -1,4 +1,5 @@
-import type { Element, ElementContent, Root, RootContent } from 'hast';
+import { track, Context } from 'ripple';
+import type { Element, ElementContent, Root, RootContent, Text } from 'hast';
 import { hastPropsToAttrs, extractTableFromHast } from '@lotus/foundation/show/markdown-render';
 import { CodeHighlight } from '../code-highlight/index.tsrx';
 import { TypographyTitle, type TitleHeading } from '../../basic/typography/title.tsrx';
@@ -6,6 +7,7 @@ import { TypographyParagraph } from '../../basic/typography/paragraph.tsrx';
 import { TypographyText } from '../../basic/typography/text.tsrx';
 import { Image } from '../image/index.tsrx';
 import { Table } from '../table/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 /**
  * hast <code> 节点里的语言名解析：className 里找 `language-xxx`，取最后一段
@@ -33,35 +35,69 @@ function extractText(node: ElementContent): string {
  * pre，覆盖时直接跳过 hast 树里的原生 pre 包裹，避免出现 pre 套 pre）。
  * 无 language-*（行内 code）→ span.lotus-markdown-render-simple-code。
  */
-export function MarkdownCodeBlock(&{ node }: { node: Element }) @{
-    const language = getCodeLanguage(node);
-    const code = extractText(node);
+export function MarkdownCodeBlock({ node }: { node: MaybeTracked<Element> }) @{
+    const language = track(() => getCodeLanguage(resolveProp(node)));
+    const code = track(() => extractText(resolveProp(node)));
 
-    @if (language) {
-        <CodeHighlight code={code} language={language} lineNumber={true} />
+    @if (language.value) {
+        <CodeHighlight code={code} language={language.value} lineNumber={true} />
     } @else {
-        <span class="lotus-markdown-render-simple-code">{code}</span>
+        <span class="lotus-markdown-render-simple-code">{code.value}</span>
     }
 }
 
 /** 渲染一组 hast 子节点，用于作为 Typography/Table 等组件的 `children` prop 显式传入
  * （这些组件内部用 `{children}` 表达式渲染，不是 JSX 标签子节点写法，需要一个可作为
  * 单一表达式值传递的组件包装，而不能直接内联 `@for` 循环）。 */
-function HastChildren(&{ nodes }: { nodes: ElementContent[] }) @{
+function HastChildren({ nodes }: { nodes: MaybeTracked<ElementContent[]> }) @{
     <>
-        @for (const child of nodes; index i) {
-            <HastNode node={child} />
+        @for (const child of resolveProp(nodes); index i) {
+            <HastNode node={track(() => child)} />
         }
     </>
 }
 
 const HEADING_TAGS = new Set(['h1', 'h2', 'h3', 'h4', 'h5', 'h6']);
 
+/** 按标签名覆盖渲染的组件表（对齐 Semi MarkdownRender `components`）；由 MarkdownRender 设置。 */
+export type MarkdownComponents = Record<string, (props: Record<string, any>) => any>;
+export const MarkdownComponentsContext = new Context<MarkdownComponents | undefined>();
+
+/**
+ * 用户覆盖的元素：参数沿用 MDX 惯例——元素属性 + className + children，另附原始 hast `node`。
+ * `code` 的 children 给纯文本（对齐 Semi Chat 等用法里按字符串读取 props.children）。
+ */
+function CustomHastElement({ component, node: nodeProp }: { component: (props: Record<string, any>) => any; node: MaybeTracked<Element> }) @{
+    const node = track(() => resolveProp(nodeProp));
+    // 用户组件拿到的是普通值；流式渲染时节点会被新对象替换，按节点对象键控重新挂载，props 才会更新
+    const snapshots = track(() => [node.value]);
+    @for (const n of snapshots.value; key n) {
+        @if (n.tagName === 'code') {
+            <{component} {...hastPropsToAttrs(n.properties as Record<string, unknown>)} className={hastPropsToAttrs(n.properties as Record<string, unknown>).class} node={n} children={extractText(n)} />
+        } @else {
+            <{component} {...hastPropsToAttrs(n.properties as Record<string, unknown>)} className={hastPropsToAttrs(n.properties as Record<string, unknown>).class} node={n} children={<HastChildren nodes={n.children} />} />
+        }
+    }
+}
+
+/** 找出需要交给用户组件渲染的节点：标签本身被覆盖；或 pre>code 且只覆盖了 code（跳过外层 pre，与内置代码块一致）。 */
+function customTarget(node: Element, components: MarkdownComponents | undefined): { component: (props: Record<string, any>) => any; node: Element } | null {
+    if (!components) return null;
+    const own = components[node.tagName];
+    if (own) return { component: own, node };
+    const codeComponent = components.code;
+    if (node.tagName === 'pre' && codeComponent) {
+        const code = node.children.find((c) => c.type === 'element' && c.tagName === 'code') as Element | undefined;
+        if (code) return { component: codeComponent, node: code };
+    }
+    return null;
+}
+
 /** markdown 表格覆盖：把 hast `table` 节点提取的 columns/dataSource 交给 Table
  * 组件渲染（对齐 Semi markdownRender/components/table.tsx），而非原生 `<table>`。 */
-function MarkdownTable(&{ node }: { node: Element }) @{
-    const { columns, dataSource } = extractTableFromHast(node);
-    <Table columns={columns} dataSource={dataSource} pagination={false} bordered />
+function MarkdownTable({ node }: { node: MaybeTracked<Element> }) @{
+    const table = track(() => extractTableFromHast(resolveProp(node)));
+    <Table columns={track(() => table.value.columns)} dataSource={track(() => table.value.dataSource)} pagination={false} bordered />
 }
 
 /**
@@ -75,56 +111,62 @@ function MarkdownTable(&{ node }: { node: Element }) @{
  * components/ 下的设计：markdown 渲染出的元素统一走 Semi 组件体系，而非
  * 原生 DOM + CSS 样式化，保持与库内其它内容的视觉/交互一致性）。
  */
-export function HastNode(&{ node }: { node: Root | RootContent }) @{
-    @if (node.type === 'text') {
-        <>{node.value}</>
+export function HastNode({ node: nodeProp }: { node: MaybeTracked<Root | RootContent> }) @{
+    // 流式渲染时同一位置的节点会被新对象替换，node 必须是容器，各分支子组件也都传容器
+    const node = track(() => resolveProp(nodeProp));
+    const components = MarkdownComponentsContext.get();
+    const custom = track(() => (node.value.type === 'element' ? customTarget(node.value, components) : null));
+    @if (custom.value) {
+        <CustomHastElement component={custom.value.component} node={track(() => custom.value!.node)} />
+    } @else if (node.value.type === 'text') {
+        <>{(node.value as Text).value}</>
     } @else {
-        @if (node.type === 'root') {
+        @if (node.value.type === 'root') {
             <>
-                @for (const child of node.children; index i) {
-                    <HastNode node={child} />
+                @for (const child of node.value.children; index i) {
+                    <HastNode node={track(() => child)} />
                 }
             </>
         } @else {
-            @if (node.type === 'element') {
-                @if (node.tagName === 'pre' && node.children.some((c) => c.type === 'element' && c.tagName === 'code')) {
-                    <MarkdownCodeBlock node={node.children.find((c) => c.type === 'element' && c.tagName === 'code') as Element} />
+            @if (node.value.type === 'element') {
+                @if (node.value.tagName === 'pre' && node.value.children.some((c) => c.type === 'element' && c.tagName === 'code')) {
+                    <MarkdownCodeBlock node={track(() => (node.value as Element).children.find((c) => c.type === 'element' && c.tagName === 'code') as Element)} />
                 } @else {
-                    @if (node.tagName === 'code') {
-                        <MarkdownCodeBlock node={node} />
+                    @if (node.value.tagName === 'code') {
+                        <MarkdownCodeBlock node={node as any} />
                     } @else {
-                        @if (HEADING_TAGS.has(node.tagName)) {
-                            <TypographyTitle heading={Number(node.tagName.slice(1)) as TitleHeading} class="lotus-markdown-render-heading" children={<HastChildren nodes={node.children} />} />
+                        @if (HEADING_TAGS.has(node.value.tagName)) {
+                            <TypographyTitle heading={Number(node.value.tagName.slice(1)) as TitleHeading} class="lotus-markdown-render-heading" children={<HastChildren nodes={track(() => (node.value as Element).children)} />} />
                         } @else {
-                            @if (node.tagName === 'p') {
-                                <TypographyParagraph class="lotus-markdown-render-p" children={<HastChildren nodes={node.children} />} />
+                            @if (node.value.tagName === 'p') {
+                                <TypographyParagraph class="lotus-markdown-render-p" children={<HastChildren nodes={track(() => (node.value as Element).children)} />} />
                             } @else {
-                                @if (node.tagName === 'a') {
+                                @if (node.value.tagName === 'a') {
                                     <TypographyText
-                                        link={{ href: String(node.properties?.href ?? ''), target: node.properties?.target as string | undefined }}
-                                        children={<HastChildren nodes={node.children} />}
+                                        link={{ href: String(node.value.properties?.href ?? ''), target: node.value.properties?.target as string | undefined }}
+                                        children={<HastChildren nodes={track(() => (node.value as Element).children)} />}
                                     />
                                 } @else {
-                                    @if (node.tagName === 'img') {
+                                    @if (node.value.tagName === 'img') {
                                         <div class="lotus-markdown-render-image">
                                             <Image
-                                                src={String(node.properties?.src ?? '')}
-                                                alt={String(node.properties?.alt ?? '')}
+                                                src={track(() => String((node.value as Element).properties?.src ?? ''))}
+                                                alt={String(node.value.properties?.alt ?? '')}
                                                 width="100%"
                                             />
-                                            @if (node.properties?.alt) {
-                                                <div class="lotus-markdown-render-image-alt">{String(node.properties.alt)}</div>
+                                            @if (node.value.properties?.alt) {
+                                                <div class="lotus-markdown-render-image-alt">{String(node.value.properties.alt)}</div>
                                             }
                                         </div>
                                     } @else {
-                                        @if (node.tagName === 'table') {
-                                            <MarkdownTable node={node} />
+                                        @if (node.value.tagName === 'table') {
+                                            <MarkdownTable node={node as any} />
                                         } @else {
-                                            <{node.tagName} {...hastPropsToAttrs(node.properties as Record<string, unknown>)}>
-                                                @for (const child of node.children; index i) {
-                                                    <HastNode node={child} />
+                                            <{node.value.tagName} {...hastPropsToAttrs(node.value.properties as Record<string, unknown>)}>
+                                                @for (const child of (node.value as Element).children; index i) {
+                                                    <HastNode node={track(() => child) as any} />
                                                 }
-                                            </{node.tagName}>
+                                            </{node.value.tagName}>
                                         }
                                     }
                                 }

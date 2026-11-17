@@ -2,7 +2,7 @@ import { track } from 'ripple';
 import { Spin, Button } from '@lotus/ripple';
 
 export function WrapChildrenSpinDemo() @{
-    let &[spinning] = track<boolean>(true);
+    const spinning = track<boolean>(true);
 
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', alignItems: 'flex-start' }}>
         <Spin spinning={spinning} aria-label="包裹内容的 Spin">
@@ -10,6 +10,6 @@ export function WrapChildrenSpinDemo() @{
                 被包裹的内容区域
             </div>
         </Spin>
-        <Button onClick={() => { spinning = !spinning; }}>切换加载态</Button>
+        <Button onClick={() => { spinning.value = !spinning.value; }}>切换加载态</Button>
     </div>
 }

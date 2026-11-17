@@ -27,15 +27,15 @@ const REGION_DATA: CascaderNodeData[] = [
 ];
 
 export function CascaderBasicDemo() @{
-    let &[log] = track<string>('');
+    const log = track<string>('');
 
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px', width: '280px' }}>
         <Cascader
             treeData={REGION_DATA}
             placeholder="请选择省市区"
-            onChange={(v) => { log = `onChange: ${JSON.stringify(v)}`; }}
+            onChange={(v) => { log.value = `onChange: ${JSON.stringify(v)}`; }}
             aria-label="单选级联选择"
         />
-        <TypographyText type="secondary">{log}</TypographyText>
+        <TypographyText type="secondary">{log.value}</TypographyText>
     </div>
 }

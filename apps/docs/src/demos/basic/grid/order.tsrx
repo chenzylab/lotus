@@ -5,7 +5,7 @@ const colContentStyle = {
     padding: '8px 0',
     textAlign: 'center',
     borderRadius: 'var(--lotus-border-radius-small)',
-};
+} as const;
 
 export function OrderGridDemo() {
     return <Row>

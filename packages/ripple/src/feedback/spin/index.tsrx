@@ -1,12 +1,13 @@
 import { track, effect, untrack } from 'ripple';
 import { SpinFoundation, type SpinState } from '@lotus/foundation/feedback/spin';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type SpinSize = 'small' | 'middle' | 'large';
 
 export interface SpinProps {
     children?: any;
     size?: SpinSize;
-    spinning?: boolean;
+    spinning?: MaybeTracked<boolean>;
     indicator?: any;
     delay?: number;
     tip?: any;
@@ -19,7 +20,7 @@ export interface SpinProps {
 let spinIdCounter = 0;
 
 /** 默认转圈指示器：渐变弧线 + 旋转动画，对齐 Semi 的视觉设计但改写成 lotus 前缀与 token。 */
-function SpinIcon(&{ gradientId }: { gradientId: string }) {
+function SpinIcon({ gradientId }: { gradientId: string }) {
     return <svg class="lotus-spin-icon" width="48" height="48" viewBox="0 0 36 36" aria-hidden={true}>
         <defs>
             <linearGradient x1="0%" y1="100%" x2="100%" y2="100%" id={gradientId}>
@@ -42,10 +43,10 @@ function SpinIcon(&{ gradientId }: { gradientId: string }) {
  * Spin：加载中蒙层，包裹 children 渲染。`delay` 延迟显示状态机在 Foundation
  * 自研（SpinFoundation.syncFromProps），避免快速完成的请求也闪烁一下 loading。
  */
-export function Spin(&{
+export function Spin({
     children,
     size = 'middle',
-    spinning = true,
+    spinning: spinningProp = true,
     indicator,
     delay = 0,
     tip,
@@ -54,24 +55,25 @@ export function Spin(&{
     childStyle,
     'aria-label': ariaLabel,
 }: SpinProps) @{
-    let &[state] = track<SpinState>({ loading: !delay ? spinning : false });
+    const spinning = track(() => !!resolveProp(spinningProp));
+    const state = track<SpinState>({ loading: !delay ? untrack(() => spinning.value) : false });
     const gradientId = `lotus-spin-gradient-${++spinIdCounter}`;
 
     const foundation = new SpinFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<SpinState>) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<SpinState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     effect(() => {
-        foundation.syncFromProps(spinning, delay);
+        foundation.syncFromProps(spinning.value, delay);
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-spin',
             `lotus-spin-size-${size}`,
             children != null ? 'lotus-spin-block' : '',
-            state.loading ? '' : 'lotus-spin-hidden',
+            state.value.loading ? '' : 'lotus-spin-hidden',
             wrapperClassName ?? '',
         ]
             .filter(Boolean)
@@ -79,8 +81,8 @@ export function Spin(&{
     );
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel} aria-busy={state.loading}>
-            @if (state.loading) {
+        <div class={classes.value} style={style} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel} aria-busy={state.value.loading}>
+            @if (state.value.loading) {
                 <div class="lotus-spin-wrapper">
                     @if (indicator) {
                         <div class="lotus-spin-animate">{indicator}</div>
@@ -132,21 +134,21 @@ export function Spin(&{
                 display: none;
             }
 
-            .lotus-spin-icon {
+            .lotus-spin :global(.lotus-spin-icon) {
                 animation: lotus-spin-rotate 1s linear infinite;
             }
 
-            .lotus-spin-size-small .lotus-spin-icon {
+            .lotus-spin-size-small :global(.lotus-spin-icon) {
                 width: 20px;
                 height: 20px;
             }
 
-            .lotus-spin-size-middle .lotus-spin-icon {
+            .lotus-spin-size-middle :global(.lotus-spin-icon) {
                 width: 32px;
                 height: 32px;
             }
 
-            .lotus-spin-size-large .lotus-spin-icon {
+            .lotus-spin-size-large :global(.lotus-spin-icon) {
                 width: 48px;
                 height: 48px;
             }

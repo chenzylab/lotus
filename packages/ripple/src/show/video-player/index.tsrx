@@ -19,6 +19,8 @@ import {
 import { AudioSlider } from '../audio-player/audio-slider.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
+import { toCssSize } from '../../_shared/css-size.js';
 
 export type { PlaybackRateOption };
 
@@ -29,8 +31,8 @@ export interface VideoPlayerProps {
     height?: string | number;
     autoPlay?: boolean;
     loop?: boolean;
-    muted?: boolean;
-    volume?: number;
+    muted?: MaybeTracked<boolean>;
+    volume?: MaybeTracked<number>;
     seekTime?: number;
     theme?: 'dark' | 'light';
     playbackRateList?: PlaybackRateOption[];
@@ -61,7 +63,7 @@ function isWrapperFullscreen(wrapper: HTMLElement | null): boolean {
     );
 }
 
-export function VideoPlayer(&{
+export function VideoPlayer({
     src,
     poster,
     width,
@@ -82,26 +84,38 @@ export function VideoPlayer(&{
     onVolumeChange,
 }: VideoPlayerProps) @{
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    let &[state] = track<VideoPlayerState>(() => ({
+    const state = track<VideoPlayerState>({
         ...DEFAULT_VIDEO_PLAYER_STATE,
         isPlaying: autoPlay,
-        volume: volumeProp,
-        muted: mutedProp,
-    }));
+        volume: untrack(() => resolveProp(volumeProp)),
+        muted: untrack(() => resolveProp(mutedProp)),
+    });
+
+    // volume/muted 外部变化时只同步这两项，不重置播放进度等其它状态
+    effect(() => {
+        const volume = resolveProp(volumeProp);
+        const muted = resolveProp(mutedProp);
+        untrack(() => {
+            const cur = state.value;
+            if (cur.volume === volume && cur.muted === muted) return;
+            state.value = { ...cur, volume, muted };
+            if (videoEl) videoEl.volume = muted ? 0 : volume / 100;
+        });
+    });
 
     const foundation = new VideoPlayerFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<VideoPlayerState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<VideoPlayerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         { seekTime },
     );
 
     let videoEl: HTMLVideoElement | null = null;
     let wrapperEl: HTMLElement | null = null;
-    let &[showRateMenu] = track<boolean>(false);
+    const showRateMenu = track<boolean>(false);
     let controlsHideTimer: ReturnType<typeof setTimeout> | undefined;
     let scrollPosition: { x: number; y: number } | null = null;
 
@@ -114,12 +128,12 @@ export function VideoPlayer(&{
 
     function handleVideoPlay() {
         foundation.syncPlayingFromMedia(true);
-        onPlay?.();
+        if (onPlay) onPlay();
     }
 
     function handleVideoPause() {
         foundation.syncPlayingFromMedia(false);
-        onPause?.();
+        if (onPause) onPause();
     }
 
     function handleTimeUpdate() {
@@ -171,7 +185,7 @@ export function VideoPlayer(&{
         foundation.changeSpeed(rate);
         if (el) el.playbackRate = rate.value;
         onRateChange?.(rate.value);
-        showRateMenu = false;
+        showRateMenu.value = false;
     }
 
     function handleToggleFullscreen() {
@@ -203,7 +217,7 @@ export function VideoPlayer(&{
     function scheduleHideControls() {
         if (controlsHideTimer) clearTimeout(controlsHideTimer);
         controlsHideTimer = setTimeout(() => {
-            if (untrack(() => state).isPlaying) foundation.hideControls();
+            if (untrack(() => state.value).isPlaying) foundation.hideControls();
         }, 3000);
     }
 
@@ -213,7 +227,7 @@ export function VideoPlayer(&{
     }
 
     function handleMouseLeaveWrapper() {
-        if (untrack(() => state).isPlaying) foundation.hideControls();
+        if (untrack(() => state.value).isPlaying) foundation.hideControls();
     }
 
     effect(() => {
@@ -248,8 +262,8 @@ export function VideoPlayer(&{
             class={['lotus-video-player', `lotus-video-player-${theme}`, className ?? ''].filter(Boolean).join(' ')}
             style={{
                 ...style,
-                ...(width !== undefined ? { width: `${width}` } : {}),
-                ...(height !== undefined ? { height: `${height}` } : {}),
+                ...(width !== undefined ? { width: toCssSize(width) } : {}),
+                ...(height !== undefined ? { height: toCssSize(height) } : {}),
             }}
             ref={(node: HTMLElement | null) => { wrapperEl = node; }}
             onMouseMove={handleMouseMove}
@@ -273,55 +287,55 @@ export function VideoPlayer(&{
                 onClick={handlePlayPause}
             />
 
-            @if (state.isError) {
-                <div class="lotus-video-player-error" role="alert">{locale.VideoPlayer.loadError}</div>
+            @if (state.value.isError) {
+                <div class="lotus-video-player-error" role="alert">{locale.value.VideoPlayer.loadError}</div>
             }
 
-            @if (state.showNotification) {
-                <div class="lotus-video-player-notification">{state.notificationContent}</div>
+            @if (state.value.showNotification) {
+                <div class="lotus-video-player-notification">{state.value.notificationContent}</div>
             }
 
-            @if (!state.isPlaying) {
-                <button type="button" class="lotus-video-player-center-play" aria-label={locale.VideoPlayer.play} onClick={handlePlayPause}>
+            @if (!state.value.isPlaying) {
+                <button type="button" class="lotus-video-player-center-play" aria-label={locale.value.VideoPlayer.play} onClick={handlePlayPause}>
                     <IconPlay />
                 </button>
             }
 
-            <div class={['lotus-video-player-controls', state.showControls ? 'lotus-video-player-controls-visible' : ''].filter(Boolean).join(' ')}>
+            <div class={['lotus-video-player-controls', state.value.showControls ? 'lotus-video-player-controls-visible' : ''].filter(Boolean).join(' ')}>
                 <div class="lotus-video-player-progress">
-                    <AudioSlider value={state.currentTime} max={state.totalTime} aria-label={locale.VideoPlayer.progress} onChange={handleSeek} />
+                    <AudioSlider value={track(() => state.value.currentTime)} max={track(() => state.value.totalTime)} aria-label={locale.value.VideoPlayer.progress} onChange={handleSeek} />
                 </div>
                 <div class="lotus-video-player-toolbar">
-                    <button type="button" class="lotus-video-player-btn" aria-label={state.isPlaying ? locale.VideoPlayer.pause : locale.VideoPlayer.play} onClick={handlePlayPause}>
-                        @if (state.isPlaying) {
+                    <button type="button" class="lotus-video-player-btn" aria-label={state.value.isPlaying ? locale.value.VideoPlayer.pause : locale.value.VideoPlayer.play} onClick={handlePlayPause}>
+                        @if (state.value.isPlaying) {
                             <IconPause />
                         } @else {
                             <IconPlay />
                         }
                     </button>
 
-                    <button type="button" class="lotus-video-player-btn" aria-label={state.muted ? locale.VideoPlayer.unmute : locale.VideoPlayer.mute} onClick={handleToggleMute}>
-                        @if (state.muted) {
+                    <button type="button" class="lotus-video-player-btn" aria-label={state.value.muted ? locale.value.VideoPlayer.unmute : locale.value.VideoPlayer.mute} onClick={handleToggleMute}>
+                        @if (state.value.muted) {
                             <IconMute />
                         } @else {
                             <IconVolume2 />
                         }
                     </button>
                     <div class="lotus-video-player-volume">
-                        <AudioSlider value={state.muted ? 0 : state.volume} max={100} aria-label={locale.VideoPlayer.volume} onChange={handleVolumeChange} />
+                        <AudioSlider value={track(() => state.value.muted ? 0 : state.value.volume)} max={100} aria-label={locale.value.VideoPlayer.volume} onChange={handleVolumeChange} />
                     </div>
 
                     <span class="lotus-video-player-time">
-                        {formatVideoTime(state.currentTime)} / {formatVideoTime(state.totalTime)}
+                        {formatVideoTime(state.value.currentTime)} / {formatVideoTime(state.value.totalTime)}
                     </span>
 
                     <div class="lotus-video-player-spacer" />
 
                     <div class="lotus-video-player-rate-wrap">
-                        <button type="button" class="lotus-video-player-btn lotus-video-player-rate-btn" aria-label={locale.VideoPlayer.rate} onClick={() => { showRateMenu = !showRateMenu; }}>
-                            {state.playbackRate}x
+                        <button type="button" class="lotus-video-player-btn lotus-video-player-rate-btn" aria-label={locale.value.VideoPlayer.rate} onClick={() => { showRateMenu.value = !showRateMenu.value; }}>
+                            {state.value.playbackRate}x
                         </button>
-                        @if (showRateMenu) {
+                        @if (showRateMenu.value) {
                             <ul class="lotus-video-player-rate-menu" role="menu">
                                 @for (const rate of playbackRateList; key rate.value) {
                                     <li role="menuitem">
@@ -335,13 +349,13 @@ export function VideoPlayer(&{
                     </div>
 
                     @if (showPictureInPicture) {
-                        <button type="button" class="lotus-video-player-btn" aria-label={locale.VideoPlayer.pictureInPicture} onClick={handleTogglePictureInPicture}>
+                        <button type="button" class="lotus-video-player-btn" aria-label={locale.value.VideoPlayer.pictureInPicture} onClick={handleTogglePictureInPicture}>
                             <IconMaximize2 />
                         </button>
                     }
 
-                    <button type="button" class="lotus-video-player-btn" aria-label={state.isFullscreen ? locale.VideoPlayer.exitFullscreen : locale.VideoPlayer.fullscreen} onClick={handleToggleFullscreen}>
-                        @if (state.isFullscreen) {
+                    <button type="button" class="lotus-video-player-btn" aria-label={state.value.isFullscreen ? locale.value.VideoPlayer.exitFullscreen : locale.value.VideoPlayer.fullscreen} onClick={handleToggleFullscreen}>
+                        @if (state.value.isFullscreen) {
                             <IconShrinkScreenStroked />
                         } @else {
                             <IconFullScreenStroked />

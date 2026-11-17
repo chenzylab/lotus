@@ -23,7 +23,7 @@ export interface ResizeItemProps {
  * ref 回调式的子传父机制，改用 Context 下发注册函数、子组件主动调用的方式
  * 模拟等价效果，详见 resize-context.ts 的说明）。
  */
-export function ResizeItem(&{
+export function ResizeItem({
     children,
     defaultSize,
     min,

@@ -11,14 +11,14 @@ export interface NavHeaderProps {
     class?: string;
 }
 
-export function NavHeader(&{ children, logo, text, link, linkOptions, style, class: className }: NavHeaderProps) @{
+export function NavHeader({ children, logo, text, link, linkOptions, style, class: className }: NavHeaderProps) @{
     const contextTracked = NavContext.get();
 
-    let &[isCollapsed] = track(() => contextTracked?.value.isCollapsed ?? false);
+    const isCollapsed = track(() => contextTracked?.value.isCollapsed ?? false);
 
     // 必须用显式 track()（而非普通 const）——见 item.tsrx 踩坑记录（踩坑 #19）。
-    let &[classes] = track(() =>
-        ['lotus-nav-header', isCollapsed ? 'lotus-nav-header-collapsed' : '', className ?? '']
+    const classes = track(() =>
+        ['lotus-nav-header', isCollapsed.value ? 'lotus-nav-header-collapsed' : '', className ?? '']
             .filter(Boolean)
             .join(' '),
     );
@@ -26,22 +26,22 @@ export function NavHeader(&{ children, logo, text, link, linkOptions, style, cla
     <>
         @if (typeof link === 'string') {
             <a class="lotus-nav-header-link" href={link} {...(linkOptions ?? {})}>
-                <div class={classes} style={style}>
+                <div class={classes.value} style={style}>
                     @if (logo != null) {
                         <i class="lotus-nav-header-logo">{logo}</i>
                     }
-                    @if (text != null && !isCollapsed) {
+                    @if (text != null && !isCollapsed.value) {
                         <span class="lotus-nav-header-text">{text}</span>
                     }
                     {children}
                 </div>
             </a>
         } @else {
-            <div class={classes} style={style}>
+            <div class={classes.value} style={style}>
                 @if (logo != null) {
                     <i class="lotus-nav-header-logo">{logo}</i>
                 }
-                @if (text != null && !isCollapsed) {
+                @if (text != null && !isCollapsed.value) {
                     <span class="lotus-nav-header-text">{text}</span>
                 }
                 {children}

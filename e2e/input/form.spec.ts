@@ -1,5 +1,7 @@
 import { test, expect } from '@playwright/test';
 
+// 页面上有加载即展开的 "Select defaultOpen 示例"，点击别处时它会短暂处于离场动画；定位只匹配未在离场的浮层，避免严格模式匹配到两个元素
+
 test.describe('Form', () => {
   test('提交空表单时所有字段的校验错误都显示（回归：并发校验多个字段时，后完成的字段曾覆盖先完成字段的错误）', async ({ page }) => {
     await page.goto('/');
@@ -33,7 +35,7 @@ test.describe('Form', () => {
     await page.getByPlaceholder('请输入年龄').fill('25');
 
     await page.getByLabel('业务线', { exact: true }).click();
-    await page.getByRole('option', { name: '抖音' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '抖音' }).click();
 
     // Checkbox 原生 input 视觉隐藏（clip:rect），Playwright 点击命中不到，
     // 必须点击外层可见的 .lotus-checkbox label 容器，详见
@@ -116,11 +118,11 @@ test.describe('Form', () => {
 
     await expect(noteInput).toHaveValue('');
     await sexSelect.click();
-    await page.getByRole('option', { name: '男' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '男' }).click();
     await expect(noteInput).toHaveValue('Hi male');
 
     await sexSelect.click();
-    await page.getByRole('option', { name: '女' }).click();
+    await page.locator('.lotus-popover:not(.lotus-popover-leave)').getByRole('option', { name: '女' }).click();
     await expect(noteInput).toHaveValue('Hi female!');
   });
 

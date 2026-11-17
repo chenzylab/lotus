@@ -17,7 +17,7 @@ export interface ListItemProps {
     style?: Record<string, any>;
 }
 
-export function ListItem(&{
+export function ListItem({
     header,
     main,
     extra,
@@ -43,11 +43,11 @@ export function ListItem(&{
         handler?.(event);
     }
 
-    let &[classes] = track<string>(() => ['lotus-list-item', className ?? ''].filter(Boolean).join(' '));
+    const classes = track<string>(() => ['lotus-list-item', className ?? ''].filter(Boolean).join(' '));
 
     <>
         <div
-            class={classes}
+            class={classes.value}
             style={style}
             onClick={handleClick}
             onContextMenu={handleContextMenu}

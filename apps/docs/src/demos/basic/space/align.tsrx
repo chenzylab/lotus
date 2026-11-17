@@ -8,7 +8,7 @@ const boxStyle = {
     justifyContent: 'center',
     border: '1px solid var(--lotus-color-border)',
     borderRadius: '3px',
-};
+} as const;
 
 export function AlignSpaceDemo() {
     return <Space vertical>

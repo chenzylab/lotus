@@ -1,4 +1,6 @@
+import { track, type Tracked } from 'ripple';
 import { IconImageStroked } from '@lotus/icons';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type SkeletonAvatarSize = 'extra-extra-small' | 'extra-small' | 'small' | 'medium' | 'large' | 'extra-large';
 export type SkeletonAvatarShape = 'circle' | 'square';
@@ -6,14 +8,16 @@ export type SkeletonAvatarShape = 'circle' | 'square';
 export interface SkeletonProps {
     children?: any;
     active?: boolean;
-    loading?: boolean;
+    /** 加载完成后切换为真实内容——随外部状态变化时须传 `track()` 容器本身（见
+     * feedback_ripple_tracked_prop_must_pass_container）。 */
+    loading?: MaybeTracked<boolean>;
     placeholder?: any;
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
 }
 
-export function Skeleton(&{
+export function Skeleton({
     children,
     active = false,
     loading = true,
@@ -22,11 +26,12 @@ export function Skeleton(&{
     class: className,
     'aria-label': ariaLabel,
 }: SkeletonProps) @{
+    const isLoading = track<boolean>(() => !!resolveProp(loading));
     const classes = ['lotus-skeleton', active ? 'lotus-skeleton-active' : '', className ?? ''].filter(Boolean).join(' ');
 
     <>
-        @if (loading) {
-            <div class={classes} style={style} aria-label={ariaLabel}>{placeholder}</div>
+        @if (isLoading.value) {
+            <div class={classes} style={style} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>{placeholder}</div>
         } @else {
             <>{children}</>
         }
@@ -47,7 +52,7 @@ export interface SkeletonAvatarProps {
     class?: string;
 }
 
-export function SkeletonAvatar(&{ size = 'medium', shape = 'circle', style, class: className }: SkeletonAvatarProps) @{
+export function SkeletonAvatar({ size = 'medium', shape = 'circle', style, class: className }: SkeletonAvatarProps) @{
     const classes = [
         'lotus-skeleton-element',
         'lotus-skeleton-avatar',
@@ -64,7 +69,7 @@ export function SkeletonAvatar(&{ size = 'medium', shape = 'circle', style, clas
                 background: var(--lotus-color-fill-1);
             }
 
-            .lotus-skeleton-active .lotus-skeleton-element {
+            :global(.lotus-skeleton-active) .lotus-skeleton-element {
                 background: linear-gradient(
                     90deg,
                     var(--lotus-color-fill-1) 25%,
@@ -135,7 +140,7 @@ export interface SkeletonImageProps {
     class?: string;
 }
 
-export function SkeletonImage(&{ style, class: className }: SkeletonImageProps) @{
+export function SkeletonImage({ style, class: className }: SkeletonImageProps) @{
     const classes = ['lotus-skeleton-element', 'lotus-skeleton-image', className ?? ''].filter(Boolean).join(' ');
 
     <>
@@ -148,7 +153,7 @@ export function SkeletonImage(&{ style, class: className }: SkeletonImageProps) 
                 background: var(--lotus-color-fill-1);
             }
 
-            .lotus-skeleton-active .lotus-skeleton-element {
+            :global(.lotus-skeleton-active) .lotus-skeleton-element {
                 background: linear-gradient(
                     90deg,
                     var(--lotus-color-fill-1) 25%,
@@ -189,7 +194,7 @@ export interface SkeletonTitleProps {
     class?: string;
 }
 
-export function SkeletonTitle(&{ style, class: className }: SkeletonTitleProps) @{
+export function SkeletonTitle({ style, class: className }: SkeletonTitleProps) @{
     const classes = ['lotus-skeleton-element', 'lotus-skeleton-title', className ?? ''].filter(Boolean).join(' ');
 
     <>
@@ -200,7 +205,7 @@ export function SkeletonTitle(&{ style, class: className }: SkeletonTitleProps) 
                 background: var(--lotus-color-fill-1);
             }
 
-            .lotus-skeleton-active .lotus-skeleton-element {
+            :global(.lotus-skeleton-active) .lotus-skeleton-element {
                 background: linear-gradient(
                     90deg,
                     var(--lotus-color-fill-1) 25%,
@@ -235,7 +240,7 @@ export interface SkeletonButtonProps {
     class?: string;
 }
 
-export function SkeletonButton(&{ style, class: className }: SkeletonButtonProps) @{
+export function SkeletonButton({ style, class: className }: SkeletonButtonProps) @{
     const classes = ['lotus-skeleton-element', 'lotus-skeleton-button', className ?? ''].filter(Boolean).join(' ');
 
     <>
@@ -246,7 +251,7 @@ export function SkeletonButton(&{ style, class: className }: SkeletonButtonProps
                 background: var(--lotus-color-fill-1);
             }
 
-            .lotus-skeleton-active .lotus-skeleton-element {
+            :global(.lotus-skeleton-active) .lotus-skeleton-element {
                 background: linear-gradient(
                     90deg,
                     var(--lotus-color-fill-1) 25%,
@@ -283,12 +288,12 @@ export interface SkeletonParagraphProps {
     'aria-label'?: string;
 }
 
-export function SkeletonParagraph(&{ rows = 4, style, class: className, 'aria-label': ariaLabel }: SkeletonParagraphProps) @{
+export function SkeletonParagraph({ rows = 4, style, class: className, 'aria-label': ariaLabel }: SkeletonParagraphProps) @{
     const classes = ['lotus-skeleton-paragraph', className ?? ''].filter(Boolean).join(' ');
     const rowIndexes = Array.from({ length: rows }, (_, i) => i);
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes} style={style} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
             @for (const i of rowIndexes; key i) {
                 <div class={['lotus-skeleton-element', 'lotus-skeleton-paragraph-row', i === rows - 1 && rows > 1 ? 'lotus-skeleton-paragraph-row-last' : ''].filter(Boolean).join(' ')} />
             }
@@ -299,7 +304,7 @@ export function SkeletonParagraph(&{ rows = 4, style, class: className, 'aria-la
                 background: var(--lotus-color-fill-1);
             }
 
-            .lotus-skeleton-active .lotus-skeleton-element {
+            :global(.lotus-skeleton-active) .lotus-skeleton-element {
                 background: linear-gradient(
                     90deg,
                     var(--lotus-color-fill-1) 25%,

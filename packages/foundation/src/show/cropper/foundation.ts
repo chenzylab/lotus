@@ -528,3 +528,53 @@ export function clampCropRegionToCanvas(region: CropRegion): {
     pasteY: cropTop < 0 ? -cropTop : 0,
   };
 }
+
+export interface CropperPreviewLayout {
+  container: Size;
+  img: { width: number; height: number; transform: string };
+}
+
+/**
+ * 实时预览布局（对齐 Semi CropperFoundation.updatePreview）：把裁切框等比映射进预览容器
+ * 初始尺寸，返回预览容器的新尺寸与预览图的尺寸/位移。裁切框尺寸为 0 时返回 null。
+ */
+export function computePreviewLayout(
+  containerInit: Size,
+  cropperBox: CropperBoxState,
+  imgData: CropperImageState,
+  rotate: number,
+): CropperPreviewLayout | null {
+  if (!cropperBox.width || !cropperBox.height) return null;
+  let zoom: number;
+  let previewWidth = containerInit.width;
+  let previewHeight = containerInit.height;
+  if (previewWidth < previewHeight) {
+    zoom = containerInit.width / cropperBox.width;
+    const tempHeight = zoom * cropperBox.height;
+    if (tempHeight > containerInit.height) {
+      zoom = containerInit.height / cropperBox.height;
+      previewWidth = zoom * cropperBox.width;
+    } else {
+      previewHeight = tempHeight;
+    }
+  } else {
+    zoom = containerInit.height / cropperBox.height;
+    const tempWidth = zoom * cropperBox.width;
+    if (tempWidth > containerInit.width) {
+      zoom = containerInit.width / cropperBox.width;
+      previewHeight = zoom * cropperBox.height;
+    } else {
+      previewWidth = tempWidth;
+    }
+  }
+  const translateX = imgData.centerPoint.x - imgData.width / 2 - (cropperBox.centerPoint.x - cropperBox.width / 2);
+  const translateY = imgData.centerPoint.y - imgData.height / 2 - (cropperBox.centerPoint.y - cropperBox.height / 2);
+  return {
+    container: { width: previewWidth, height: previewHeight },
+    img: {
+      width: imgData.width * zoom,
+      height: imgData.height * zoom,
+      transform: `translate(${translateX * zoom}px, ${translateY * zoom}px) rotate(${rotate}deg)`,
+    },
+  };
+}

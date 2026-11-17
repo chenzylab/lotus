@@ -41,7 +41,7 @@ import { Badge } from '@lotus/ripple';
 | countStyle | 徽标本身的自定义样式 | object | - |
 | dot | 是否展示为纯圆点（忽略 `count`） | boolean | `false` |
 | overflowCount | 数值超过此值时显示为 `{overflowCount}+` | number | - |
-| position | 有 `children` 时徽标叠加的角落位置 | `'leftTop' \| 'leftBottom' \| 'rightTop' \| 'rightBottom'` | `'rightTop'` |
+| position | 有 `children` 时徽标叠加的角落位置 | `'leftTop' \| 'leftBottom' \| 'rightTop' \| 'rightBottom'` | `'rightTop'`（RTL 下为 `'leftTop'`） |
 | style | 外层自定义样式（若设置会覆盖 `countStyle`） | object | - |
 | theme | 视觉风格 | `'solid' \| 'light' \| 'inverted'` | `'solid'` |
 | type | 语义配色 | `'primary' \| 'secondary' \| 'tertiary' \| 'danger' \| 'warning' \| 'success'` | `'primary'` |

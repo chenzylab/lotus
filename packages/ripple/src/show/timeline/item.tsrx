@@ -1,6 +1,7 @@
 import { track } from 'ripple';
 import { resolvePosition } from '@lotus/foundation/show/timeline';
 import { TimelineContext } from './timeline-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type TimelineItemType = 'default' | 'ongoing' | 'success' | 'warning' | 'error';
 export type TimelinePosition = 'left' | 'right';
@@ -12,13 +13,11 @@ export interface TimelineItemProps {
     color?: string;
     dot?: any;
     extra?: any;
-    position?: TimelinePosition;
+    position?: MaybeTracked<TimelinePosition>;
     /**
      * 该节点在时间轴中的序号，用于 mode=alternate 时的左右交替计算。
-     * 通过 dataSource 渲染时由 Timeline 自动传入；直接用 JSX children
-     * 方式（<Timeline><TimelineItem index={0} .../></Timeline>）时需要
-     * 手动传入——Ripple 没有 React.Children.map，无法像 Semi 那样在父组件
-     * 内自动推断每个子节点的序号。
+     * 通过 dataSource 渲染时由 Timeline 自动传入；children 写法可不传，
+     * 挂载后按 DOM 顺序自动推断（后续动态插入的节点不会重新计算，此时请显式传入）。
      */
     index?: number;
     onClick?: (event: MouseEvent) => void;
@@ -26,7 +25,7 @@ export interface TimelineItemProps {
     style?: Record<string, any>;
 }
 
-export function TimelineItem(&{
+export function TimelineItem({
     children,
     time,
     type = 'default',
@@ -34,42 +33,49 @@ export function TimelineItem(&{
     dot,
     extra,
     position: positionProp,
-    index = 0,
+    index,
     onClick,
     class: className,
     style,
 }: TimelineItemProps) @{
     const contextTracked = TimelineContext.get();
 
-    let &[mode] = track(() => contextTracked?.value.mode ?? 'left');
-    let &[position] = track<TimelinePosition>(() => resolvePosition(mode, index, positionProp));
+    const mode = track(() => contextTracked?.value.mode ?? 'left');
+    // children 写法不传 index：挂载后按在 Timeline 内的 DOM 顺序取序号，alternate 模式才能左右交替（对齐 Semi Children.map 的 idx）
+    const domIndex = track<number>(0);
+    function syncDomIndex(node: HTMLElement) {
+        if (index !== undefined || !node.parentElement) return;
+        const siblings = Array.from(node.parentElement.children).filter((child) => child.classList.contains('lotus-timeline-item'));
+        domIndex.value = siblings.indexOf(node);
+    }
+    const position = track<TimelinePosition>(() => resolvePosition(mode.value, index ?? domIndex.value, resolveProp(positionProp)));
     const hasCustomDot = dot !== undefined;
 
     function handleClick(event: MouseEvent) {
-        onClick?.(event);
+        if (onClick) onClick(event);
     }
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-timeline-item',
-            `lotus-timeline-item-${position}`,
+            `lotus-timeline-item-${position.value}`,
             className ?? '',
         ].filter(Boolean).join(' '),
     );
 
-    let &[dotClasses] = track<string>(() =>
+    const dotClasses = track<string>(() =>
         [
             'lotus-timeline-item-head',
             hasCustomDot ? 'lotus-timeline-item-head-custom' : `lotus-timeline-item-head-${type}`,
         ].filter(Boolean).join(' '),
     );
 
-    let &[dotStyle] = track<Record<string, any> | undefined>(() => (color ? { backgroundColor: color } : undefined));
+    const dotStyle = track<Record<string, any> | undefined>(() => (color ? { backgroundColor: color } : undefined));
 
     <>
-        <li class={classes} style={style} onClick={handleClick}>
+        <li class={classes.value} style={style} onClick={handleClick} ref={syncDomIndex}>
             <div class="lotus-timeline-item-tail" aria-hidden="true" />
-            <div class={dotClasses} style={dotStyle} aria-hidden="true">
+            <div class={dotClasses.value} style={dotStyle.value} aria-hidden="true">
                 {dot}
             </div>
             <div class="lotus-timeline-item-content">

@@ -1,4 +1,4 @@
-import { track } from 'ripple';
+import { track, untrack } from 'ripple';
 import { normalizeAiContent, extractPlainText, type AiChatMessage, type AiContentItem } from '@lotus/foundation/show/ai-chat-dialogue';
 import { Avatar } from '../avatar/index.tsrx';
 import { Checkbox } from '../../input/checkbox/index.tsrx';
@@ -7,6 +7,7 @@ import { MessageEditor } from './message-editor.tsrx';
 import { IconCopy, IconLikeThumb, IconDislikeThumb, IconDelete, IconRefresh, IconEdit, IconShareStroked } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface DialogueRoleMeta {
     name?: string;
@@ -16,12 +17,12 @@ export interface DialogueRoleMeta {
 export type DialogueRoleConfig = Partial<Record<string, DialogueRoleMeta>>;
 
 export interface DialogueBoxProps {
-    message: AiChatMessage;
+    message: MaybeTracked<AiChatMessage>;
     roleConfig?: DialogueRoleConfig;
     align: 'leftRight' | 'leftAlign';
     mode: 'bubble' | 'noBubble' | 'userBubble';
-    selecting: boolean;
-    selected: boolean;
+    selecting: MaybeTracked<boolean>;
+    selected: MaybeTracked<boolean>;
     showReset: boolean;
     showReference: boolean;
     messageEditRender?: (message: AiChatMessage) => any;
@@ -55,13 +56,13 @@ function showBubble(mode: DialogueBoxProps['mode'], role: string): boolean {
  * `editing=true` 时整体切换成 MessageEditor（或调用方通过 messageEditRender
  * 完全接管）。
  */
-export function DialogueBox(&{
-    message,
+export function DialogueBox({
+    message: messageProp,
     roleConfig,
     align,
     mode,
-    selecting,
-    selected,
+    selecting: selectingProp,
+    selected: selectedProp,
     showReset,
     showReference,
     messageEditRender,
@@ -79,48 +80,53 @@ export function DialogueBox(&{
     onAnnotationClick,
     disabledFileItemClick = false,
 }: DialogueBoxProps) @{
+    const message = track(() => resolveProp(messageProp));
+    const selecting = track(() => !!resolveProp(selectingProp));
+    const selected = track(() => !!resolveProp(selectedProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const meta = roleMeta(message.role, roleConfig);
-    const isUser = message.role === 'user';
+    // role 在同一条消息生命周期内不变（列表按 id 键控），挂载时读一次即可
+    const role = untrack(() => message.value.role);
+    const meta = roleMeta(role, roleConfig);
+    const isUser = role === 'user';
     const onRight = align === 'leftRight' && isUser;
-    const bubble = showBubble(mode, message.role);
-    let &[contentItems] = track<AiContentItem[]>(() => normalizeAiContent(message.content));
+    const bubble = showBubble(mode, role);
+    const contentItems = track<AiContentItem[]>(() => normalizeAiContent(message.value.content));
 
     function handleCopy() {
-        void navigator.clipboard?.writeText(extractPlainText(message.content));
-        onCopy(message);
+        void navigator.clipboard?.writeText(extractPlainText(message.value.content));
+        onCopy(message.value);
     }
 
     <>
-        <li
+        <div
             class={['lotus-ai-dialogue-box', onRight ? 'lotus-ai-dialogue-box-right' : 'lotus-ai-dialogue-box-left'].filter(Boolean).join(' ')}
-            data-role={message.role}
-            data-message-id={message.id}
+            data-role={message.value.role}
+            data-message-id={message.value.id}
         >
-            @if (selecting) {
-                <Checkbox checked={selected} onChange={() => onSelectToggle(message.id)} aria-label={locale.AiChatDialogue.selectMessage} />
+            @if (selecting.value) {
+                <Checkbox checked={selected} onChange={() => onSelectToggle(message.value.id)} aria-label={locale.value.AiChatDialogue.selectMessage} />
             }
             <Avatar class="lotus-ai-dialogue-avatar" size="small" src={meta.avatar} isText={!meta.avatar}>
-                {meta.name ?? message.role}
+                {meta.name ?? message.value.role}
             </Avatar>
             <div class="lotus-ai-dialogue-body">
                 @if (meta.name) {
                     <div class="lotus-ai-dialogue-name">{meta.name}</div>
                 }
-                @if (message.editing) {
+                @if (message.value.editing) {
                     @if (messageEditRender) {
-                        <>{messageEditRender(message)}</>
+                        <>{messageEditRender(message.value)}</>
                     } @else {
-                        <MessageEditor message={message} onSave={(content) => onEditSave(message, content)} onCancel={() => onEditToggle(message)} />
+                        <MessageEditor message={message} onSave={(content) => onEditSave(message.value, content)} onCancel={() => onEditToggle(message.value)} />
                     }
                 } @else {
                     <div class={['lotus-ai-dialogue-content', bubble ? 'lotus-ai-dialogue-bubble' : ''].filter(Boolean).join(' ')}>
-                        @for (const item of contentItems; index i) {
+                        @for (const item of contentItems.value; index i) {
                             <ContentItemRenderer
-                                item={item}
-                                messageStatus={message.status}
+                                item={track(() => item)}
+                                messageStatus={track(() => message.value.status)}
                                 onFileClick={onFileClick}
                                 onImageClick={onImageClick}
                                 onAnnotationClick={onAnnotationClick}
@@ -129,39 +135,39 @@ export function DialogueBox(&{
                         }
                     </div>
                 }
-                @if (!message.editing) {
+                @if (!message.value.editing) {
                     <div class="lotus-ai-dialogue-actions">
-                        <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.AiChatDialogue.copy} onClick={handleCopy}><IconCopy /></button>
+                        <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.value.AiChatDialogue.copy} onClick={handleCopy}><IconCopy /></button>
                         @if (isUser) {
-                            <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.AiChatDialogue.edit} onClick={() => onEditToggle(message)}><IconEdit /></button>
+                            <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.value.AiChatDialogue.edit} onClick={() => onEditToggle(message.value)}><IconEdit /></button>
                         }
                         @if (!isUser) {
                             <>
                                 <button
                                     type="button"
-                                    class={['lotus-ai-dialogue-action', message.like ? 'lotus-ai-dialogue-action-active' : ''].filter(Boolean).join(' ')}
-                                    aria-label={locale.AiChatDialogue.like}
-                                    onClick={() => onLike(message)}
+                                    class={['lotus-ai-dialogue-action', message.value.like ? 'lotus-ai-dialogue-action-active' : ''].filter(Boolean).join(' ')}
+                                    aria-label={locale.value.AiChatDialogue.like}
+                                    onClick={() => onLike(message.value)}
                                 ><IconLikeThumb /></button>
                                 <button
                                     type="button"
-                                    class={['lotus-ai-dialogue-action', message.dislike ? 'lotus-ai-dialogue-action-active' : ''].filter(Boolean).join(' ')}
-                                    aria-label={locale.AiChatDialogue.dislike}
-                                    onClick={() => onDislike(message)}
+                                    class={['lotus-ai-dialogue-action', message.value.dislike ? 'lotus-ai-dialogue-action-active' : ''].filter(Boolean).join(' ')}
+                                    aria-label={locale.value.AiChatDialogue.dislike}
+                                    onClick={() => onDislike(message.value)}
                                 ><IconDislikeThumb /></button>
                                 @if (showReset) {
-                                    <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.AiChatDialogue.regenerate} onClick={() => onReset(message)}><IconRefresh /></button>
+                                    <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.value.AiChatDialogue.regenerate} onClick={() => onReset(message.value)}><IconRefresh /></button>
                                 }
                             </>
                         }
                         @if (showReference) {
-                            <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.AiChatDialogue.reference} onClick={() => onReference(message)}><IconShareStroked /></button>
+                            <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.value.AiChatDialogue.reference} onClick={() => onReference(message.value)}><IconShareStroked /></button>
                         }
-                        <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.AiChatDialogue.delete} onClick={() => onDelete(message)}><IconDelete /></button>
+                        <button type="button" class="lotus-ai-dialogue-action" aria-label={locale.value.AiChatDialogue.delete} onClick={() => onDelete(message.value)}><IconDelete /></button>
                     </div>
                 }
             </div>
-        </li>
+        </div>
 
         <style>
             .lotus-ai-dialogue-box {

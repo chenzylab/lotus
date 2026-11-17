@@ -8,15 +8,15 @@ const treeData: TreeNodeData[] = [
 ];
 
 export function DragTreeDemo() @{
-    let &[log] = track<string>('');
+    const log = track<string>('');
 
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         <Tree
             treeData={treeData}
             draggable
-            onDrop={(info) => { log = `拖拽 ${info.dragNode?.label} 到 ${info.node.label}（dropToGap=${info.dropToGap}）`; }}
+            onDrop={(info) => { log.value = `拖拽 ${info.dragNode?.label} 到 ${info.node.label}（dropToGap=${info.dropToGap}）`; }}
             aria-label="draggable 示例"
         />
-        <div>日志：{log}</div>
+        <div>日志：{log.value}</div>
     </div>
 }

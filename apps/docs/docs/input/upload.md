@@ -74,7 +74,7 @@ import { Upload } from '@lotus/ripple';
 | beforeUpload | 上传前的校验/转换钩子，返回 `false` 阻止上传 | `(file, fileItem) => boolean \| BeforeUploadResult \| Promise<...>` | - |
 | beforeCrop | crop 开启时，每批文件的第一张图片弹出裁剪 Modal 前调用，返回 `false`（或 reject）则整批文件跳过裁剪直接走正常上传 | `(file: File, files: File[]) => boolean \| Promise<boolean>` | - |
 | capture | 移动端拍照/录制来源 | `boolean \| 'user' \| 'environment'` | - |
-| children | 自定义触发区域内容，替换默认的"点击上传"按钮/拖拽区图标+文案 | any | - |
+| children | 自定义触发区域内容，替换默认的"点击上传"按钮/拖拽区图标+文案。非拖拽模式下请传可交互元素（如 `Button`）：外层只负责接收点击，不再作为按钮获得焦点，避免按钮套按钮 | any | - |
 | class | 类名 | string | - |
 | crop | 开启图片裁剪：选中/拖入/粘贴的图片先弹出裁剪 Modal，确认后用裁剪结果替换原文件继续上传；传对象自定义裁剪框形状/缩放范围/输出质量等 | `boolean \| CropProps` | - |
 | cropModalProps | 透传给裁剪 Modal 的额外 props | object | - |
@@ -89,6 +89,7 @@ import { Upload } from '@lotus/ripple';
 | fileList | 受控的文件列表 | `FileItem[]` | - |
 | fileListTitle | 文件列表标题区域自定义：传非函数值只替换标题文案，清空按钮仍由组件渲染；传函数则完全接管整个标题区域，携带 `{ fileList, onClear, clearText }` | `any \| ((props) => any)` | - |
 | fileName | 请求中文件字段名（`name` 的别名，用于规避与 `Form.Upload` 的 `name` prop 冲突） | string | - |
+| getUploadApi | 挂载后交出命令式 API：`insert(files, index?)` 插入文件（走相同校验与上传流程）、`upload()` 在 `uploadTrigger="custom"` 时手动开始上传、`openFileDialog()`、`remove(file)` | `(api: UploadApi) => void` | - |
 | headers | 请求头 | `UploadHeaders \| ((file) => UploadHeaders)` | - |
 | hotSpotLocation | 操作按钮（重试/替换/删除）的排列位置 | `'start' \| 'end'` | `'end'` |
 | itemStyle | 文件卡片自定义内联样式 | object | - |

@@ -55,6 +55,8 @@ test.describe('Highlight', () => {
     const highlight = page.getByLabel('span component Highlight');
     await expect(highlight.locator('mark')).toHaveCount(0);
     await expect(highlight.locator('span.lotus-highlight-tag')).toHaveCount(1);
+    // 动态标签 <{component}> 仍需带上作用域 hash，高亮样式才生效
+    await expect(highlight.locator('span.lotus-highlight-tag')).toHaveCSS('font-weight', '600');
   });
 
   test('关键词不存在时原样显示，无高亮标签', async ({ page }) => {

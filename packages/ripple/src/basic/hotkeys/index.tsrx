@@ -22,6 +22,8 @@ export interface HotKeysProps {
     'aria-label'?: string;
     class?: string;
     style?: Record<string, any>;
+    /** data-* 属性透传到根节点（对齐 Semi getDataAttr）。 */
+    [key: `data-${string}`]: any;
 }
 
 /**
@@ -31,7 +33,7 @@ export interface HotKeysProps {
  * 无状态（不维护"当前按下按键集合"，每次 keydown 独立判断），因此本组件
  * 不需要 Foundation<S> 状态机，只在 effect() 里编排事件监听的生命周期。
  */
-export function HotKeys(&{
+export function HotKeys({
     hotKeys,
     content,
     preventDefault = false,
@@ -43,8 +45,10 @@ export function HotKeys(&{
     'aria-label': ariaLabel,
     class: className,
     style,
+    ...rest
 }: HotKeysProps) @{
     isValidHotKeys(hotKeys);
+    const dataAttrs = Object.fromEntries(Object.entries(rest).filter(([key]) => key.startsWith('data-')));
 
     effect(() => {
         const target = getListenerTarget ? getListenerTarget() : document.body;
@@ -58,7 +62,7 @@ export function HotKeys(&{
         return () => target.removeEventListener('keydown', handleKeyDown);
     });
 
-    let &[renderedContent] = track<any[] | null>(() => {
+    const renderedContent = track<any[] | null>(() => {
         if (render !== undefined) {
             const resolved = typeof render === 'function' ? render() : render;
             return resolved === null ? null : [resolved];
@@ -73,9 +77,10 @@ export function HotKeys(&{
         onClick();
     }
 
-    @if (renderedContent !== null) {
+    @if (renderedContent.value !== null) {
         <>
         <div
+            {...dataAttrs}
             class={['lotus-hotkeys', className ?? ''].filter(Boolean).join(' ')}
             style={style}
             role={onClick ? 'button' : undefined}
@@ -85,10 +90,10 @@ export function HotKeys(&{
             onKeyDown={handleContentKeyDown}
         >
             @if (render !== undefined) {
-                {renderedContent[0]}
+                <>{renderedContent.value[0]}</>
             } @else {
                 <>
-                    @for (const key of renderedContent; index i) {
+                    @for (const key of renderedContent.value; index i) {
                         <span>
                             @if (i > 0) {
                                 <span class="lotus-hotkeys-split">+</span>

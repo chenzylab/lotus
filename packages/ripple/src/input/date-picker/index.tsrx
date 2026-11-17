@@ -1,4 +1,4 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     DatePickerFoundation,
     getMonthTable,
@@ -34,6 +34,7 @@ import { ScrollList } from '../../show/scroll-list/index.tsrx';
 import { ScrollItem, type ScrollListItemData } from '../../show/scroll-list/item.tsrx';
 import { TimeColumns } from '../time-picker/index.tsrx';
 import { IconCalendar, IconChevronLeft, IconChevronRight, IconDoubleChevronLeft, IconDoubleChevronRight } from '@lotus/icons';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type DatePickerType = PickerType;
 export type DatePickerSize = InputSize;
@@ -54,19 +55,19 @@ export interface DisabledTimeRulesDP {
 
 export interface DatePickerProps {
     type?: DatePickerType;
-    value?: DatePickerValue;
+    value?: MaybeTracked<DatePickerValue>;
     defaultValue?: DatePickerValue;
     defaultPickerValue?: Date | Date[];
     format?: string;
-    open?: boolean;
+    open?: MaybeTracked<boolean>;
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     disabledDate?: (date: Date, options?: DisabledDateOptions) => boolean;
     disabledTime?: (date: Date | Date[] | null, panelType?: PanelType) => DisabledTimeRulesDP | undefined;
     placeholder?: string;
     size?: DatePickerSize;
-    validateStatus?: DatePickerValidateStatus;
+    validateStatus?: MaybeTracked<DatePickerValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
     position?: FloatingPosition;
@@ -239,7 +240,14 @@ function toValueArray(value: DatePickerValue): Array<Date | null> {
 }
 
 interface NavigationProps {
-    monthText: string;
+    /** 必须传 `Tracked<string>` 容器本身而非解出的 `.value`——Navigation 左右
+     * 两个面板实例挂载后长期存在（切月不会重新挂载），`monthText` 依赖父组件
+     * `state` 后续持续变化，若传普通类型已挂载实例不会响应更新（真机复现：
+     * 点击"下个月"后日历网格正确翻页，但标题文本"2026年 9月"纹丝不动——
+     * MonthGrid 因为已改造成 Tracked props 能正确更新，Navigation 未改造
+     * 前仍卡在挂载时的初始值，同 `feedback_ripple_tracked_prop_must_pass_container`
+     * 记录的通用模式）。 */
+    monthText: Tracked<string>;
     onPrevYear: () => void;
     onPrevMonth: () => void;
     onNextMonth: () => void;
@@ -252,10 +260,10 @@ interface NavigationProps {
     /** RTL 模式下上/下月、上/下年箭头需要水平镜像（对齐 Semi 一手来源
      * semi-foundation/datePicker/rtl.scss 的 transform: scaleX(-1) 方案），
      * 由父组件读取 locale.dir 后传入，Navigation 自身不直接依赖 LocaleContext。 */
-    rtlIconStyle?: Record<string, any>;
+    rtlIconStyle?: MaybeTracked<Record<string, any> | undefined>;
 }
 
-function Navigation(&{
+function Navigation({
     monthText,
     onPrevYear,
     onPrevMonth,
@@ -272,7 +280,7 @@ function Navigation(&{
         <div class="lotus-date-picker-navigation">
             <IconButton icon={<IconDoubleChevronLeft style={rtlIconStyle} />} theme="borderless" size="small" onClick={onPrevYear} aria-label={prevYearLabel} />
             <IconButton icon={<IconChevronLeft style={rtlIconStyle} />} theme="borderless" size="small" onClick={onPrevMonth} aria-label={prevMonthLabel} />
-            <button type="button" class="lotus-date-picker-navigation-text" onClick={onHeaderClick}>{monthText}</button>
+            <button type="button" class="lotus-date-picker-navigation-text" onClick={onHeaderClick}>{monthText.value}</button>
             <IconButton icon={<IconChevronRight style={rtlIconStyle} />} theme="borderless" size="small" onClick={onNextMonth} aria-label={nextMonthLabel} />
             <IconButton icon={<IconDoubleChevronRight style={rtlIconStyle} />} theme="borderless" size="small" onClick={onNextYear} aria-label={nextYearLabel} />
         </div>
@@ -304,17 +312,24 @@ function Navigation(&{
 }
 
 interface MonthGridProps {
-    pickerDate: Date;
+    /** `pickerDate`/`selected`/`rangeStart`/`rangeEnd`/`offsetRangeStart`/
+     * `offsetRangeEnd`/`rangeInputFocus`/`weekdayLabels`/`selectedDate` 必须
+     * 传 `Tracked<T>` 容器本身而非解出的 `.value`——MonthGrid 左右两个面板
+     * 实例挂载后长期存在（切月/hover 不会重新挂载），这些字段依赖父组件
+     * `state`/`offsetRangeStart`/`offsetRangeEnd` 后续持续变化，若传普通类型
+     * 已挂载实例不会响应更新（同 `feedback_ripple_tracked_prop_must_pass_container`
+     * 记录的 TreeSelect 案例）。 */
+    pickerDate: Tracked<Date>;
     weekStartsOn: WeekStartNumber;
-    selected: Set<string>;
-    rangeStart: string;
-    rangeEnd: string;
+    selected: Tracked<Set<string>>;
+    rangeStart: Tracked<string>;
+    rangeEnd: Tracked<string>;
     isRange: boolean;
-    offsetRangeStart: string;
-    offsetRangeEnd: string;
-    rangeInputFocus: 'rangeStart' | 'rangeEnd' | false;
+    offsetRangeStart: Tracked<string>;
+    offsetRangeEnd: Tracked<string>;
+    rangeInputFocus: Tracked<'rangeStart' | 'rangeEnd' | false>;
     disabledDate?: (date: Date, options?: DisabledDateOptions) => boolean;
-    weekdayLabels: string[];
+    weekdayLabels: Tracked<string[]>;
     onDayClick: (fullDate: string) => void;
     /** hover 某个日期格时触发，用于 startDateOffset/endDateOffset 场景下
      * 联动顶层 state.offsetRangeStart/offsetRangeEnd 计算预览区间。 */
@@ -325,7 +340,7 @@ interface MonthGridProps {
      * （对齐 Semi renderFullDate）。 */
     renderFullDate?: (dayNumber: number | string, fullDate: string, selectedDate: Date[]) => any;
     /** 当前完整选中日期数组，透传给 renderFullDate（对齐 Semi）。 */
-    selectedDate?: Date[];
+    selectedDate?: Tracked<Date[]>;
 }
 
 /**
@@ -338,7 +353,7 @@ interface MonthGridProps {
  * hover 预览态本身只需要影响"当前鼠标所在这一侧面板"，本就没有必要经过顶层
  * 状态往返，改成局部 state 后重渲染范围收窄到本面板自身，问题消失。
  */
-function MonthGrid(&{
+function MonthGrid({
     pickerDate,
     weekStartsOn,
     selected,
@@ -354,25 +369,25 @@ function MonthGrid(&{
     onDayHover,
     renderDate,
     renderFullDate,
-    selectedDate = [],
+    selectedDate,
 }: MonthGridProps) @{
-    let &[table] = track(() => getMonthTable(pickerDate, weekStartsOn));
-    let &[todayText] = track<string>(() => getTodayText());
-    let &[hoverDay] = track<string>('');
+    const table = track(() => getMonthTable(pickerDate.value, weekStartsOn));
+    const todayText = track<string>(() => getTodayText());
+    const hoverDay = track<string>('');
 
     function dayClass(day: MonthDayInfo): string {
         if (!day.fullDate) return 'lotus-date-picker-day lotus-date-picker-day-empty';
         const status = getDayStatus({
             fullDate: day.fullDate,
-            todayText,
-            selected,
+            todayText: todayText.value,
+            selected: selected.value,
             disabledDate,
-            rangeStart,
-            rangeEnd,
-            hoverDay,
-            offsetRangeStart,
-            offsetRangeEnd,
-            rangeInputFocus,
+            rangeStart: rangeStart.value,
+            rangeEnd: rangeEnd.value,
+            hoverDay: hoverDay.value,
+            offsetRangeStart: offsetRangeStart.value,
+            offsetRangeEnd: offsetRangeEnd.value,
+            rangeInputFocus: rangeInputFocus.value,
         });
         return [
             'lotus-date-picker-day',
@@ -400,7 +415,7 @@ function MonthGrid(&{
     // mousedown 命中的是父级容器而非格子本身）。事件委托只在容器上绑一次
     // 稳定引用，从根源上不受任何子级重渲染影响。
     function findDayInfo(fullDate: string): MonthDayInfo | undefined {
-        for (const week of table.weeks) {
+        for (const week of untrack(() => table.value).weeks) {
             for (const day of week) {
                 if (day.fullDate === fullDate) return day;
             }
@@ -416,15 +431,15 @@ function MonthGrid(&{
         if (!day) return;
         const status = getDayStatus({
             fullDate: day.fullDate,
-            todayText,
-            selected,
+            todayText: untrack(() => todayText.value),
+            selected: untrack(() => selected.value),
             disabledDate,
-            rangeStart,
-            rangeEnd,
-            hoverDay,
-            offsetRangeStart,
-            offsetRangeEnd,
-            rangeInputFocus,
+            rangeStart: untrack(() => rangeStart.value),
+            rangeEnd: untrack(() => rangeEnd.value),
+            hoverDay: untrack(() => hoverDay.value),
+            offsetRangeStart: untrack(() => offsetRangeStart.value),
+            offsetRangeEnd: untrack(() => offsetRangeEnd.value),
+            rangeInputFocus: untrack(() => rangeInputFocus.value),
         });
         if (status.isDisabled) return;
         onDayClick(day.fullDate);
@@ -435,19 +450,19 @@ function MonthGrid(&{
         const target = (event.target as HTMLElement).closest('[data-fulldate]') as HTMLElement | null;
         const fullDate = target?.dataset.fulldate;
         if (!fullDate) return;
-        hoverDay = fullDate;
+        untrack(() => { hoverDay.value = fullDate; });
         onDayHover?.(fullDate);
     }
 
     <>
         <div class="lotus-date-picker-month">
             <div class="lotus-date-picker-weekdays">
-                @for (const w of weekdayLabels; index i) {
+                @for (const w of weekdayLabels.value; index i) {
                     <div class="lotus-date-picker-weekday">{w}</div>
                 }
             </div>
             <div class="lotus-date-picker-weeks" onClick={handleGridClick} onMouseOver={handleGridMouseOver}>
-                @for (const week of table.weeks; index wi) {
+                @for (const week of table.value.weeks; index wi) {
                     <div class="lotus-date-picker-week">
                         @for (const day of week; index di; key day.dayNumberFull || day.fullDate) {
                             <div
@@ -456,7 +471,7 @@ function MonthGrid(&{
                                 class={dayClass(day)}
                                 data-fulldate={day.fullDate || undefined}
                             >
-                                {(day.fullDate && renderFullDate) ? renderFullDate(day.dayNumber, day.fullDate, selectedDate) : (day.fullDate && renderDate) ? renderDate(day.dayNumber, day.fullDate) : day.dayNumber}
+                                {(day.fullDate && renderFullDate) ? renderFullDate(day.dayNumber, day.fullDate, selectedDate?.value ?? []) : (day.fullDate && renderDate) ? renderDate(day.dayNumber, day.fullDate) : day.dayNumber}
                             </div>
                         }
                     </div>
@@ -549,10 +564,10 @@ function MonthGrid(&{
 }
 
 interface YearMonthWheelProps {
-    years: Array<{ value: number; disabled: boolean }>;
-    months: Array<{ value: number; disabled: boolean }>;
-    selectedYear: number;
-    selectedMonth: number;
+    years: MaybeTracked<Array<{ value: number; disabled: boolean }>>;
+    months: MaybeTracked<Array<{ value: number; disabled: boolean }>>;
+    selectedYear: MaybeTracked<number>;
+    selectedMonth: MaybeTracked<number>;
     monthLabels: string[];
     showMonth: boolean;
     onSelectYear: (year: number) => void;
@@ -563,10 +578,10 @@ interface YearMonthWheelProps {
     monthLabel: string;
     /** "返回"箭头是方向性图标，RTL 下语义镜像（LTR 指向左表示返回，RTL
      * 下阅读顺序反转，返回箭头应指向右）。 */
-    rtlIconStyle?: Record<string, any>;
+    rtlIconStyle?: MaybeTracked<Record<string, any> | undefined>;
 }
 
-function YearMonthWheel(&{
+function YearMonthWheel({
     years,
     months,
     selectedYear,
@@ -581,10 +596,10 @@ function YearMonthWheel(&{
     monthLabel,
     rtlIconStyle,
 }: YearMonthWheelProps) @{
-    let &[yearList] = track<ScrollListItemData<number>[]>(() => years.map((y) => ({ value: y.value, text: `${y.value}`, disabled: y.disabled })));
-    let &[monthList] = track<ScrollListItemData<number>[]>(() => months.map((m) => ({ value: m.value, text: monthLabels[m.value - 1] ?? `${m.value}`, disabled: m.disabled })));
-    let &[yearIndex] = track<number>(() => years.findIndex((y) => y.value === selectedYear));
-    let &[monthIndex] = track<number>(() => months.findIndex((m) => m.value === selectedMonth));
+    const yearList = track<ScrollListItemData<number>[]>(() => resolveProp(years).map((y) => ({ value: y.value, text: `${y.value}`, disabled: y.disabled })));
+    const monthList = track<ScrollListItemData<number>[]>(() => resolveProp(months).map((m) => ({ value: m.value, text: monthLabels[m.value - 1] ?? `${m.value}`, disabled: m.disabled })));
+    const yearIndex = track<number>(() => { const y = resolveProp(selectedYear); return resolveProp(years).findIndex((item) => item.value === y); });
+    const monthIndex = track<number>(() => { const m = resolveProp(selectedMonth); return resolveProp(months).findIndex((item) => item.value === m); });
 
     <>
         <div class="lotus-date-picker-yam">
@@ -613,21 +628,21 @@ function YearMonthWheel(&{
  * 状态机完整移植自参考实现（对齐 Semi 多协作 Foundation 的合集），合并为单一
  * DatePickerFoundation。dateTime 系列复用 TimePicker 拆出的 TimeColumns 时间列。
  */
-export function DatePicker(&{
+export function DatePicker({
     type = 'date',
-    value,
+    value: valueProp,
     defaultValue,
     defaultPickerValue,
     format,
-    open,
+    open: openProp,
     defaultOpen = false,
     onOpenChange,
-    disabled = false,
+    disabled: disabledProp = false,
     disabledDate,
     disabledTime,
     placeholder,
     size = 'default',
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = true,
     position = 'bottomLeft',
@@ -698,21 +713,25 @@ export function DatePicker(&{
     style,
     class: className,
 }: DatePickerProps) @{
+    const value = track(() => resolveProp(valueProp));
+    const open = track(() => resolveProp(openProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
     const configTracked = ConfigContext.get();
-    let &[effTimeZone] = track(() => timeZone ?? configTracked?.value.timeZone);
-    let &[tzValue] = track<DatePickerValue>(() => applyTimeZoneIn((value ?? null) as DatePickerValue, effTimeZone));
-    let &[tzDefaultValue] = track<DatePickerValue>(() => applyTimeZoneIn((defaultValue ?? null) as DatePickerValue, effTimeZone));
+    const effTimeZone = track(() => timeZone ?? configTracked?.value.timeZone);
+    const tzValue = track<DatePickerValue>(() => applyTimeZoneIn((value.value ?? null) as DatePickerValue, effTimeZone.value));
+    const tzDefaultValue = track<DatePickerValue>(() => applyTimeZoneIn((defaultValue ?? null) as DatePickerValue, effTimeZone.value));
 
     // 上/下月、上/下年箭头是方向性图标，RTL 下需要水平镜像（对齐 Semi
     // 一手来源 semi-foundation/datePicker/rtl.scss 的 scaleX(-1) 方案）。
-    let &[rtlIconStyle] = track<Record<string, any> | undefined>(() => (locale.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
+    const rtlIconStyle = track<Record<string, any> | undefined>(() => (locale.value.dir === 'rtl' ? { transform: 'scaleX(-1)' } : undefined));
 
     const isRange = isRangeType(type);
     const isDateTime = isDateTimeType(type);
     const isYearOrMonth = isYearOrMonthType(type);
-    const isControlled = value !== undefined;
+    const isControlled = valueProp !== undefined;
     const effectiveNeedConfirm = needConfirm && isDateTime;
 
     function toRangePair(v: DatePickerValue): RangeValue {
@@ -721,7 +740,7 @@ export function DatePicker(&{
     }
 
     function initialSingle(): Date | Date[] | null {
-        const dv = untrack(() => (isControlled ? tzValue : tzDefaultValue)) as Date | Date[] | null | undefined;
+        const dv = untrack(() => (isControlled ? tzValue.value : tzDefaultValue.value)) as Date | Date[] | null | undefined;
         if (multiple) {
             if (Array.isArray(dv)) return dv;
             if (dv instanceof Date) return [dv];
@@ -731,10 +750,10 @@ export function DatePicker(&{
         return (dv as Date | null) ?? null;
     }
 
-    let &[state] = track<DatePickerState>({
+    const state = track<DatePickerState>({
         value: isRange ? null : initialSingle(),
-        rangeValue: isRange ? toRangePair(untrack(() => (isControlled ? tzValue : tzDefaultValue)) ?? null) : [null, null],
-        visible: open ?? defaultOpen,
+        rangeValue: isRange ? toRangePair(untrack(() => (isControlled ? tzValue.value : tzDefaultValue.value)) ?? null) : [null, null],
+        visible: untrack(() => open.value) ?? defaultOpen,
         cachedValue: null,
         cachedRange: null,
         selected: new Set<string>(),
@@ -763,49 +782,57 @@ export function DatePicker(&{
 
     const foundation = new DatePickerFoundation(
         {
-            getState: () => untrack(() => state),
-            setState: (patch: Partial<DatePickerState>) => { state = { ...untrack(() => state), ...patch }; },
+            getState: () => untrack(() => state.value),
+            setState: (patch: Partial<DatePickerState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
         },
         foundationOpts,
     );
 
     untrack(() => {
         foundation.initPanels(defaultPickerValue);
-        const dv = isControlled ? tzValue : tzDefaultValue;
+        const dv = isControlled ? tzValue.value : tzDefaultValue.value;
         if (isYearOrMonth) foundation.initYearMonth(dv ?? null);
         else if (isRange) foundation.syncPanelsFromRangeValue(toRangePair(dv ?? null));
-        else foundation.syncSelectedFromValue(initialSingle());
+        else {
+            const v = initialSingle();
+            foundation.syncSelectedFromValue(v);
+            // 对齐 Semi _initDatePickerFromValue：面板定位到值所在月份（显式 defaultPickerValue 优先）
+            const base = Array.isArray(v) ? v[0] : v;
+            if (base && defaultPickerValue === undefined) foundation.syncPanelToBase(base);
+        }
     });
 
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value === undefined) return;
-        const dv = tzValue;
-        untrack(() => { hasBeenControlled = true; });
+        if (value.value === undefined) return;
+        const dv = tzValue.value;
+        untrack(() => { hasBeenControlled.value = true; });
         if (isRange) {
             const pair = toRangePair(dv);
-            untrack(() => { state = { ...state, rangeValue: pair }; foundation.syncPanelsFromRangeValue(pair); if (insetInput) foundation.syncInsetInputFromValue(pair); });
+            untrack(() => { state.value = { ...state.value, rangeValue: pair }; foundation.syncPanelsFromRangeValue(pair); if (insetInput) foundation.syncInsetInputFromValue(pair); });
         } else if (isYearOrMonth) {
             untrack(() => { foundation.initYearMonth(dv); });
         } else {
             const v = multiple ? ((Array.isArray(dv) ? dv : []) as Date[]) : ((Array.isArray(dv) ? dv[0] : dv) as Date | null);
-            untrack(() => { state = { ...state, value: v }; foundation.syncSelectedFromValue(v); if (insetInput) foundation.syncInsetInputFromValue(Array.isArray(v) ? v : [v]); });
+            const base = Array.isArray(v) ? v[0] : v;
+            untrack(() => { state.value = { ...state.value, value: v }; foundation.syncSelectedFromValue(v); if (base) foundation.syncPanelToBase(base); if (insetInput) foundation.syncInsetInputFromValue(Array.isArray(v) ? v : [v]); });
         }
     });
 
     effect(() => {
-        if (open !== undefined) untrack(() => { state = { ...state, visible: open }; });
+        const nextOpen = open.value;
+        if (nextOpen !== undefined) untrack(() => { state.value = { ...state.value, visible: nextOpen }; });
     });
 
-    let &[rootNode] = track<HTMLElement | null>(null);
-    let &[panelNode] = track<HTMLElement | null>(null);
+    const rootNode = track<HTMLElement | null>(null);
+    const panelNode = track<HTMLElement | null>(null);
     let inputApi: { focus: (options?: { preventScroll?: boolean }) => void; blur: () => void } | null = null;
 
     // 挂载后自动聚焦触发器（对齐 Semi autoFocus）。range 类型且面板默认展开时
     // Semi 会隐式推导 autoFocus=true，lotus 不做这层隐式推导（同 TimePicker
     // focusOnOpen 的既有取舍），由调用方显式传 autoFocus。
     effect(() => {
-        if (!autoFocus || disabled) return;
+        if (!autoFocus || disabled.value) return;
         untrack(() => {
             inputApi?.focus(preventScroll !== undefined ? { preventScroll } : undefined);
         });
@@ -828,7 +855,7 @@ export function DatePicker(&{
             else onChange(emptyValue, emptyDateString);
             return;
         }
-        const outValue = applyTimeZoneOut(notifyValue as DatePickerValue, untrack(() => effTimeZone));
+        const outValue = applyTimeZoneOut(notifyValue as DatePickerValue, untrack(() => effTimeZone.value));
         const token = foundation.getValidDateFormat();
         const arr = Array.isArray(outValue) ? (outValue as Array<Date | null>) : [outValue as Date | null];
         const strs = arr.filter((d): d is Date => !!d).map((d) => foundation.localeFormat(d, token));
@@ -841,10 +868,10 @@ export function DatePicker(&{
     }
 
     function handleTriggerClick() {
-        if (disabled) return;
-        if (untrack(() => state).visible) return;
+        if (disabled.value) return;
+        if (untrack(() => state.value).visible) return;
         if (insetInput) {
-            const s = untrack(() => state);
+            const s = untrack(() => state.value);
             foundation.syncInsetInputFromValue(isRange ? s.rangeValue : (Array.isArray(s.value) ? s.value : [s.value]));
         }
         foundation.open();
@@ -852,7 +879,7 @@ export function DatePicker(&{
     }
 
     function closePanel() {
-        if (!untrack(() => state).visible) return;
+        if (!untrack(() => state.value).visible) return;
         foundation.close();
         notifyOpenChange(false);
     }
@@ -865,7 +892,7 @@ export function DatePicker(&{
     function maybeAutoClose() {
         if (effectiveNeedConfirm || isDateTime) return;
         if (isRange) {
-            const s = untrack(() => state);
+            const s = untrack(() => state.value);
             if (s.rangeStart && s.rangeEnd) closePanel();
         } else if (!multiple) {
             closePanel();
@@ -885,13 +912,15 @@ export function DatePicker(&{
     // 完全绕开顶层 state，hover 时只有这两个变量对应的窄依赖范围
     // （MonthGrid 的这两个 prop 表达式）重新求值，不连带其它 state 字段的
     // 读取者一起重跑，日期格 DOM 节点在 hover 前后保持同一对象。
-    let &[offsetRangeStart] = track<string>('');
-    let &[offsetRangeEnd] = track<string>('');
+    const offsetRangeStart = track<string>('');
+    const offsetRangeEnd = track<string>('');
 
     function handleDayHover(fullDate: string) {
         if (!isRange || !startDateOffset && !endDateOffset) return;
-        offsetRangeStart = getFullDateOffset(startDateOffset, fullDate);
-        offsetRangeEnd = getFullDateOffset(endDateOffset, fullDate);
+        untrack(() => {
+            offsetRangeStart.value = getFullDateOffset(startDateOffset, fullDate);
+            offsetRangeEnd.value = getFullDateOffset(endDateOffset, fullDate);
+        });
     }
 
     // 拆成两个具名函数（而非在 JSX 里写 `onDayClick={(fd) => handleDayClick(fd, 'left')}`
@@ -921,7 +950,7 @@ export function DatePicker(&{
     }
 
     function handleTimeSelect(panelType: PanelType, h: number, m: number, s: number) {
-        const panel = panelType === 'right' ? untrack(() => state).monthRight : untrack(() => state).monthLeft;
+        const panel = panelType === 'right' ? untrack(() => state.value).monthRight : untrack(() => state.value).monthLeft;
         const base = new Date(panel.showDate);
         base.setHours(h, m, s, 0);
         const result = foundation.handleTimeChange(panelType, base.getTime(), isControlled, effectiveNeedConfirm);
@@ -931,8 +960,8 @@ export function DatePicker(&{
     function resolveDisabledTimeRules(panelType: PanelType): DisabledTimeRulesDP | undefined {
         if (!disabledTime) return undefined;
         const currentValue = isRange
-            ? untrack(() => state).rangeValue.filter((d): d is Date => d != null)
-            : (untrack(() => state).value as Date | Date[] | null);
+            ? untrack(() => state.value).rangeValue.filter((d): d is Date => d != null)
+            : (untrack(() => state.value).value as Date | Date[] | null);
         return disabledTime(currentValue, panelType);
     }
 
@@ -967,13 +996,13 @@ export function DatePicker(&{
     function handleConfirm() {
         const result = foundation.commitCached(isControlled);
         if (result.shouldNotify) emit(result.notifyValue);
-        onConfirm?.(applyTimeZoneOut(result.notifyValue as DatePickerValue, untrack(() => effTimeZone)));
+        onConfirm?.(applyTimeZoneOut(result.notifyValue as DatePickerValue, untrack(() => effTimeZone.value)));
         closePanel();
     }
 
     function handleCancel() {
         foundation.clearCached();
-        onCancel?.();
+        if (onCancel) onCancel();
         closePanel();
     }
 
@@ -1027,7 +1056,7 @@ export function DatePicker(&{
             // date/dateRange/dateTime/dateTimeRange：YAM 只是"跳转日历游标"的导航
             // 辅助入口（对齐 Navigation 点标题 drill-down），选完年月要跳回日历网格
             // 定位到该年月，不能停留在滚轮视图——否则用户点了年月却回不去选日。
-            const s = untrack(() => state);
+            const s = untrack(() => state.value);
             const y = s.yamYear[panelType];
             const target = new Date(y, month - 1, 1);
             foundation.toYearMonth(panelType, target);
@@ -1048,11 +1077,11 @@ export function DatePicker(&{
 
     effect(() => {
         const handleDocumentMouseDown = (event: MouseEvent) => {
-            if (!untrack(() => state).visible) return;
+            if (!untrack(() => state.value).visible) return;
             if (!(event.target instanceof Node)) return;
-            const root = untrack(() => rootNode);
+            const root = untrack(() => rootNode.value);
             if (root?.contains(event.target)) return;
-            const panel = untrack(() => panelNode);
+            const panel = untrack(() => panelNode.value);
             if (panel?.contains(event.target)) return;
             closePanel();
         };
@@ -1066,50 +1095,50 @@ export function DatePicker(&{
         if (typeof window === 'undefined') return;
         const handleKeyDown = (event: KeyboardEvent) => {
             if (event.key !== 'Escape') return;
-            if (!untrack(() => state).visible) return;
+            if (!untrack(() => state.value).visible) return;
             closePanel();
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     });
 
-    let &[displayValue] = track<string>(() => {
+    const displayValue = track<string>(() => {
         if (isRange) return '';
-        const v = state.cachedValue ?? state.value;
+        const v = state.value.cachedValue ?? state.value.value;
         return foundation.formatShowText(v);
     });
 
-    let &[rangeLeftValue] = track<string>(() => {
-        const [s] = state.cachedRange ?? state.rangeValue;
+    const rangeLeftValue = track<string>(() => {
+        const [s] = state.value.cachedRange ?? state.value.rangeValue;
         return s ? foundation.localeFormat(s, foundation.getValidDateFormat()) : '';
     });
-    let &[rangeRightValue] = track<string>(() => {
-        const [, e] = state.cachedRange ?? state.rangeValue;
+    const rangeRightValue = track<string>(() => {
+        const [, e] = state.value.cachedRange ?? state.value.rangeValue;
         return e ? foundation.localeFormat(e, foundation.getValidDateFormat()) : '';
     });
 
-    let &[weekdayLabels] = track<string[]>(() => {
+    const weekdayLabels = track<string[]>(() => {
         const order = getDayOfWeek(weekStartsOn);
-        const map: Record<string, string> = { Sun: locale.DatePicker.weeks[0], Mon: locale.DatePicker.weeks[1], Tue: locale.DatePicker.weeks[2], Wed: locale.DatePicker.weeks[3], Thu: locale.DatePicker.weeks[4], Fri: locale.DatePicker.weeks[5], Sat: locale.DatePicker.weeks[6] };
+        const map: Record<string, string> = { Sun: locale.value.DatePicker.weeks[0], Mon: locale.value.DatePicker.weeks[1], Tue: locale.value.DatePicker.weeks[2], Wed: locale.value.DatePicker.weeks[3], Thu: locale.value.DatePicker.weeks[4], Fri: locale.value.DatePicker.weeks[5], Sat: locale.value.DatePicker.weeks[6] };
         return order.map((k) => map[k] ?? k);
     });
 
-    let &[effPlaceholder] = track<string>(() => placeholder ?? locale.DatePicker.placeholder[type]);
+    const effPlaceholder = track<string>(() => placeholder ?? locale.value.DatePicker.placeholder[type]);
 
-    let &[insetInputPlaceholders] = track<{ datePlaceholder: string; timePlaceholder: string }>(() => foundation.getInsetInputPlaceholder());
+    const insetInputPlaceholders = track<{ datePlaceholder: string; timePlaceholder: string }>(() => foundation.getInsetInputPlaceholder());
 
     /** renderFullDate 需要的当前完整选中日期数组（对齐 Semi selectedDate 参数）。 */
-    let &[selectedDateArray] = track<Date[]>(() => {
-        if (isRange) return (state.cachedRange ?? state.rangeValue).filter((d): d is Date => d != null);
-        const v = state.cachedValue ?? state.value;
+    const selectedDateArray = track<Date[]>(() => {
+        if (isRange) return (state.value.cachedRange ?? state.value.rangeValue).filter((d): d is Date => d != null);
+        const v = state.value.cachedValue ?? state.value.value;
         return Array.isArray(v) ? v.filter((d): d is Date => d != null) : (v ? [v] : []);
     });
 
-    let &[classes] = track<string>(() =>
-        ['lotus-date-picker', disabled ? 'lotus-date-picker-disabled' : '', className ?? ''].filter(Boolean).join(' '),
+    const classes = track<string>(() =>
+        ['lotus-date-picker', disabled.value ? 'lotus-date-picker-disabled' : '', className ?? ''].filter(Boolean).join(' '),
     );
 
-    let &[panelClasses] = track<string>(() =>
+    const panelClasses = track<string>(() =>
         ['lotus-date-picker-panel', density === 'compact' ? 'lotus-date-picker-panel-compact' : '', dropdownClassName ?? ''].filter(Boolean).join(' '),
     );
 
@@ -1126,32 +1155,34 @@ export function DatePicker(&{
         return undefined;
     }
 
+    const isVisible = track<boolean>(() => state.value.visible);
+
     function yamProps(panelType: PanelType) {
         const showMonth = type !== 'year';
-        const years = foundation.yearList(panelType, startYear, endYear, disabledDate ? (d: Date) => disabledDate(d) : undefined);
-        const months = foundation.monthList(panelType, disabledDate ? (d: Date) => disabledDate(d) : undefined);
+        const disabledFn = disabledDate ? (d: Date) => disabledDate(d) : undefined;
         return {
-            years,
-            months,
-            selectedYear: state.yamYear[panelType],
-            selectedMonth: state.yamMonth[panelType],
-            monthLabels: locale.DatePicker.months,
+            // 年月滚轮常驻挂载，数据/选中项须传 track 容器，否则子组件只拿到挂载时快照
+            years: track(() => { void state.value.yamYear[panelType]; return foundation.yearList(panelType, startYear, endYear, disabledFn); }),
+            months: track(() => { void state.value.yamYear[panelType]; return foundation.monthList(panelType, disabledFn); }),
+            selectedYear: track(() => state.value.yamYear[panelType]),
+            selectedMonth: track(() => state.value.yamMonth[panelType]),
+            monthLabels: locale.value.DatePicker.months,
             showMonth,
             onSelectYear: (y: number) => handleYamSelectYear(panelType, y),
             onSelectMonth: (m: number) => handleYamSelectMonth(panelType, m),
             onBack: () => { if (!isYearOrMonth) foundation.showDatePanel(panelType); },
-            backLabel: locale.DatePicker.cancel,
-            yearLabel: locale.DatePicker.months[0],
-            monthLabel: locale.DatePicker.months[0],
+            backLabel: locale.value.DatePicker.cancel,
+            yearLabel: locale.value.DatePicker.months[0],
+            monthLabel: locale.value.DatePicker.months[0],
             rtlIconStyle,
         };
     }
 
     <>
-        <div class={classes} style={style} ref={(node: HTMLElement) => { rootNode = node; }}>
+        <div class={classes.value} style={style} ref={(node: HTMLElement) => { rootNode.value = node; }}>
             <Popover
                 trigger="custom"
-                visible={state.visible}
+                visible={isVisible}
                 position={position}
                 spacing={dropdownMargin ?? spacing ?? 4}
                 closeOnEsc={false}
@@ -1162,7 +1193,7 @@ export function DatePicker(&{
                 stopPropagation={stopPropagation}
                 onClickOutSide={onClickOutSide}
                 content={
-                    <div class={panelClasses} data-type={type} style={dropdownStyle} ref={(node: HTMLElement) => { panelNode = node; }}>
+                    <div class={panelClasses.value} data-type={type} style={dropdownStyle} ref={(node: HTMLElement) => { panelNode.value = node; }}>
                         <div class="lotus-date-picker-container">
                         @if (leftSlot) {
                             <div class="lotus-date-picker-left-slot">{leftSlot}</div>
@@ -1174,15 +1205,15 @@ export function DatePicker(&{
                         @if (insetInput && !isYearOrMonth) {
                             <div class="lotus-date-picker-inset-input-wrapper">
                                 <Input
-                                    value={state.insetInputValue.monthLeft.dateInput}
-                                    placeholder={insetInputPlaceholders.datePlaceholder}
+                                    value={track(() => state.value.insetInputValue.monthLeft.dateInput)}
+                                    placeholder={insetInputPlaceholders.value.datePlaceholder}
                                     onChange={(v: string) => handleInsetInputPartChange('monthLeft.dateInput', v)}
                                 />
                                 @if (isDateTime) {
                                     <Input
-                                        value={state.insetInputValue.monthLeft.timeInput}
-                                        disabled={!state.insetInputValue.monthLeft.dateInput}
-                                        placeholder={insetInputPlaceholders.timePlaceholder}
+                                        value={track(() => state.value.insetInputValue.monthLeft.timeInput)}
+                                        disabled={track(() => !state.value.insetInputValue.monthLeft.dateInput)}
+                                        placeholder={insetInputPlaceholders.value.timePlaceholder}
                                         onChange={(v: string) => handleInsetInputPartChange('monthLeft.timeInput', v)}
                                     />
                                 }
@@ -1190,15 +1221,15 @@ export function DatePicker(&{
                                     <>
                                         <span class="lotus-date-picker-inset-input-separator">{rangeSeparator}</span>
                                         <Input
-                                            value={state.insetInputValue.monthRight.dateInput}
-                                            placeholder={insetInputPlaceholders.datePlaceholder}
+                                            value={track(() => state.value.insetInputValue.monthRight.dateInput)}
+                                            placeholder={insetInputPlaceholders.value.datePlaceholder}
                                             onChange={(v: string) => handleInsetInputPartChange('monthRight.dateInput', v)}
                                         />
                                         @if (isDateTime) {
                                             <Input
-                                                value={state.insetInputValue.monthRight.timeInput}
-                                                disabled={!state.insetInputValue.monthRight.dateInput}
-                                                placeholder={insetInputPlaceholders.timePlaceholder}
+                                                value={track(() => state.value.insetInputValue.monthRight.timeInput)}
+                                                disabled={track(() => !state.value.insetInputValue.monthRight.dateInput)}
+                                                placeholder={insetInputPlaceholders.value.timePlaceholder}
                                                 onChange={(v: string) => handleInsetInputPartChange('monthRight.timeInput', v)}
                                             />
                                         }
@@ -1215,7 +1246,7 @@ export function DatePicker(&{
                                             <YearMonthWheel {...yamProps('right')} />
                                         </div>
                                         <div class="lotus-date-picker-yam-footer">
-                                            <Button theme="solid" onClick={handleYamConfirmRange}>{locale.DatePicker.confirm}</Button>
+                                            <Button theme="solid" onClick={handleYamConfirmRange}>{locale.value.DatePicker.confirm}</Button>
                                         </div>
                                     </>
                                 } @else {
@@ -1241,11 +1272,11 @@ export function DatePicker(&{
                                     }
                                     <div class="lotus-date-picker-panels">
                                         <div class="lotus-date-picker-single-panel">
-                                            @if (state.monthLeft.isYearPickerOpen) {
+                                            @if (state.value.monthLeft.isYearPickerOpen) {
                                                 <YearMonthWheel {...yamProps('left')} />
-                                            } @else if (state.monthLeft.isTimePickerOpen) {
+                                            } @else if (state.value.monthLeft.isTimePickerOpen) {
                                                 <TimeColumns
-                                                    date={state.monthLeft.showDate}
+                                                    date={track(() => state.value.monthLeft.showDate)}
                                                     format="HH:mm:ss"
                                                     use12Hours={effUse12Hours}
                                                     hourStep={effHourStep}
@@ -1255,42 +1286,42 @@ export function DatePicker(&{
                                                     disabledHours={resolveTimeColumnDisabledHours('left')}
                                                     disabledMinutes={resolveTimeColumnDisabledMinutes('left')}
                                                     disabledSeconds={resolveTimeColumnDisabledSeconds('left')}
-                                                    hourLabel={locale.TimePicker.hourLabel}
-                                                    minuteLabel={locale.TimePicker.minuteLabel}
-                                                    secondLabel={locale.TimePicker.secondLabel}
-                                                    hourUnit={locale.TimePicker.hour}
-                                                    minuteUnit={locale.TimePicker.minute}
-                                                    secondUnit={locale.TimePicker.second}
-                                                    amText={locale.TimePicker.AM}
-                                                    pmText={locale.TimePicker.PM}
-                                                    triggerLabel={locale.TimePicker.hourLabel}
+                                                    hourLabel={locale.value.TimePicker.hourLabel}
+                                                    minuteLabel={locale.value.TimePicker.minuteLabel}
+                                                    secondLabel={locale.value.TimePicker.secondLabel}
+                                                    hourUnit={locale.value.TimePicker.hour}
+                                                    minuteUnit={locale.value.TimePicker.minute}
+                                                    secondUnit={locale.value.TimePicker.second}
+                                                    amText={locale.value.TimePicker.AM}
+                                                    pmText={locale.value.TimePicker.PM}
+                                                    triggerLabel={locale.value.TimePicker.hourLabel}
                                                     onSelect={(h, m, s) => handleTimeSelect('left', h, m, s)}
                                                 />
                                             } @else {
                                                 <>
                                                     <Navigation
-                                                        monthText={locale.DatePicker.monthText(state.monthLeft.pickerDate.getFullYear(), state.monthLeft.pickerDate.getMonth() + 1)}
+                                                        monthText={track(() => locale.value.DatePicker.monthText(state.value.monthLeft.pickerDate.getFullYear(), state.value.monthLeft.pickerDate.getMonth() + 1))}
                                                         onPrevYear={() => switchMonth('prevYear', 'left')}
                                                         onPrevMonth={() => switchMonth('prevMonth', 'left')}
                                                         onNextMonth={() => switchMonth('nextMonth', 'left')}
                                                         onNextYear={() => switchMonth('nextYear', 'left')}
-                                                        onHeaderClick={() => { foundation.initYearMonth(state.monthLeft.pickerDate); foundation.showYearPicker('left'); }}
-                                                        prevYearLabel={locale.DatePicker.prevYearLabel}
-                                                        prevMonthLabel={locale.DatePicker.prevMonthLabel}
-                                                        nextMonthLabel={locale.DatePicker.nextMonthLabel}
-                                                        nextYearLabel={locale.DatePicker.nextYearLabel}
+                                                        onHeaderClick={() => { foundation.initYearMonth(state.value.monthLeft.pickerDate); foundation.showYearPicker('left'); }}
+                                                        prevYearLabel={locale.value.DatePicker.prevYearLabel}
+                                                        prevMonthLabel={locale.value.DatePicker.prevMonthLabel}
+                                                        nextMonthLabel={locale.value.DatePicker.nextMonthLabel}
+                                                        nextYearLabel={locale.value.DatePicker.nextYearLabel}
                                                         rtlIconStyle={rtlIconStyle}
                                                     />
                                                     <MonthGrid
-                                                        pickerDate={state.monthLeft.pickerDate}
+                                                        pickerDate={track(() => state.value.monthLeft.pickerDate)}
                                                         weekStartsOn={weekStartsOn}
-                                                        selected={state.selected}
-                                                        rangeStart={state.rangeStart}
-                                                        rangeEnd={state.rangeEnd}
+                                                        selected={track(() => state.value.selected)}
+                                                        rangeStart={track(() => state.value.rangeStart)}
+                                                        rangeEnd={track(() => state.value.rangeEnd)}
                                                         isRange={isRange}
                                                         offsetRangeStart={offsetRangeStart}
                                                         offsetRangeEnd={offsetRangeEnd}
-                                                        rangeInputFocus={state.rangeInputFocus}
+                                                        rangeInputFocus={track(() => state.value.rangeInputFocus)}
                                                         disabledDate={disabledDate ? panelDisabledDate : undefined}
                                                         weekdayLabels={weekdayLabels}
                                                         onDayClick={handleDayClickLeft}
@@ -1301,13 +1332,13 @@ export function DatePicker(&{
                                                     />
                                                     @if (isDateTime) {
                                                         <div class="lotus-date-picker-switch">
-                                                            <button type="button" class="lotus-date-picker-switch-item lotus-date-picker-switch-item-active">{locale.DatePicker.today}</button>
+                                                            <button type="button" class="lotus-date-picker-switch-item lotus-date-picker-switch-item-active">{locale.value.DatePicker.today}</button>
                                                             <button
                                                                 type="button"
                                                                 class={['lotus-date-picker-switch-item', disabledTimePicker ? 'lotus-date-picker-switch-item-disabled' : ''].filter(Boolean).join(' ')}
                                                                 disabled={disabledTimePicker}
                                                                 onClick={() => { if (!disabledTimePicker) foundation.showTimePicker('left'); }}
-                                                            >{locale.DatePicker.now}</button>
+                                                            >{locale.value.DatePicker.now}</button>
                                                         </div>
                                                     }
                                                 </>
@@ -1315,11 +1346,11 @@ export function DatePicker(&{
                                         </div>
                                         @if (isRange) {
                                             <div class="lotus-date-picker-single-panel">
-                                                @if (state.monthRight.isYearPickerOpen) {
+                                                @if (state.value.monthRight.isYearPickerOpen) {
                                                     <YearMonthWheel {...yamProps('right')} />
-                                                } @else if (state.monthRight.isTimePickerOpen) {
+                                                } @else if (state.value.monthRight.isTimePickerOpen) {
                                                     <TimeColumns
-                                                        date={state.monthRight.showDate}
+                                                        date={track(() => state.value.monthRight.showDate)}
                                                         format="HH:mm:ss"
                                                         use12Hours={effUse12Hours}
                                                         hourStep={effHourStep}
@@ -1329,42 +1360,42 @@ export function DatePicker(&{
                                                         disabledHours={resolveTimeColumnDisabledHours('right')}
                                                         disabledMinutes={resolveTimeColumnDisabledMinutes('right')}
                                                         disabledSeconds={resolveTimeColumnDisabledSeconds('right')}
-                                                        hourLabel={locale.TimePicker.hourLabel}
-                                                        minuteLabel={locale.TimePicker.minuteLabel}
-                                                        secondLabel={locale.TimePicker.secondLabel}
-                                                        hourUnit={locale.TimePicker.hour}
-                                                        minuteUnit={locale.TimePicker.minute}
-                                                        secondUnit={locale.TimePicker.second}
-                                                        amText={locale.TimePicker.AM}
-                                                        pmText={locale.TimePicker.PM}
-                                                        triggerLabel={locale.TimePicker.hourLabel}
+                                                        hourLabel={locale.value.TimePicker.hourLabel}
+                                                        minuteLabel={locale.value.TimePicker.minuteLabel}
+                                                        secondLabel={locale.value.TimePicker.secondLabel}
+                                                        hourUnit={locale.value.TimePicker.hour}
+                                                        minuteUnit={locale.value.TimePicker.minute}
+                                                        secondUnit={locale.value.TimePicker.second}
+                                                        amText={locale.value.TimePicker.AM}
+                                                        pmText={locale.value.TimePicker.PM}
+                                                        triggerLabel={locale.value.TimePicker.hourLabel}
                                                         onSelect={(h, m, s) => handleTimeSelect('right', h, m, s)}
                                                     />
                                                 } @else {
                                                     <>
                                                         <Navigation
-                                                            monthText={locale.DatePicker.monthText(state.monthRight.pickerDate.getFullYear(), state.monthRight.pickerDate.getMonth() + 1)}
+                                                            monthText={track(() => locale.value.DatePicker.monthText(state.value.monthRight.pickerDate.getFullYear(), state.value.monthRight.pickerDate.getMonth() + 1))}
                                                             onPrevYear={() => switchMonth('prevYear', 'right')}
                                                             onPrevMonth={() => switchMonth('prevMonth', 'right')}
                                                             onNextMonth={() => switchMonth('nextMonth', 'right')}
                                                             onNextYear={() => switchMonth('nextYear', 'right')}
-                                                            onHeaderClick={() => { foundation.initYearMonth(state.monthRight.pickerDate); foundation.showYearPicker('right'); }}
-                                                            prevYearLabel={locale.DatePicker.prevYearLabel}
-                                                            prevMonthLabel={locale.DatePicker.prevMonthLabel}
-                                                            nextMonthLabel={locale.DatePicker.nextMonthLabel}
-                                                            nextYearLabel={locale.DatePicker.nextYearLabel}
+                                                            onHeaderClick={() => { foundation.initYearMonth(state.value.monthRight.pickerDate); foundation.showYearPicker('right'); }}
+                                                            prevYearLabel={locale.value.DatePicker.prevYearLabel}
+                                                            prevMonthLabel={locale.value.DatePicker.prevMonthLabel}
+                                                            nextMonthLabel={locale.value.DatePicker.nextMonthLabel}
+                                                            nextYearLabel={locale.value.DatePicker.nextYearLabel}
                                                             rtlIconStyle={rtlIconStyle}
                                                         />
                                                         <MonthGrid
-                                                            pickerDate={state.monthRight.pickerDate}
+                                                            pickerDate={track(() => state.value.monthRight.pickerDate)}
                                                             weekStartsOn={weekStartsOn}
-                                                            selected={state.selected}
-                                                            rangeStart={state.rangeStart}
-                                                            rangeEnd={state.rangeEnd}
+                                                            selected={track(() => state.value.selected)}
+                                                            rangeStart={track(() => state.value.rangeStart)}
+                                                            rangeEnd={track(() => state.value.rangeEnd)}
                                                             isRange={isRange}
                                                             offsetRangeStart={offsetRangeStart}
                                                             offsetRangeEnd={offsetRangeEnd}
-                                                            rangeInputFocus={state.rangeInputFocus}
+                                                            rangeInputFocus={track(() => state.value.rangeInputFocus)}
                                                             disabledDate={disabledDate ? panelDisabledDate : undefined}
                                                             weekdayLabels={weekdayLabels}
                                                             onDayClick={handleDayClickRight}
@@ -1405,8 +1436,8 @@ export function DatePicker(&{
                         </div>
                         @if (effectiveNeedConfirm) {
                             <div class="lotus-date-picker-footer">
-                                <Button theme="borderless" onClick={handleCancel}>{locale.DatePicker.cancel}</Button>
-                                <Button theme="solid" onClick={handleConfirm}>{locale.DatePicker.confirm}</Button>
+                                <Button theme="borderless" onClick={handleCancel}>{locale.value.DatePicker.cancel}</Button>
+                                <Button theme="solid" onClick={handleConfirm}>{locale.value.DatePicker.confirm}</Button>
                             </div>
                         }
                     </div>
@@ -1414,7 +1445,7 @@ export function DatePicker(&{
             >
                 @if (triggerRender) {
                     <div class="lotus-date-picker-trigger" onClick={handleTriggerClick}>
-                        {triggerRender({ value: (isRange ? state.rangeValue : state.value) as DatePickerValue, placeholder: effPlaceholder, open: state.visible, disabled })}
+                        {triggerRender({ value: (isRange ? state.value.rangeValue : state.value.value) as DatePickerValue, placeholder: effPlaceholder.value, open: state.value.visible, disabled: disabled.value })}
                     </div>
                 } @else if (isRange) {
                     <div class={['lotus-date-picker-trigger', 'lotus-date-picker-trigger-range', insetInput ? 'lotus-date-picker-trigger-inset' : ''].filter(Boolean).join(' ')} onClick={handleTriggerClick}>
@@ -1425,7 +1456,7 @@ export function DatePicker(&{
                             size={size}
                             validateStatus={validateStatus}
                             borderless={borderless}
-                            placeholder={effPlaceholder}
+                            placeholder={effPlaceholder.value}
                             prefix={renderLabelNode()}
                             suffix={<IconCalendar />}
                             clearIcon={clearIcon}
@@ -1439,7 +1470,7 @@ export function DatePicker(&{
                             aria-required={ariaRequired}
                             getInputApi={(api) => { inputApi = api; }}
                             onFocus={(e: FocusEvent) => { foundation.setRangeInputFocus('rangeStart'); onFocusProp?.(e, 'rangeStart'); }}
-                            onBlur={(e: FocusEvent) => { handleInputBlur(`${(e.target as HTMLInputElement).value}${rangeSeparator}${rangeRightValue}`); onBlurProp?.(e); }}
+                            onBlur={(e: FocusEvent) => { handleInputBlur(`${(e.target as HTMLInputElement).value}${rangeSeparator}${untrack(() => rangeRightValue.value)}`); onBlurProp?.(e); }}
                         />
                         <span class="lotus-date-picker-range-separator">{rangeSeparatorNode ?? rangeSeparator}</span>
                         <Input
@@ -1449,12 +1480,12 @@ export function DatePicker(&{
                             validateStatus={validateStatus}
                             borderless={borderless}
                             showClear={showClear && !insetInput}
-                            placeholder={effPlaceholder}
+                            placeholder={effPlaceholder.value}
                             clearIcon={clearIcon}
                             readOnly={inputReadOnly}
                             style={inputStyle}
                             onFocus={(e: FocusEvent) => { foundation.setRangeInputFocus('rangeEnd'); onFocusProp?.(e, 'rangeEnd'); }}
-                            onBlur={(e: FocusEvent) => { handleInputBlur(`${rangeLeftValue}${rangeSeparator}${(e.target as HTMLInputElement).value}`); onBlurProp?.(e); }}
+                            onBlur={(e: FocusEvent) => { handleInputBlur(`${untrack(() => rangeLeftValue.value)}${rangeSeparator}${(e.target as HTMLInputElement).value}`); onBlurProp?.(e); }}
                             onClear={handleClear}
                         />
                     </div>
@@ -1468,7 +1499,7 @@ export function DatePicker(&{
                             validateStatus={validateStatus}
                             borderless={borderless}
                             showClear={showClear && !insetInput}
-                            placeholder={effPlaceholder}
+                            placeholder={effPlaceholder.value}
                             prefix={renderLabelNode()}
                             suffix={<IconCalendar />}
                             clearIcon={clearIcon}
@@ -1552,7 +1583,8 @@ export function DatePicker(&{
                 min-width: 240px;
             }
 
-            .lotus-date-picker-single-panel + .lotus-date-picker-single-panel {
+            /* 兄弟面板在条件分支里，tsrx 会把兄弟选择器判为未使用删掉，故用 :global */
+            :global(.lotus-date-picker-single-panel + .lotus-date-picker-single-panel) {
                 border-inline-start: 1px solid var(--lotus-color-border);
             }
 

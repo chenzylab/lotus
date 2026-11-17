@@ -2,6 +2,7 @@ import { track } from 'ripple';
 import { TimelineItem } from './item.tsrx';
 import { TimelineContext, type TimelineContextValue } from './timeline-context.js';
 import type { TimelineItemType, TimelinePosition } from './item.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type TimelineMode = 'left' | 'right' | 'center' | 'alternate';
 
@@ -20,33 +21,38 @@ export interface TimelineDataItem {
 
 export interface TimelineProps {
     children?: any;
-    dataSource?: TimelineDataItem[];
+    dataSource?: MaybeTracked<TimelineDataItem[]>;
     mode?: TimelineMode;
     style?: Record<string, any>;
     class?: string;
     'aria-label'?: string;
+    /** data-* 属性透传到根节点。 */
+    [key: `data-${string}`]: any;
 }
 
-export function Timeline(&{
+export function Timeline({
     children,
-    dataSource,
+    dataSource: dataSourceProp,
     mode = 'left',
     style,
     class: className,
     'aria-label': ariaLabel,
+    ...rest
 }: TimelineProps) @{
-    let &[classes] = track<string>(() => ['lotus-timeline', className ?? ''].filter(Boolean).join(' '));
+    const dataSource = track(() => resolveProp(dataSourceProp));
+    const classes = track<string>(() => ['lotus-timeline', `lotus-timeline-${mode}`, className ?? ''].filter(Boolean).join(' '));
     // 对齐 Semi：dataSource 与 children 互斥，dataSource 非空时完全忽略 children。
-    let &[items] = track<TimelineDataItem[]>(() => (dataSource && dataSource.length ? dataSource : []));
-    const useDataSource = dataSource !== undefined && dataSource.length > 0;
+    const items = track<TimelineDataItem[]>(() => (dataSource.value && dataSource.value.length ? dataSource.value : []));
+    const useDataSource = track(() => dataSource.value !== undefined && dataSource.value.length > 0);
 
-    let &[, contextTracked] = track<TimelineContextValue>(() => ({ mode }));
+    const dataAttrs = Object.fromEntries(Object.entries(rest).filter(([key]) => key.startsWith('data-')));
+    const contextTracked = track<TimelineContextValue>(() => ({ mode }));
     TimelineContext.set(contextTracked);
 
     <>
-        <ul class={classes} style={style} aria-label={ariaLabel}>
-            @if (useDataSource) {
-                @for (const item of items; index i) {
+        <ul {...dataAttrs} class={classes.value} style={style} aria-label={ariaLabel}>
+            @if (useDataSource.value) {
+                @for (const item of items.value; index i) {
                     <TimelineItem
                         index={i}
                         time={item.time}
@@ -63,7 +69,7 @@ export function Timeline(&{
                     </TimelineItem>
                 }
             }
-            @if (!useDataSource) {
+            @if (!useDataSource.value) {
                 <>{children}</>
             }
         </ul>

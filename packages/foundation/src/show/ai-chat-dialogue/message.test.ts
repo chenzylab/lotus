@@ -8,6 +8,7 @@ import {
   isImageItem,
   isFileItem,
   isAnnotationItem,
+  isMessageItem,
   deleteAiMessageById,
   toggleAiLike,
   toggleAiDislike,
@@ -45,6 +46,20 @@ describe('extractPlainText', () => {
 
   it('字符串 content 直接提取', () => {
     expect(extractPlainText('hello')).toBe('hello');
+  });
+
+  it('递归提取 message 块内层文本（流式归约器产出的结构）', () => {
+    const content: AiChatMessage['content'] = [
+      { type: 'message', content: [{ type: 'output_text', text: '这是' }, { type: 'output_text', text: '流式' }] },
+    ];
+    expect(extractPlainText(content)).toBe('这是流式');
+  });
+});
+
+describe('isMessageItem', () => {
+  it('仅 type=message 为真', () => {
+    expect(isMessageItem({ type: 'message', content: [] })).toBe(true);
+    expect(isMessageItem({ type: 'output_text', text: 'x' })).toBe(false);
   });
 });
 

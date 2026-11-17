@@ -1,4 +1,4 @@
-import { track, untrack, effect } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     SelectFoundation,
     filterSelectOptions,
@@ -18,6 +18,7 @@ import { Popover } from '../../show/popover/index.tsrx';
 import { RootSelectOptionsContext, createRootOptionCollector } from './select-option-context.js';
 import { Option as SelectOption } from './option.tsrx';
 import { OptGroup as SelectOptGroup } from './opt-group.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type SelectSize = 'large' | 'default' | 'small';
 export type SelectValidateStatus = 'default' | 'warning' | 'error';
@@ -52,19 +53,19 @@ export interface SelectProps {
      * 不支持分组——这里放开混排类型只是为了让组合式收集器产出的快照能直接
      * 复用同一条渲染路径，调用方手写 optionList 时不建议自行构造分组项）。
      * 非空时优先于组合式 `children` 生效。 */
-    optionList?: SelectOptionListEntry[];
+    optionList?: MaybeTracked<SelectOptionListEntry[]>;
     /** 组合式候选项声明：`<Select.Option>`/`<Select.OptGroup>`（对齐 Semi
      * children 声明用法），与 `optionList` 并存，`optionList` 非空时优先。 */
     children?: any;
     /** `onChangeWithObject=true` 时，接受完整 option 对象（多选为数组）
      * 而非纯 value（对齐 Semi）。 */
-    value?: SelectValue | SelectValue[] | SelectOptionData | SelectOptionData[];
+    value?: MaybeTracked<SelectValue | SelectValue[] | SelectOptionData | SelectOptionData[]>;
     defaultValue?: SelectValue | SelectValue[] | SelectOptionData | SelectOptionData[];
     multiple?: boolean;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     placeholder?: any;
     size?: SelectSize;
-    validateStatus?: SelectValidateStatus;
+    validateStatus?: MaybeTracked<SelectValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
     prefix?: any;
@@ -79,7 +80,7 @@ export interface SelectProps {
      * `optionList`（对齐 Semi `remote`）。 */
     remote?: boolean;
     /** 远程加载中态：显示 loading 图标，替代下拉箭头（对齐 Semi `loading`）。 */
-    loading?: boolean;
+    loading?: MaybeTracked<boolean>;
     /** 多选最多可选项数，达上限后新增选中被拦截并触发 `onExceed`（对齐 Semi
      * `max`）。取消选中不受限制。 */
     max?: number;
@@ -195,9 +196,15 @@ export interface SelectProps {
 
 interface SelectOptionItemProps {
     option: SelectOptionData;
-    selected: boolean;
-    active?: boolean;
-    id?: string;
+    /** 必须传 `Tracked<boolean>` 容器本身而非解出的 `.value`——这两个字段
+     * 依赖父组件 `displayValue`/`activeIndex` 后续变化持续更新，已挂载的
+     * `SelectOptionItem` 实例不会响应普通类型 prop 的变化（同
+     * `feedback_ripple_tracked_prop_must_pass_container` 记录的 TreeSelect
+     * 案例）。单选场景选中后面板会立即关闭、实例被卸载重建，掩盖了这个
+     * 问题；多选场景面板保持打开，已勾选项的 tick 图标不会响应式更新。 */
+    selected: Tracked<boolean>;
+    active: Tracked<boolean>;
+    id?: MaybeTracked<string>;
     onSelect: (option: SelectOptionData) => void;
 }
 
@@ -205,18 +212,18 @@ interface SelectOptionItemProps {
  * 避免重复维护同一份 class/aria 拼装逻辑。`active` 是键盘导航的虚拟焦点
  * （aria-activedescendant 模式——DOM 焦点始终留在 trigger 上，只用样式和
  * aria 属性标记"当前高亮到哪一项"，不是浏览器原生的 :focus）。 */
-function SelectOptionItem(&{ option, selected, active = false, id, onSelect }: SelectOptionItemProps) @{
+function SelectOptionItem({ option, selected, active, id, onSelect }: SelectOptionItemProps) @{
     <>
     <li
-        id={id}
+        id={resolveProp(id)}
         role="option"
-        aria-selected={selected}
+        aria-selected={selected.value}
         aria-disabled={option.disabled}
-        class={['lotus-select-option', selected ? 'lotus-select-option-selected' : '', active ? 'lotus-select-option-active' : '', option.disabled ? 'lotus-select-option-disabled' : ''].filter(Boolean).join(' ')}
+        class={['lotus-select-option', selected.value ? 'lotus-select-option-selected' : '', active.value ? 'lotus-select-option-active' : '', option.disabled ? 'lotus-select-option-disabled' : ''].filter(Boolean).join(' ')}
         onClick={() => onSelect(option)}
     >
         <span class="lotus-select-option-label">{option.label ?? String(option.value)}</span>
-        @if (selected) {
+        @if (selected.value) {
             <span class="lotus-select-option-tick"><IconTick /></span>
         }
     </li>
@@ -272,16 +279,16 @@ function SelectOptionItem(&{ option, selected, active = false, id, onSelect }: S
     </>
 }
 
-export function Select(&{
-    optionList = [],
+export function Select({
+    optionList: optionListProp = [],
     children,
-    value,
+    value: valueProp,
     defaultValue,
     multiple = false,
-    disabled = false,
+    disabled: disabledProp = false,
     placeholder,
     size = 'default',
-    validateStatus = 'default',
+    validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
     prefix,
@@ -289,7 +296,7 @@ export function Select(&{
     virtualize,
     filter,
     remote = false,
-    loading = false,
+    loading: loadingProp = false,
     max,
     maxTagCount,
     defaultActiveFirstOption = true,
@@ -352,8 +359,13 @@ export function Select(&{
     style,
     class: className,
 }: SelectProps) @{
+    const optionList = track(() => resolveProp(optionListProp));
+    const value = track(() => resolveProp(valueProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const validateStatus = track(() => resolveProp(validateStatusProp));
+    const loading = track(() => !!resolveProp(loadingProp));
     const localeTracked = LocaleContext.get();
-    let &[locale] = track(() => localeTracked?.value ?? zhCN);
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     // onChangeWithObject 时外部 value/defaultValue/onChange 传的是完整
     // option 对象（多选为数组），内部 state.value 永远只存纯 value——这样
@@ -368,7 +380,7 @@ export function Select(&{
 
     function toExternalValue(v: SelectValue | SelectValue[] | undefined): SelectValue | SelectValue[] | SelectOptionData | SelectOptionData[] | undefined {
         if (!onChangeWithObject || v === undefined) return v;
-        const options = untrack(() => flatOptions);
+        const options = untrack(() => flatOptions.value);
         if (Array.isArray(v)) {
             return v.map((itemValue) => options.find((o) => o.value === itemValue) ?? { value: itemValue });
         }
@@ -377,21 +389,21 @@ export function Select(&{
 
     // track() 而非普通 const——见 input/index.tsrx 同名注释，受控身份要能随
     // value 的 undefined↔有值 变化重新判定，否则外部表单 reset 无法清空展示值。
-    let &[isControlled] = track<boolean>(() => value !== undefined);
-    let &[state] = track<SelectState>({
-        value: toInternalValue(isControlled ? value : defaultValue),
+    const isControlled = track<boolean>(() => value.value !== undefined);
+    const state = track<SelectState>({
+        value: toInternalValue(isControlled.value ? value.value : defaultValue),
         searchInput: '',
     });
-    let &[isOpen] = track<boolean>(defaultOpen);
-    let &[rootNode] = track<HTMLElement | null>(null);
-    let &[listNode] = track<HTMLElement | null>(null);
+    const isOpen = track<boolean>(defaultOpen);
+    const rootNode = track<HTMLElement | null>(null);
+    const listNode = track<HTMLElement | null>(null);
     let triggerInputNode: HTMLInputElement | null = null;
     let triggerNode: HTMLElement | null = null;
-    let &[scrollTop] = track<number>(0);
+    const scrollTop = track<number>(0);
     // 键盘导航的虚拟焦点（aria-activedescendant 模式）：DOM 焦点始终留在
     // trigger 上，activeIndex 只是"当前高亮到 optionList 里第几项"，通过
     // aria-activedescendant 让屏幕阅读器感知，通过 CSS class 给出视觉反馈。
-    let &[activeIndex] = track<number>(-1);
+    const activeIndex = track<number>(-1);
     const componentId = Math.random().toString(36).slice(2);
 
     function optionDomId(index: number): string {
@@ -410,77 +422,79 @@ export function Select(&{
     // 仅声明这个 bump 闭包、从未真正触发过，就已经让 trigger 点击展开面板失败，
     // 详见排查记录——与 getCheckboxApi 等模式的关键区别是那些闭包只读普通变量
     // 从不写 track state）。
-    let &[optionsVersion] = track<number>(0);
+    const optionsVersion = track<number>(0);
     const rootOptionCollector = createRootOptionCollector(() => {
-        untrack(() => { optionsVersion = optionsVersion + 1; });
+        untrack(() => { optionsVersion.value = optionsVersion.value + 1; });
     });
     RootSelectOptionsContext.set(rootOptionCollector);
 
-    let &[effectiveOptionList] = track<SelectOptionOrGroup<SelectOptionData>[]>(() => {
-        if (optionList.length > 0) return optionList;
-        return optionsVersion >= 0 ? untrack(() => rootOptionCollector.snapshot()) : [];
+    const effectiveOptionList = track<SelectOptionOrGroup<SelectOptionData>[]>(() => {
+        if (optionList.value.length > 0) return optionList.value;
+        return optionsVersion.value >= 0 ? untrack(() => rootOptionCollector.snapshot()) : [];
     });
 
-    let &[hasGroups] = track<boolean>(() => effectiveOptionList.some(isSelectOptionGroup));
+    const hasGroups = track<boolean>(() => effectiveOptionList.value.some(isSelectOptionGroup));
 
     // 扁平选项序列（拍平分组）——键盘导航/filter/虚拟滚动/回显/点击选中
     // 全部基于这份列表，分组信息只在渲染时体现为组标题分隔。
-    let &[flatOptions] = track<SelectOptionData[]>(() => flattenSelectOptions(effectiveOptionList));
+    const flatOptions = track<SelectOptionData[]>(() => flattenSelectOptions(effectiveOptionList.value));
 
     // 过滤后的候选列表：未开启 filter/remote 或搜索框为空时等价于原始扁平
     // 列表（引用不变，避免无谓的虚拟化区间重算）。remote 模式下外部已按
     // query 更新 optionList，本地不再过滤（对齐 Semi remote 语义）。键盘
     // 导航/虚拟滚动/点击选中全部基于这份列表——搜索时方向键只应在可见候选间移动。
-    let &[filteredOptions] = track<SelectOptionData[]>(() => {
-        if (remote || !filter || !state.searchInput) return flatOptions;
-        return filterSelectOptions(flatOptions, state.searchInput, filter);
+    const filteredOptions = track<SelectOptionData[]>(() => {
+        if (remote || !filter || !state.value.searchInput) return flatOptions.value;
+        return filterSelectOptions(flatOptions.value, state.value.searchInput, filter);
     });
 
     function firstEnabledIndex(): number {
-        return filteredOptions.findIndex((o) => !o.disabled);
+        return untrack(() => filteredOptions.value).findIndex((o) => !o.disabled);
     }
 
     function nextEnabledIndex(from: number, step: 1 | -1): number {
-        if (filteredOptions.length === 0) return -1;
+        const options = untrack(() => filteredOptions.value);
+        if (options.length === 0) return -1;
         let i = from;
-        for (let count = 0; count < filteredOptions.length; count++) {
-            i = (i + step + filteredOptions.length) % filteredOptions.length;
-            if (!filteredOptions[i]?.disabled) return i;
+        for (let count = 0; count < options.length; count++) {
+            i = (i + step + options.length) % options.length;
+            if (!options[i]?.disabled) return i;
         }
         return -1;
     }
 
     function handleVirtualScroll(event: Event) {
-        untrack(() => { scrollTop = (event.target as HTMLElement).scrollTop; });
+        untrack(() => { scrollTop.value = (event.target as HTMLElement).scrollTop; });
     }
 
-    let &[virtualRange] = track(() => {
+    const virtualRange = track(() => {
         if (!virtualize) return null;
         return calcVirtualRange({
-            itemCount: filteredOptions.length,
+            itemCount: filteredOptions.value.length,
             itemHeight: virtualize.itemSize,
             containerHeight: virtualize.height ?? 280,
-            scrollTop,
+            scrollTop: scrollTop.value,
         });
     });
 
-    let &[virtualVisibleOptions] = track<Array<{ option: SelectOptionData; index: number }>>(() => {
-        if (!virtualRange) return [];
+    const virtualVisibleOptions = track<Array<{ option: SelectOptionData; index: number }>>(() => {
+        if (!virtualRange.value) return [];
         const result: Array<{ option: SelectOptionData; index: number }> = [];
-        for (let i = virtualRange.startIndex; i <= virtualRange.endIndex; i++) {
-            const option = filteredOptions[i];
+        const options = filteredOptions.value;
+        for (let i = virtualRange.value.startIndex; i <= virtualRange.value.endIndex; i++) {
+            const option = options[i];
             if (option) result.push({ option, index: i });
         }
         return result;
     });
 
     const foundation = new SelectFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<SelectState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<SelectState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     effect(() => {
-        if (!autoFocus || disabled) return;
+        if (!autoFocus || disabled.value) return;
         untrack(() => triggerNode?.focus({ preventScroll }));
     });
 
@@ -493,15 +507,15 @@ export function Select(&{
     // 发现的真实 bug：一个 200px 宽的容器测出 triggerNode 宽度只有 64px）；
     // rootNode 是 `.lotus-select` 最外层 div，直接继承调用方设置的容器宽度，
     // 不经过这层 inline-block 包裹。
-    let &[triggerWidth] = track<number | null>(null);
+    const triggerWidth = track<number | null>(null);
     effect(() => {
-        const node = untrack(() => rootNode);
+        const node = untrack(() => rootNode.value);
         if (!node || !dropdownMatchSelectWidth || typeof ResizeObserver === 'undefined') return;
         const observer = new ResizeObserver((entries) => {
             const entry = entries[0];
             if (!entry) return;
             const width = entry.contentRect.width;
-            if (untrack(() => triggerWidth) !== width) triggerWidth = width;
+            if (untrack(() => triggerWidth.value) !== width) triggerWidth.value = width;
         });
         observer.observe(node);
         return () => observer.disconnect();
@@ -512,17 +526,17 @@ export function Select(&{
     // undefined"（如 Form 字段初始 undefined、用户选择后受控、reset 又变回
     // undefined），如果不同步，state 会残留陈旧值。详见 input-number/index.tsrx
     // 同名注释与 specs/cross-cutting/foundation-adapter-pattern.md。
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (value !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, value: toInternalValue(value) }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, value: undefined }; });
+        if (value.value !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, value: toInternalValue(value.value) }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, value: undefined }; });
         }
     });
 
-    let &[displayValue] = track<SelectValue | SelectValue[] | undefined>(() => (isControlled ? toInternalValue(value) : state.value));
+    const displayValue = track<SelectValue | SelectValue[] | undefined>(() => (isControlled.value ? toInternalValue(value.value) : state.value.value));
 
     const handleSingleChange = (v: SelectValue | SelectValue[] | undefined) => {
         onChange?.(toExternalValue(v));
@@ -535,7 +549,7 @@ export function Select(&{
      * autoClearSearchValue 未被显式关闭时），避免散落多处 `isOpen = false`
      * 各自决定是否重置、遗漏其中一处。 */
     function closePanel() {
-        isOpen = false;
+        isOpen.value = false;
         if (filter && autoClearSearchValue) foundation.resetSearch();
         onDropdownVisibleChange?.(false);
     }
@@ -543,32 +557,32 @@ export function Select(&{
     const handleOptionClick = (option: SelectOptionData) => {
         if (option.disabled) return;
         if (multiple) {
-            foundation.selectMultiple(option.value, isControlled, handleMultipleChange, { max, onExceed, onSelect, onDeselect });
+            foundation.selectMultiple(option.value, isControlled.value, handleMultipleChange, { max, onExceed, onSelect, onDeselect });
             if (filter && autoClearSearchValue) foundation.resetSearch();
             return;
         }
-        foundation.selectSingle(option.value, isControlled, handleSingleChange, onSelect);
+        foundation.selectSingle(option.value, isControlled.value, handleSingleChange, onSelect);
         closePanel();
     };
 
     function handleSearchInput(event: Event) {
         const input = (event.target as HTMLInputElement).value;
         foundation.handleSearch(input, onSearch);
-        activeIndex = -1;
+        activeIndex.value = -1;
     }
 
     const handleRemoveTag = (itemValue: SelectValue, event: MouseEvent) => {
         event.stopPropagation();
-        foundation.removeMultipleValue(itemValue, isControlled, handleMultipleChange, onDeselect);
+        foundation.removeMultipleValue(itemValue, isControlled.value, handleMultipleChange, onDeselect);
     };
 
     const handleTriggerClick = () => {
-        if (disabled) return;
-        const next = !untrack(() => isOpen);
-        isOpen = next;
+        if (disabled.value) return;
+        const next = !untrack(() => isOpen.value);
+        isOpen.value = next;
         onDropdownVisibleChange?.(next);
         if (next) {
-            activeIndex = defaultActiveFirstOption ? firstEnabledIndex() : -1;
+            activeIndex.value = defaultActiveFirstOption ? firstEnabledIndex() : -1;
         }
         if (next && filter && searchPosition === 'trigger') {
             untrack(() => { triggerInputNode?.focus(); });
@@ -577,14 +591,14 @@ export function Select(&{
 
     const handleClear = (event: MouseEvent) => {
         event.stopPropagation();
-        foundation.clear(multiple, isControlled, handleSingleChange as (v: SelectValue | SelectValue[] | undefined) => void);
-        onClear?.();
+        foundation.clear(multiple, isControlled.value, handleSingleChange as (v: SelectValue | SelectValue[] | undefined) => void);
+        if (onClear) onClear();
     };
 
     function scrollActiveIntoView() {
-        const list = untrack(() => listNode);
+        const list = untrack(() => listNode.value);
         if (!list) return;
-        const el = list.querySelector(`#${optionDomId(untrack(() => activeIndex))}`);
+        const el = list.querySelector(`#${optionDomId(untrack(() => activeIndex.value))}`);
         el?.scrollIntoView({ block: 'nearest' });
     }
 
@@ -594,29 +608,29 @@ export function Select(&{
      * 接管开关状态，Popover 内建的 closeOnEsc 只在非受控模式下生效
      * （`!isControlled` 短路判断），这里必须自己实现 Esc 处理。 */
     function handleTriggerKeyDown(event: KeyboardEvent) {
-        if (disabled) return;
-        const open = untrack(() => isOpen);
+        if (disabled.value) return;
+        const open = untrack(() => isOpen.value);
         switch (event.key) {
             case 'ArrowDown':
             case 'ArrowUp': {
                 event.preventDefault();
                 if (!open) {
-                    isOpen = true;
+                    isOpen.value = true;
                     onDropdownVisibleChange?.(true);
-                    activeIndex = firstEnabledIndex();
+                    activeIndex.value = firstEnabledIndex();
                     scrollActiveIntoView();
                     return;
                 }
-                const current = untrack(() => activeIndex);
-                activeIndex = nextEnabledIndex(current, event.key === 'ArrowDown' ? 1 : -1);
+                const current = untrack(() => activeIndex.value);
+                activeIndex.value = nextEnabledIndex(current, event.key === 'ArrowDown' ? 1 : -1);
                 scrollActiveIntoView();
                 return;
             }
             case 'Enter': {
                 if (!open) return;
                 event.preventDefault();
-                const current = untrack(() => activeIndex);
-                const option = filteredOptions[current];
+                const current = untrack(() => activeIndex.value);
+                const option = untrack(() => filteredOptions.value)[current];
                 if (option) handleOptionClick(option);
                 return;
             }
@@ -648,11 +662,11 @@ export function Select(&{
     // （真机复现：点击"西瓜视频"后浮层关闭但触发器文本没有更新为选中值）。
     effect(() => {
         const handleDocumentMouseDown = (event: MouseEvent) => {
-            if (!untrack(() => isOpen)) return;
+            if (!untrack(() => isOpen.value)) return;
             if (!(event.target instanceof Node)) return;
-            const root = untrack(() => rootNode);
+            const root = untrack(() => rootNode.value);
             if (root?.contains(event.target)) return;
-            const list = untrack(() => listNode);
+            const list = untrack(() => listNode.value);
             if (list?.contains(event.target)) return;
             closePanel();
         };
@@ -660,15 +674,17 @@ export function Select(&{
         return () => document.removeEventListener('mousedown', handleDocumentMouseDown);
     });
 
-    let &[allowClear] = track<boolean>(() => {
-        if (disabled || !showClear) return false;
-        return multiple ? Array.isArray(displayValue) && displayValue.length > 0 : displayValue !== undefined;
+    const allowClear = track<boolean>(() => {
+        if (disabled.value || !showClear) return false;
+        const dv = displayValue.value;
+        return multiple ? Array.isArray(dv) && dv.length > 0 : dv !== undefined;
     });
 
-    let &[selectedLabels] = track<Array<{ value: SelectValue; label: any }>>(() => {
-        const values = multiple ? (Array.isArray(displayValue) ? displayValue : []) : (displayValue !== undefined ? [displayValue as SelectValue] : []);
+    const selectedLabels = track<Array<{ value: SelectValue; label: any }>>(() => {
+        const dv = displayValue.value;
+        const values = multiple ? (Array.isArray(dv) ? dv : []) : (dv !== undefined ? [dv as SelectValue] : []);
         return values.map((v) => {
-            const option = flatOptions.find((o) => o.value === v);
+            const option = flatOptions.value.find((o) => o.value === v);
             return { value: v, label: option?.label ?? String(v) };
         });
     });
@@ -677,8 +693,8 @@ export function Select(&{
     // 纯展示不影响实际选中值。expandRestTagsOnClick 时面板打开态展开全部
     // （对齐 Semi renderMultipleSelection：expandRestTagsOnClick && isOpen
     // 时不截断）。
-    let &[visibleTagsResult] = track<{ visible: Array<{ value: SelectValue; label: any }>; restCount: number }>(() =>
-        SelectFoundation.resolveVisibleTags(selectedLabels, expandRestTagsOnClick && isOpen ? undefined : maxTagCount),
+    const visibleTagsResult = track<{ visible: Array<{ value: SelectValue; label: any }>; restCount: number }>(() =>
+        SelectFoundation.resolveVisibleTags(selectedLabels.value, expandRestTagsOnClick && isOpen.value ? undefined : maxTagCount),
     );
 
     // 单选场景专用：不在模板里对 selectedLabels 求两次值（一次在 @if 条件、一次在
@@ -687,16 +703,16 @@ export function Select(&{
     // 曾经在并发跑多个 e2e 文件时命中过一次 Cannot read properties of undefined
     // (reading 'label')。这里改成单个派生值，`@if` 判断和渲染内容引用同一个变量，
     // 保证同一次求值结果只被计算一次、两处读到的是同一份数据。
-    let &[singleSelectedLabel] = track<any>(() => (selectedLabels.length > 0 ? selectedLabels[0]!.label : undefined));
+    const singleSelectedLabel = track<any>(() => (selectedLabels.value.length > 0 ? selectedLabels.value[0]!.label : undefined));
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-select',
             `lotus-select-size-${size}`,
-            `lotus-select-status-${validateStatus}`,
+            `lotus-select-status-${validateStatus.value}`,
             borderless ? 'lotus-select-borderless' : '',
-            disabled ? 'lotus-select-disabled' : '',
-            isOpen ? 'lotus-select-open' : '',
+            disabled.value ? 'lotus-select-disabled' : '',
+            isOpen.value ? 'lotus-select-open' : '',
             multiple ? 'lotus-select-multiple' : '',
             className ?? '',
         ]
@@ -707,10 +723,10 @@ export function Select(&{
     // trigger 模式的搜索框只在面板打开时渲染并接管焦点——参照 Semi
     // `showInput`/`toggle2SearchInput`：本质等价于 `isOpen && filter`，
     // 不需要单独维护一个显式的 showInput 状态字段。
-    let &[showTriggerInput] = track<boolean>(() => !!filter && searchPosition === 'trigger' && isOpen);
+    const showTriggerInput = track<boolean>(() => !!filter && searchPosition === 'trigger' && isOpen.value);
 
     <>
-        <div class={classes} style={style} ref={(node: HTMLElement) => { rootNode = node; }}>
+        <div class={classes.value} style={style} ref={(node: HTMLElement) => { rootNode.value = node; }}>
             @if (children != null) {
                 <div class="lotus-select-option-collector" aria-hidden="true" style={{ display: 'none' }}>
                     {children}
@@ -731,9 +747,9 @@ export function Select(&{
                 mouseEnterDelay={mouseEnterDelay}
                 mouseLeaveDelay={mouseLeaveDelay}
                 class={dropdownClassName}
-                style={{ ...(dropdownMatchSelectWidth && triggerWidth ? { width: `${triggerWidth}px` } : {}), ...(dropdownStyle ?? {}) }}
+                style={track(() => ({ ...(dropdownMatchSelectWidth && triggerWidth.value ? { width: `${triggerWidth.value}px` } : {}), ...(dropdownStyle ?? {}) }))}
                 content={
-                    <div class="lotus-select-panel" ref={(node: HTMLElement) => { listNode = node; }}>
+                    <div class="lotus-select-panel" ref={(node: HTMLElement) => { listNode.value = node; }}>
                         @if (outerTopSlot) {
                             <div class="lotus-select-outer-slot">{outerTopSlot}</div>
                         }
@@ -746,14 +762,14 @@ export function Select(&{
                                 <input
                                     class="lotus-select-search-input"
                                     type="text"
-                                    value={state.searchInput}
+                                    value={state.value.searchInput}
                                     placeholder={searchPlaceholder}
                                     onInput={handleSearchInput}
                                     {...(inputProps ?? {})}
                                 />
                             </div>
                         }
-                        @if (loading) {
+                        @if (loading.value) {
                             <div class="lotus-select-loading">
                                 <IconLoading />
                             </div>
@@ -761,21 +777,22 @@ export function Select(&{
                             <ul
                                 class={['lotus-select-list', virtualize ? 'lotus-select-list-virtual' : ''].filter(Boolean).join(' ')}
                                 role="listbox"
+                                aria-labelledby={ariaLabelledby}
                                 aria-multiselectable={multiple}
                                 style={{ ...(virtualize ? { height: `${virtualize.height ?? 280}px` } : {}), ...(maxHeight !== undefined ? { maxHeight: typeof maxHeight === 'number' ? `${maxHeight}px` : maxHeight } : {}) }}
                                 onScroll={(event: Event) => { if (virtualize) handleVirtualScroll(event); onListScroll?.(event); }}
                             >
-                                @if (filteredOptions.length === 0) {
-                                    <li class="lotus-select-empty">{emptyContent ?? locale.Select.emptyText}</li>
-                                } @else if (virtualize && !hasGroups) {
-                                    <div style={{ height: `${virtualRange?.totalHeight ?? 0}px` }}>
-                                        <div style={{ transform: `translateY(${virtualRange?.offsetY ?? 0}px)` }}>
-                                            @for (const entry of virtualVisibleOptions; index vi; key entry.option.value) {
+                                @if (filteredOptions.value.length === 0) {
+                                    <li class="lotus-select-empty">{emptyContent ?? locale.value.Select.emptyText}</li>
+                                } @else if (virtualize && !hasGroups.value) {
+                                    <div style={{ height: `${virtualRange.value?.totalHeight ?? 0}px` }}>
+                                        <div style={{ transform: `translateY(${virtualRange.value?.offsetY ?? 0}px)` }}>
+                                            @for (const entry of virtualVisibleOptions.value; index vi; key entry.option.value) {
                                                 <div style={{ height: `${virtualize.itemSize}px` }}>
                                                     <SelectOptionItem
                                                         option={entry.option}
-                                                        selected={multiple ? SelectFoundation.isMultipleChecked(displayValue, entry.option.value) : SelectFoundation.isSingleChecked(displayValue, entry.option.value)}
-                                                        active={entry.index === activeIndex}
+                                                        selected={track(() => multiple ? SelectFoundation.isMultipleChecked(displayValue.value, entry.option.value) : SelectFoundation.isSingleChecked(displayValue.value, entry.option.value))}
+                                                        active={track(() => entry.index === activeIndex.value)}
                                                         id={optionDomId(entry.index)}
                                                         onSelect={handleOptionClick}
                                                     />
@@ -783,17 +800,17 @@ export function Select(&{
                                             }
                                         </div>
                                     </div>
-                                } @else if (hasGroups) {
-                                    @for (const entry of effectiveOptionList; index gi) {
+                                } @else if (hasGroups.value) {
+                                    @for (const entry of effectiveOptionList.value; index gi) {
                                         @if (isSelectOptionGroup(entry)) {
                                             <>
                                                 <li class="lotus-select-group-label">{entry.label}</li>
                                                 @for (const option of entry.options; key option.value) {
                                                     <SelectOptionItem
                                                         option={option}
-                                                        selected={multiple ? SelectFoundation.isMultipleChecked(displayValue, option.value) : SelectFoundation.isSingleChecked(displayValue, option.value)}
-                                                        active={filteredOptions.indexOf(option) === activeIndex}
-                                                        id={optionDomId(filteredOptions.indexOf(option))}
+                                                        selected={track(() => multiple ? SelectFoundation.isMultipleChecked(displayValue.value, option.value) : SelectFoundation.isSingleChecked(displayValue.value, option.value))}
+                                                        active={track(() => filteredOptions.value.indexOf(option) === activeIndex.value)}
+                                                        id={track(() => optionDomId(filteredOptions.value.indexOf(option)))}
                                                         onSelect={handleOptionClick}
                                                     />
                                                 }
@@ -801,20 +818,20 @@ export function Select(&{
                                         } @else {
                                             <SelectOptionItem
                                                 option={entry}
-                                                selected={multiple ? SelectFoundation.isMultipleChecked(displayValue, entry.value) : SelectFoundation.isSingleChecked(displayValue, entry.value)}
-                                                active={filteredOptions.indexOf(entry) === activeIndex}
-                                                id={optionDomId(filteredOptions.indexOf(entry))}
+                                                selected={track(() => multiple ? SelectFoundation.isMultipleChecked(displayValue.value, entry.value) : SelectFoundation.isSingleChecked(displayValue.value, entry.value))}
+                                                active={track(() => filteredOptions.value.indexOf(entry) === activeIndex.value)}
+                                                id={track(() => optionDomId(filteredOptions.value.indexOf(entry)))}
                                                 onSelect={handleOptionClick}
                                             />
                                         }
                                     }
                                 } @else {
-                                    @for (const option of filteredOptions; index oi; key option.value) {
+                                    @for (const option of filteredOptions.value; index oi; key option.value) {
                                         <SelectOptionItem
                                             option={option}
-                                            selected={multiple ? SelectFoundation.isMultipleChecked(displayValue, option.value) : SelectFoundation.isSingleChecked(displayValue, option.value)}
-                                            active={oi === activeIndex}
-                                            id={optionDomId(oi)}
+                                            selected={track(() => multiple ? SelectFoundation.isMultipleChecked(displayValue.value, option.value) : SelectFoundation.isSingleChecked(displayValue.value, option.value))}
+                                            active={track(() => oi === activeIndex.value)}
+                                            id={track(() => optionDomId(oi))}
                                             onSelect={handleOptionClick}
                                         />
                                     }
@@ -833,7 +850,7 @@ export function Select(&{
                 <div
                     id={id}
                     role="combobox"
-                    aria-expanded={isOpen}
+                    aria-expanded={isOpen.value}
                     aria-haspopup="listbox"
                     aria-label={ariaLabel}
                     aria-labelledby={insetLabelId ?? ariaLabelledby}
@@ -841,9 +858,9 @@ export function Select(&{
                     aria-errormessage={ariaErrormessage}
                     aria-invalid={ariaInvalid}
                     aria-required={ariaRequired}
-                    aria-disabled={disabled}
-                    aria-activedescendant={isOpen && activeIndex >= 0 ? optionDomId(activeIndex) : undefined}
-                    tabIndex={disabled ? -1 : 0}
+                    aria-disabled={disabled.value}
+                    aria-activedescendant={isOpen.value && activeIndex.value >= 0 ? optionDomId(activeIndex.value) : undefined}
+                    tabIndex={disabled.value ? -1 : 0}
                     class={['lotus-select-trigger', ellipsisTrigger ? 'lotus-select-trigger-ellipsis' : ''].filter(Boolean).join(' ')}
                     ref={(node: HTMLElement) => { triggerNode = node; }}
                     onClick={handleTriggerClick}
@@ -861,11 +878,11 @@ export function Select(&{
                     }
                     @if (multiple) {
                         <div class="lotus-select-tags">
-                            @if (selectedLabels.length === 0 && !showTriggerInput) {
+                            @if (selectedLabels.value.length === 0 && !showTriggerInput.value) {
                                 <span class="lotus-select-placeholder">{placeholder}</span>
                             } @else {
                                 <>
-                                    @for (const item of visibleTagsResult.visible; key item.value) {
+                                    @for (const item of visibleTagsResult.value.visible; key item.value) {
                                         <span class="lotus-select-tag">
                                             <span class="lotus-select-tag-label">{item.label}</span>
                                             <span
@@ -876,7 +893,7 @@ export function Select(&{
                                             </span>
                                         </span>
                                     }
-                                    @if (visibleTagsResult.restCount > 0) {
+                                    @if (visibleTagsResult.value.restCount > 0) {
                                         <>
                                         @if (showRestTagsPopover) {
                                             <Popover
@@ -884,27 +901,27 @@ export function Select(&{
                                                 {...(restTagsPopoverProps ?? {})}
                                                 content={
                                                     <div class="lotus-select-rest-popover">
-                                                        @for (const item of selectedLabels.slice(visibleTagsResult.visible.length); key item.value) {
+                                                        @for (const item of selectedLabels.value.slice(visibleTagsResult.value.visible.length); key item.value) {
                                                             <span class="lotus-select-tag">{item.label}</span>
                                                         }
                                                     </div>
                                                 }
                                             >
-                                                <span class="lotus-select-tag lotus-select-tag-rest" onClick={(event: MouseEvent) => event.stopPropagation()}>+{visibleTagsResult.restCount}</span>
+                                                <span class="lotus-select-tag lotus-select-tag-rest" onClick={(event: MouseEvent) => event.stopPropagation()}>+{visibleTagsResult.value.restCount}</span>
                                             </Popover>
                                         } @else {
-                                            <span class="lotus-select-tag lotus-select-tag-rest">+{visibleTagsResult.restCount}</span>
+                                            <span class="lotus-select-tag lotus-select-tag-rest">+{visibleTagsResult.value.restCount}</span>
                                         }
                                         </>
                                     }
                                 </>
                             }
-                            @if (showTriggerInput) {
+                            @if (showTriggerInput.value) {
                                 <input
                                     class="lotus-select-trigger-input"
                                     type="text"
-                                    value={state.searchInput}
-                                    placeholder={selectedLabels.length === 0 ? placeholder : ''}
+                                    value={state.value.searchInput}
+                                    placeholder={selectedLabels.value.length === 0 ? placeholder : ''}
                                     onInput={handleSearchInput}
                                     onClick={(event: MouseEvent) => event.stopPropagation()}
                                     ref={(node: HTMLInputElement) => { triggerInputNode = node; }}
@@ -912,28 +929,28 @@ export function Select(&{
                                 />
                             }
                         </div>
-                    } @else if (showTriggerInput) {
+                    } @else if (showTriggerInput.value) {
                         <input
                             class="lotus-select-trigger-input"
                             type="text"
-                            value={state.searchInput}
-                            placeholder={singleSelectedLabel !== undefined ? String(singleSelectedLabel) : placeholder}
+                            value={state.value.searchInput}
+                            placeholder={singleSelectedLabel.value !== undefined ? String(singleSelectedLabel.value) : placeholder}
                             onInput={handleSearchInput}
                             onClick={(event: MouseEvent) => event.stopPropagation()}
                             ref={(node: HTMLInputElement) => { triggerInputNode = node; }}
                             {...(inputProps ?? {})}
                         />
                     } @else {
-                        @if (singleSelectedLabel !== undefined) {
-                            <span class="lotus-select-value">{singleSelectedLabel}</span>
+                        @if (singleSelectedLabel.value !== undefined) {
+                            <span class="lotus-select-value">{singleSelectedLabel.value}</span>
                         } @else {
                             <span class="lotus-select-placeholder">{placeholder}</span>
                         }
                     }
-                    @if (allowClear) {
+                    @if (allowClear.value) {
                         <span
                             class="lotus-select-clear"
-                            aria-label={locale.Select.clear}
+                            aria-label={locale.value.Select.clear}
                             onClick={handleClear}
                         >
                             {clearIcon ?? <IconClear />}

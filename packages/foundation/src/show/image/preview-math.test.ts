@@ -1,6 +1,9 @@
 import { describe, it, expect } from 'vitest';
 import {
   calcBoundingRectSize,
+  getPreloadList,
+  getDownloadName,
+  calcAdaptationZoom,
   clampZoom,
   getExtremeTranslate,
   clampTranslate,
@@ -81,5 +84,30 @@ describe('recalcTranslateOnZoom', () => {
   it('缩小到 zoom<=1 且图片小于容器时，平移强制归零', () => {
     const result = recalcTranslateOnZoom(2, 0.5, { x: 40, y: 40 }, 100, 100, 0, 100, 100);
     expect(result).toEqual({ x: 0, y: 0 });
+  });
+});
+
+describe('getPreloadList', () => {
+  const list = ['1', '2', '3', '4', '5', '6', '7', '8'];
+  it('按右、左交替排列（Semi 注释示例：第 4 张、gap=2 → 5,3,6,2）', () => {
+    expect(getPreloadList(list, 3, 2, false)).toEqual(['5', '3', '6', '2']);
+  });
+  it('非循环时靠边补另一侧', () => {
+    expect(getPreloadList(list, 0, 2, false)).toEqual(['2', '3', '4', '5']);
+  });
+  it('循环时越界取另一端', () => {
+    expect(getPreloadList(list, 0, 2, true)).toEqual(['2', '8', '3', '7']);
+  });
+});
+
+describe('getDownloadName', () => {
+  it('取 URL 最后一段并去掉查询串', () => {
+    expect(getDownloadName('https://a.com/x/pic.png?w=100')).toBe('pic.png');
+  });
+});
+
+describe('calcAdaptationZoom', () => {
+  it('尺寸未知时返回 1', () => {
+    expect(calcAdaptationZoom(0, 0, 0, 100, 100)).toBe(1);
   });
 });

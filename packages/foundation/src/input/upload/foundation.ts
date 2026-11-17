@@ -11,6 +11,7 @@ import {
 } from './upload-data.js';
 
 export * from './upload-data.js';
+export * from './format-size.js';
 
 export interface UploadState {
   fileList: FileItem[];

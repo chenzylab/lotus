@@ -1,6 +1,8 @@
-import { track } from 'ripple';
+import { track, type Tracked } from 'ripple';
+
 import { ButtonFoundation } from '@lotus/foundation/basic/button';
 import type { ButtonType, ButtonTheme, ButtonSize, ButtonHtmlType } from '../button/index.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { ButtonType as IconButtonType, ButtonTheme as IconButtonTheme, ButtonSize as IconButtonSize };
 
@@ -15,8 +17,10 @@ export interface IconButtonProps {
     type?: ButtonType;
     theme?: ButtonTheme;
     size?: ButtonSize;
-    disabled?: boolean;
-    loading?: boolean;
+    /** 随外部状态变化时须传 `track()` 容器本身（同 Button，见
+     * feedback_ripple_tracked_prop_must_pass_container）。 */
+    disabled?: MaybeTracked<boolean>;
+    loading?: MaybeTracked<boolean>;
     htmlType?: ButtonHtmlType;
     noHorizontalPadding?: boolean | IconButtonHorizontalPaddingSide | IconButtonHorizontalPaddingSide[];
     contentClassName?: string;
@@ -49,7 +53,7 @@ function SpinnerIcon() {
  * 走与 Button 相同的横向撑开布局，`iconPosition` 控制图标在文本左/右。
  * 不新建 Foundation——点击拦截逻辑与 Button 完全相同，直接复用 ButtonFoundation。
  */
-export function IconButton(&{
+export function IconButton({
     icon,
     children,
     iconPosition = 'left',
@@ -70,13 +74,15 @@ export function IconButton(&{
     // 运行时变化后 ButtonFoundation.handleClick 读到的判断依据会永远是挂载时刻
     // 的旧值——同一根因已在 Button 组件排查确认，详见 specs 踩坑 #94）。
     const foundation = new ButtonFoundation({
-        getState: () => ({ disabled, loading }),
+        getState: () => ({ disabled: !!resolveProp(disabled), loading: !!resolveProp(loading) }),
         setState: () => {},
     });
 
     const isTextMode = !!children;
+    const isDisabled = track<boolean>(() => !!resolveProp(disabled));
+    const isLoading = track<boolean>(() => !!resolveProp(loading));
 
-    let &[resolvedStyle] = track<Record<string, any> | undefined>(() => {
+    const resolvedStyle = track<Record<string, any> | undefined>(() => {
         if (!isTextMode || !noHorizontalPadding) return style;
         const sides = noHorizontalPadding === true ? ['left', 'right'] : Array.isArray(noHorizontalPadding) ? noHorizontalPadding : [noHorizontalPadding];
         const paddingOverrides: Record<string, string> = {};
@@ -85,15 +91,15 @@ export function IconButton(&{
         return { ...style, ...paddingOverrides };
     });
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-icon-button',
             `lotus-icon-button-${type}`,
             `lotus-icon-button-theme-${theme}`,
             `lotus-icon-button-size-${size}`,
             isTextMode ? 'lotus-icon-button-text-mode' : '',
-            loading ? 'lotus-icon-button-loading' : '',
-            disabled ? 'lotus-icon-button-disabled' : '',
+            isLoading.value ? 'lotus-icon-button-loading' : '',
+            isDisabled.value ? 'lotus-icon-button-disabled' : '',
             className ?? '',
         ]
             .filter(Boolean)
@@ -103,14 +109,14 @@ export function IconButton(&{
     <>
         <button
             type={htmlType}
-            class={classes}
-            style={resolvedStyle}
-            disabled={disabled}
+            class={classes.value}
+            style={resolvedStyle.value}
+            disabled={isDisabled.value}
             aria-label={ariaLabel}
-            aria-busy={loading}
+            aria-busy={isLoading.value}
             onClick={(event: MouseEvent) => foundation.handleClick(() => onClick?.(event))}
         >
-            @if (loading) {
+            @if (isLoading.value) {
                 <span class="lotus-icon-button-icon"><SpinnerIcon /></span>
             } @else {
                 @if (icon && (!isTextMode || iconPosition === 'left')) {
@@ -120,7 +126,7 @@ export function IconButton(&{
             @if (isTextMode) {
                 <span class={['lotus-icon-button-content', contentClassName ?? ''].filter(Boolean).join(' ')}>{children}</span>
             }
-            @if (!loading && icon && isTextMode && iconPosition === 'right') {
+            @if (!isLoading.value && icon && isTextMode && iconPosition === 'right') {
                 <span class="lotus-icon-button-icon">{icon}</span>
             }
         </button>
@@ -311,7 +317,7 @@ export function IconButton(&{
                 cursor: not-allowed;
             }
 
-            .lotus-icon-button-spinner {
+            .lotus-icon-button :global(.lotus-icon-button-spinner) {
                 animation: lotus-icon-button-spin 0.8s linear infinite;
             }
 

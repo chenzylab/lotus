@@ -1,10 +1,14 @@
-import { track, effect, untrack } from 'ripple';
+import { track, effect, untrack, type Tracked } from 'ripple';
+
 import { CollapseFoundation, initActiveKeys, type CollapseState } from '@lotus/foundation/show/collapse';
 import { CollapseContext, type CollapseContextValue } from './collapse-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface CollapseProps {
     children?: any;
-    activeKey?: string | string[];
+    /** 受控展开项。随外部状态变化时须传 `track()` 容器本身（见
+     * feedback_ripple_tracked_prop_must_pass_container）。 */
+    activeKey?: MaybeTracked<string | string[]>;
     defaultActiveKey?: string | string[];
     accordion?: boolean;
     clickHeaderToExpand?: boolean;
@@ -23,7 +27,7 @@ export interface CollapseProps {
     'aria-label'?: string;
 }
 
-export function Collapse(&{
+export function Collapse({
     children,
     activeKey: activeKeyProp,
     defaultActiveKey,
@@ -42,22 +46,22 @@ export function Collapse(&{
 }: CollapseProps) @{
     const isControlled = activeKeyProp !== undefined;
 
-    let &[state] = track<CollapseState>({
-        activeKeys: initActiveKeys(isControlled ? activeKeyProp : defaultActiveKey, accordion),
+    const state = track<CollapseState>({
+        activeKeys: initActiveKeys(isControlled ? untrack(() => resolveProp(activeKeyProp)) : defaultActiveKey, accordion),
     });
 
     const foundation = new CollapseFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch) => { state = { ...untrack(() => state), ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
 
     effect(() => {
         if (!isControlled) return;
-        const next = initActiveKeys(activeKeyProp, accordion);
-        const current = untrack(() => state);
+        const next = initActiveKeys(resolveProp(activeKeyProp), accordion);
+        const current = untrack(() => state.value);
         const same = current.activeKeys.size === next.size && [...next].every((k) => current.activeKeys.has(k));
         if (same) return;
-        state = { ...current, activeKeys: next };
+        untrack(() => { state.value = { ...current, activeKeys: next }; });
     });
 
     function handleToggle(key: string, event: MouseEvent) {
@@ -65,10 +69,10 @@ export function Collapse(&{
         onChange?.([...next], event);
     }
 
-    let &[classes] = track<string>(() => ['lotus-collapse', className ?? ''].filter(Boolean).join(' '));
+    const classes = track<string>(() => ['lotus-collapse', className ?? ''].filter(Boolean).join(' '));
 
-    let &[, contextTracked] = track<CollapseContextValue>(() => ({
-        activeKeys: state.activeKeys,
+    const contextTracked = track<CollapseContextValue>(() => ({
+        activeKeys: state.value.activeKeys,
         clickHeaderToExpand,
         expandIconPosition,
         onToggle: handleToggle,
@@ -81,7 +85,7 @@ export function Collapse(&{
     CollapseContext.set(contextTracked);
 
     <>
-        <div class={classes} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} aria-label={ariaLabel}>
             {children}
         </div>
 

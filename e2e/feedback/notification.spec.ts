@@ -53,6 +53,9 @@ test.describe('Notification', () => {
   });
 
   test('重复挂载/卸载 100 次无残留：触发+destroyAll 循环后 DOM 干净、挂载容器不累积（回归防护：同 Toast 一致的单例懒挂载设计，参照 e2e/feedback/toast.spec.ts 同名测试）', async ({ page }) => {
+    // 200 次 getByRole 点击在 1.1 万节点的 playground 上每次 70~140ms（实测 2026-10-16），
+    // 组件本身 100 轮循环页面内仅约 1.7s；超时按点击开销放宽，避免全量负载下误报。
+    test.setTimeout(90_000);
     await page.goto('/');
     const triggerBtn = page.getByRole('button', { name: '连续触发 2 条（topRight）', exact: true });
     const destroyBtn = page.getByRole('button', { name: 'Notification.destroyAll', exact: true });
@@ -107,6 +110,9 @@ test.describe('Notification', () => {
     await page.getByRole('button', { name: 'Notification.config（全局 position=bottomRight）', exact: true }).click();
     const notification = page.locator('.lotus-notification', { hasText: 'config 全局配置后触发' });
     await expect(notification).toBeVisible();
-    await expect(page.locator('.lotus-notification-wrapper-bottomRight')).toContainText('config 全局配置后触发');
+    const wrapper = page.locator('.lotus-notification-wrapper-bottomRight');
+    await expect(wrapper).toContainText('config 全局配置后触发');
+    await expect(wrapper).toHaveCSS('bottom', '24px');
+    await expect(wrapper).toHaveCSS('right', '32px');
   });
 });

@@ -10,12 +10,12 @@ const dataSource = [
 ];
 
 export function BasicTransferDemo() @{
-    let &[value] = track<Array<string | number>>([]);
+    const value = track<Array<string | number>>([]);
 
     <Transfer
         dataSource={dataSource}
         value={value}
-        onChange={(v) => { value = v; }}
+        onChange={(v) => { value.value = v; }}
         aria-label="Transfer 基础"
     />
 }

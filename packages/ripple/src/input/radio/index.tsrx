@@ -1,6 +1,7 @@
 import { track, untrack, effect } from 'ripple';
 import { RadioFoundation, type RadioState } from '@lotus/foundation/input/radio';
 import { RadioContext } from './radio-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type RadioMode = 'default' | 'advanced';
 export type RadioType = 'default' | 'button' | 'card' | 'pureCard';
@@ -15,9 +16,9 @@ export interface RadioApi {
 
 export interface RadioProps {
     children?: any;
-    checked?: boolean;
+    checked?: MaybeTracked<boolean>;
     defaultChecked?: boolean;
-    disabled?: boolean;
+    disabled?: MaybeTracked<boolean>;
     extra?: any;
     /** extra 副文本的 id，配合 aria-describedby 建立语义关联；不传则自动生成。 */
     extraId?: string;
@@ -47,11 +48,11 @@ export interface RadioProps {
 
 let radioIdCounter = 0;
 
-export function Radio(&{
+export function Radio({
     children,
-    checked,
+    checked: checkedProp,
     defaultChecked = false,
-    disabled = false,
+    disabled: disabledProp = false,
     extra,
     extraId,
     addonClassName,
@@ -71,6 +72,8 @@ export function Radio(&{
     style,
     class: className,
 }: RadioProps) @{
+    const checked = track(() => resolveProp(checkedProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
     const contextTracked = RadioContext.get();
     let radioEl: HTMLInputElement | null = null;
     const resolvedExtraId = extraId ?? (extra != null ? `lotus-radio-extra-${++radioIdCounter}` : undefined);
@@ -83,33 +86,33 @@ export function Radio(&{
 
     // Group 内使用时，选中态与 disabled 都由 Context 接管，自身 props 被忽略
     // （对齐 Semi："在 Group 中使用时无效"，同 Checkbox 的处理方式）。
-    let &[inGroup] = track(() => contextTracked != null);
-    let &[groupChecked] = track(() => value !== undefined && contextTracked?.value.value === value);
-    let &[groupDisabled] = track(() => contextTracked?.value.disabled ?? false);
-    let &[groupName] = track(() => contextTracked?.value.name);
+    const inGroup = track(() => contextTracked != null);
+    const groupChecked = track(() => value !== undefined && contextTracked?.value.value === value);
+    const groupDisabled = track(() => contextTracked?.value.disabled ?? false);
+    const groupName = track(() => contextTracked?.value.name);
     // Group 内使用时 type 由 Context 接管，自身 type prop 被忽略（同 checked/
     // disabled 的既有规则）；单独使用时用自己的 type，默认 default（对齐
     // Semi 单体 Radio 也能独立设置 type，此前 lotus 曾把这个能力限定为只能
     // 通过 RadioGroup 设置，现按 Semi 行为重新开放；buttonSize 只在
     // RadioGroup 场景下有意义，单体 type="button" 时用固定的 'middle'，
     // 对齐 Semi 单体 Radio 没有独立的 buttonSize prop）。
-    let &[effectiveType] = track(() => inGroup ? (contextTracked?.value.type ?? 'default') : type);
-    let &[groupButtonSize] = track(() => contextTracked?.value.buttonSize ?? 'middle');
-    let &[isButtonType] = track(() => effectiveType === 'button');
-    let &[isCardType] = track(() => effectiveType === 'card' || effectiveType === 'pureCard');
-    let &[isPureCardType] = track(() => effectiveType === 'pureCard');
+    const effectiveType = track(() => inGroup.value ? (contextTracked?.value.type ?? 'default') : type);
+    const groupButtonSize = track(() => contextTracked?.value.buttonSize ?? 'middle');
+    const isButtonType = track(() => effectiveType.value === 'button');
+    const isCardType = track(() => effectiveType.value === 'card' || effectiveType.value === 'pureCard');
+    const isPureCardType = track(() => effectiveType.value === 'pureCard');
 
     // track() 而非普通 const——见 input/index.tsrx 同名注释，受控身份要能随
     // checked 的 undefined↔有值 变化重新判定，否则外部表单 reset 无法清空展示值。
-    let &[isControlled] = track<boolean>(() => inGroup || checked !== undefined);
-    let &[state] = track<RadioState>({
-        checked: isControlled ? !!checked : defaultChecked,
-        disabled,
+    const isControlled = track<boolean>(() => inGroup.value || checked.value !== undefined);
+    const state = track<RadioState>({
+        checked: isControlled.value ? !!checked.value : defaultChecked,
+        disabled: disabled.value,
     });
 
     const foundation = new RadioFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<RadioState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => ({ ...state.value, disabled: disabled.value })),
+        setState: (patch: Partial<RadioState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     // 一旦组件经历过"非受控切换 state.checked → 被外部 checked 变为受控 →
@@ -117,40 +120,40 @@ export function Radio(&{
     // 陈旧值。只针对 checked prop 本身（不涉及 inGroup，理由同 Checkbox）。
     // 详见 input-number/index.tsrx 同名注释与
     // specs/cross-cutting/foundation-adapter-pattern.md。
-    let &[hasBeenControlled] = track<boolean>(false);
+    const hasBeenControlled = track<boolean>(false);
     effect(() => {
-        if (checked !== undefined) {
-            hasBeenControlled = true;
-            untrack(() => { state = { ...state, checked }; });
-        } else if (untrack(() => hasBeenControlled)) {
-            untrack(() => { state = { ...state, checked: false }; });
+        if (checked.value !== undefined) {
+            hasBeenControlled.value = true;
+            untrack(() => { state.value = { ...state.value, checked: !!checked.value }; });
+        } else if (untrack(() => hasBeenControlled.value)) {
+            untrack(() => { state.value = { ...state.value, checked: false }; });
         }
     });
 
-    let &[displayChecked] = track<boolean>(() => (inGroup ? groupChecked : isControlled ? !!checked : state.checked));
-    let &[effectiveDisabled] = track<boolean>(() => inGroup ? groupDisabled || disabled : disabled);
-    let &[effectiveName] = track<string | undefined>(() => inGroup ? groupName : name);
+    const displayChecked = track<boolean>(() => (inGroup.value ? groupChecked.value : isControlled.value ? !!checked.value : state.value.checked));
+    const effectiveDisabled = track<boolean>(() => inGroup.value ? groupDisabled.value || disabled.value : disabled.value);
+    const effectiveName = track<string | undefined>(() => inGroup.value ? groupName.value : name);
 
     const handleClick = () => {
-        if (inGroup) {
-            if (effectiveDisabled || value === undefined) return;
+        if (inGroup.value) {
+            if (effectiveDisabled.value || value === undefined) return;
             const ctx = untrack(() => contextTracked);
             ctx?.value.onItemSelect(value);
             return;
         }
-        foundation.handleToggle(isControlled, mode === 'advanced', onChange);
+        foundation.handleToggle(isControlled.value, mode === 'advanced', onChange);
     };
 
-    let &[classes] = track<string>(() =>
+    const classes = track<string>(() =>
         [
             'lotus-radio',
-            displayChecked ? 'lotus-radio-checked' : '',
-            effectiveDisabled ? 'lotus-radio-disabled' : '',
-            isButtonType ? 'lotus-radio-buttonType' : '',
-            isButtonType ? `lotus-radio-buttonType-${groupButtonSize}` : '',
-            isCardType ? 'lotus-radio-cardType' : '',
-            isCardType && displayChecked ? 'lotus-radio-cardType-checked' : '',
-            isCardType && effectiveDisabled ? 'lotus-radio-cardType-disabled' : '',
+            displayChecked.value ? 'lotus-radio-checked' : '',
+            effectiveDisabled.value ? 'lotus-radio-disabled' : '',
+            isButtonType.value ? 'lotus-radio-buttonType' : '',
+            isButtonType.value ? `lotus-radio-buttonType-${groupButtonSize.value}` : '',
+            isCardType.value ? 'lotus-radio-cardType' : '',
+            isCardType.value && displayChecked.value ? 'lotus-radio-cardType-checked' : '',
+            isCardType.value && effectiveDisabled.value ? 'lotus-radio-cardType-disabled' : '',
             displayMode === 'vertical' ? 'lotus-radio-vertical' : '',
             className ?? '',
         ]
@@ -160,9 +163,9 @@ export function Radio(&{
 
     <>
         <label
-            class={classes}
+            class={classes.value}
             style={style}
-            role={inGroup ? 'listitem' : undefined}
+            role={inGroup.value ? 'listitem' : undefined}
             onClick={(event: MouseEvent) => { event.preventDefault(); handleClick(); }}
             onMouseEnter={(event: MouseEvent) => onMouseEnter?.(event)}
             onMouseLeave={(event: MouseEvent) => onMouseLeave?.(event)}
@@ -171,16 +174,16 @@ export function Radio(&{
                 ref={(node: HTMLInputElement) => { radioEl = node; }}
                 type="radio"
                 class="lotus-radio-native"
-                checked={displayChecked}
-                disabled={effectiveDisabled}
-                name={effectiveName}
+                checked={displayChecked.value}
+                disabled={effectiveDisabled.value}
+                name={effectiveName.value}
                 autofocus={autoFocus}
                 aria-label={ariaLabel}
                 aria-labelledby={resolvedAddonId}
                 aria-describedby={resolvedExtraId}
             />
-            @if (!isButtonType) {
-                <span class={['lotus-radio-dot', isPureCardType ? 'lotus-radio-dot-pureCardType' : ''].filter(Boolean).join(' ')} />
+            @if (!isButtonType.value) {
+                <span class={['lotus-radio-dot', isPureCardType.value ? 'lotus-radio-dot-pureCardType' : ''].filter(Boolean).join(' ')} />
             }
             @if (children != null || extra != null) {
                 <span id={resolvedAddonId} class={['lotus-radio-content', addonClassName ?? ''].filter(Boolean).join(' ')} style={addonStyle}>
@@ -188,7 +191,7 @@ export function Radio(&{
                         <span class="lotus-radio-label">{children}</span>
                     }
                     @if (extra != null) {
-                        <span id={resolvedExtraId} class={['lotus-radio-extra', isCardType && children == null ? 'lotus-radio-extra-noChildren' : ''].filter(Boolean).join(' ')}>{extra}</span>
+                        <span id={resolvedExtraId} class={['lotus-radio-extra', isCardType.value && children == null ? 'lotus-radio-extra-noChildren' : ''].filter(Boolean).join(' ')}>{extra}</span>
                     }
                 </span>
             }

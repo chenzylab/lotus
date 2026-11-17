@@ -4,7 +4,9 @@
  * 详见该脚本文件头注释，说明为什么全局 Token 要以 scoped <style> 组件形式注入而非普通 CSS import。
  */
 export function GlobalTokens() @{
-    <>
+    // <style> 放在 display:contents 元素内：Ripple 0.4.7 下"只含 <style> 的片段"作为组件输出时，
+    // SSR 水合游标会错位（Hydration failed, falling back to mount）
+    <div style="display: contents">
         <style>
             :root {
               --lotus-palette-primary-0: #d8e8fe;
@@ -277,7 +279,7 @@ export function GlobalTokens() @{
               --lotus-color-data-19: #bcc6ff;
             }
             
-            :root[data-theme="dark"] {
+            :global(:root[data-theme="dark"]) {
               --lotus-palette-primary-0: #e0edff;
               --lotus-palette-primary-1: #bbd7ff;
               --lotus-palette-primary-2: #99c1ff;
@@ -476,5 +478,5 @@ export function GlobalTokens() @{
               --lotus-color-data-19: #28338a;
             }
         </style>
-    </>
+    </div>
 }

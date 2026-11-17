@@ -12,7 +12,7 @@
 - **ConfigProvider**：使用 Ripple 的 `Context` API（`new Context(defaultValue)` + `set`/`get`）向组件树注入主题、语言、组件默认 props 等全局配置。这是对 Phase 0-4 所有组件的一次回归验证——ConfigProvider 落地后必须抽查至少 5 个不同阶段的组件，确认它们能响应 Context 变化（例如切换主题色后无需刷新页面即时生效）。
 - **Locale**：对接 `@lotus/locale` 包，本组件不是独立视觉组件，而是 ConfigProvider 的语言子系统。
 - **CodeHighlight/MarkdownRender/JsonViewer**：均属于「重内容渲染，轻交互状态」类型，评估是否有可直接消费的底层库（如语法高亮/Markdown 解析库）而不必自研解析器，重点工作在于把渲染结果套上 lotus 的 Token 样式与交互外壳（复制按钮、折叠等）。
-- **Chat（基础版）**：本阶段只做消息列表渲染 + 输入框的基础壳层，不做 Phase 6 才涉及的 AI 过程感知/流式响应 UI。
+- **Chat**：最初只做了消息列表 + 输入框的基础壳层；2026-10-16 已按 Semi Chat 全量补齐（停止生成、清空上下文、附件上传、Markdown 渲染、自定义渲染等），详见 `specs/component-inventory.md`。
 - **AudioPlayer/VideoPlayer**：媒体控件状态机（播放/暂停/进度/音量），是继 Carousel 之后第二个需要「播放状态机」Foundation 的组件，评估是否可以和 Carousel 共享部分状态机模式（不强制，视实际重合度判断）。
 - **Lottie**：动画播放控件，评估依赖的动画运行时是否与 Ripple 渲染模型冲突（Lottie 通常直接操作 Canvas/SVG DOM，需要确认与 Ripple 的响应式更新不产生冲突写入）。
 - **DragMove/HotKeys**：纯交互能力型组件（不一定有默认视觉），是「行为组件」而非「展示组件」，Foundation 层价值最高、Adapter 层最薄。

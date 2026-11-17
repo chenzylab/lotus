@@ -29,6 +29,7 @@ const zhCN: LocaleShape = {
   Modal: {
     okText: '确定',
     cancelText: '取消',
+    close: '关闭',
   },
   Calendar: {
     allDay: '全天',
@@ -36,13 +37,18 @@ const zhCN: LocaleShape = {
     weekdays: ['周日', '周一', '周二', '周三', '周四', '周五', '周六'],
     months: ['1月', '2月', '3月', '4月', '5月', '6月', '7月', '8月', '9月', '10月', '11月', '12月'],
     formatHour: (hour) => `${hour}:00`,
+    formatDate: (date) => `${date.getFullYear()}年${date.getMonth() + 1}月${date.getDate()}日`,
     close: '关闭',
+  },
+  Rating: {
+    star: (value) => `${value} 星`,
   },
   UserGuide: {
     next: '下一步',
     prev: '上一步',
     skip: '跳过',
     finish: '完成',
+    stepIndicator: '步骤指示器',
   },
   TimePicker: {
     placeholder: '请选择时间',
@@ -176,6 +182,8 @@ const zhCN: LocaleShape = {
     filterConfirm: '确定',
     filterLabel: '筛选',
     emptyTitle: '暂无数据',
+    expandRow: '展开行',
+    collapseRow: '收起行',
   },
   TagInput: {
     dragHandle: (item) => `拖拽排序 ${item}`,
@@ -210,7 +218,7 @@ const zhCN: LocaleShape = {
     expandEllipsis: '展开面包屑省略项',
   },
   Tag: {
-    close: '关闭标签',
+    closable: (text) => `可关闭标签: ${text}`,
   },
   Carousel: {
     prev: '上一张',
@@ -244,6 +252,8 @@ const zhCN: LocaleShape = {
   },
   Tabs: {
     closeTab: '关闭标签页',
+    scrollPrev: '向前滚动标签',
+    scrollNext: '向后滚动标签',
   },
   BackTop: {
     label: '回到顶部',
@@ -254,14 +264,20 @@ const zhCN: LocaleShape = {
   Banner: {
     close: '关闭',
   },
-  ImagePreview: {
-    prev: '上一张',
-    next: '下一张',
-    zoomIn: '放大',
-    zoomOut: '缩小',
-    rotate: '旋转',
-    download: '下载',
+  Image: {
+    preview: '预览',
+    loading: '加载中',
+    loadError: '加载失败',
+    prevTip: '上一张',
+    nextTip: '下一张',
+    zoomInTip: '放大',
+    zoomOutTip: '缩小',
+    rotateTip: '旋转',
+    downloadTip: '下载',
+    adaptiveTip: '适应页面',
+    originTip: '原始尺寸',
     close: '关闭',
+    zoomRatio: '缩放比例',
   },
   Nav: {
     expandNav: '展开导航',
@@ -340,14 +356,25 @@ const zhCN: LocaleShape = {
     quickHints: '快捷提示',
     inputLabel: '聊天输入框',
     sendLabel: '发送消息',
-    sendButton: '发送',
+    deleteConfirm: '确认删除该会话吗？',
+    clearContext: '上下文已清除',
+    clearContextLabel: '清空上下文',
+    copySuccess: '复制成功',
+    stop: '停止',
+    copy: '复制',
+    copied: '复制成功',
+    dropAreaText: '将文件放到这里',
+    backBottom: '回到底部',
+    upload: '上传附件',
+    removeAttachment: '移除附件',
+    uploadFailed: '上传失败',
   },
   ChatMessage: {
-    contextDivider: '上下文分隔线',
     generating: '正在生成',
     copy: '复制',
     like: '点赞',
     dislike: '点踩',
+    reset: '重新生成',
     delete: '删除',
   },
   AiChatInput: {

@@ -20,15 +20,15 @@ const treeData: TreeNodeData[] = [
 ];
 
 export function BasicTreeSelectDemo() @{
-    let &[log] = track<string>('');
+    const log = track<string>('');
 
     <div style={{ width: '280px' }}>
         <TreeSelect
             treeData={treeData}
             placeholder="请选择员工"
-            onChange={(v) => { log = `onChange: ${JSON.stringify(v)}`; }}
+            onChange={(v) => { log.value = `onChange: ${JSON.stringify(v)}`; }}
             aria-label="TreeSelect 单选"
         />
-        <TypographyText type="secondary" aria-label="TreeSelect 事件日志">{log}</TypographyText>
+        <TypographyText type="secondary" aria-label="TreeSelect 事件日志">{log.value}</TypographyText>
     </div>
 }

@@ -1,5 +1,6 @@
 import { track, effect, untrack } from 'ripple';
 import { AvatarFoundation, type AvatarState } from '@lotus/foundation/show/avatar';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type AvatarShape = 'circle' | 'square';
 export type AvatarSize = 'extra-extra-small' | 'extra-small' | 'small' | 'default' | 'medium' | 'large' | 'extra-large';
@@ -53,7 +54,7 @@ export interface AvatarProps {
     isText?: boolean;
     hoverMask?: any;
     gap?: number;
-    src?: string;
+    src?: MaybeTracked<string>;
     srcSet?: string;
     alt?: string;
     onError?: () => boolean | void;
@@ -77,7 +78,7 @@ function kebabToCamel(color: string): string {
 }
 
 /** 顶部 Slot 徽章背景形状：纯几何 SVG 视觉资产，与具体品牌文字无关。 */
-function TopSlotBadgeSvg(&{ gradientStart, gradientEnd, gradientId }: { gradientStart: string; gradientEnd: string; gradientId: string }) {
+function TopSlotBadgeSvg({ gradientStart, gradientEnd, gradientId }: { gradientStart: string; gradientEnd: string; gradientId: string }) {
     return <svg xmlns="http://www.w3.org/2000/svg" width="51" height="52" viewBox="0 0 51 52" fill="none">
         <path
             d="M40.4918 46.5592C44.6795 43.176 46.261 34.1333 47.5301 25.6141C49.5854 11.8168 39.6662 1 25.8097 1C11.2857 1 3 11.4279 3 25.3518C3 33.7866 6.29361 43.8947 10.4602 46.5592C12.5868 47.9192 12.5868 47.9051 25.8097 47.9192C38.3651 47.9282 38.5352 48.14 40.4918 46.5592Z"
@@ -94,7 +95,7 @@ function TopSlotBadgeSvg(&{ gradientStart, gradientEnd, gradientId }: { gradient
 
 let topSlotGradientCounter = 0;
 
-export function Avatar(&{
+export function Avatar({
     children,
     color = 'grey',
     shape = 'circle',
@@ -102,7 +103,7 @@ export function Avatar(&{
     isText = true,
     hoverMask,
     gap = 3,
-    src,
+    src: srcProp,
     srcSet,
     alt,
     onError,
@@ -117,14 +118,15 @@ export function Avatar(&{
     style,
     class: className,
 }: AvatarProps) @{
-    let &[state] = track<AvatarState>({ imgLoaded: true });
-    let &[scale] = track<number>(1);
-    let &[hovering] = track<boolean>(false);
-    let &[avatarNode] = track<HTMLElement | null>(null);
+    const src = track(() => resolveProp(srcProp));
+    const state = track<AvatarState>({ imgLoaded: true });
+    const scale = track<number>(1);
+    const hovering = track<boolean>(false);
+    const avatarNode = track<HTMLElement | null>(null);
 
     const foundation = new AvatarFoundation({
-        getState: () => untrack(() => state),
-        setState: (patch: Partial<AvatarState>) => { state = { ...state, ...patch }; },
+        getState: () => untrack(() => state.value),
+        setState: (patch: Partial<AvatarState>) => { state.value = { ...state.value, ...patch }; },
     });
 
     const isTextContent = isText && children != null;
@@ -135,23 +137,28 @@ export function Avatar(&{
     // 只在挂载时执行一次测量，不建立对 state 的响应式依赖（同 Grid Row 的 untrack 范式）。
     effect(() => {
         if (!isTextContent) return;
-        const node = untrack(() => avatarNode);
+        const node = untrack(() => avatarNode.value);
         const textNode = node?.firstElementChild?.firstElementChild as HTMLElement | undefined;
         if (!node || !textNode) return;
         const nextScale = AvatarFoundation.computeTextScale(node.offsetWidth, textNode.offsetWidth, gap);
-        scale = nextScale;
+        scale.value = nextScale;
     });
 
-    const isImg = !!src && state.imgLoaded;
+    // src 变化时重置加载失败标记，让新图片重新尝试加载（对齐 Semi componentDidUpdate 重置 isImgExist）
+    effect(() => {
+        void src.value;
+        untrack(() => { if (!state.value.imgLoaded) state.value = { ...state.value, imgLoaded: true }; });
+    });
+    const isImg = track(() => !!src.value && state.value.imgLoaded);
     const shouldWrap = !!(bottomSlot || topSlot || border);
 
-    let &[avatarClasses] = track<string>(() =>
+    const avatarClasses = track<string>(() =>
         [
             'lotus-avatar',
             `lotus-avatar-${shape}`,
             isSizeKeyword ? `lotus-avatar-${size}` : '',
-            !isImg ? `lotus-avatar-color-${kebabToCamel(color)}` : '',
-            isImg ? 'lotus-avatar-img' : '',
+            !isImg.value ? `lotus-avatar-color-${kebabToCamel(color)}` : '',
+            isImg.value ? 'lotus-avatar-img' : '',
             contentMotion ? 'lotus-avatar-animated' : '',
         ]
             .filter(Boolean)
@@ -166,13 +173,16 @@ export function Avatar(&{
     };
 
     const handleEnter = (event: MouseEvent) => {
-        hovering = true;
+        hovering.value = true;
         onMouseEnter?.(event);
     };
     const handleLeave = (event: MouseEvent) => {
-        hovering = false;
+        hovering.value = false;
         onMouseLeave?.(event);
     };
+
+    // 文字头像作为 img 时需要名称：优先 alt，退回文字本身；都没有就不声明 img 角色（空名称的 img 不合规）
+    const textAlt = alt ?? (typeof children === 'string' ? children : undefined);
 
     <>
         @if (shouldWrap) {
@@ -186,21 +196,21 @@ export function Avatar(&{
                 @if (border) {
                     <div style={{ position: 'relative' }}>
                         <span
-                            class={avatarClasses}
-                            ref={(node: HTMLElement) => { avatarNode = node; }}
+                            class={avatarClasses.value}
+                            ref={(node: HTMLElement) => { avatarNode.value = node; }}
                         >
-                            @if (isImg) {
-                                <img alt={alt} src={src} srcSet={srcSet} onError={handleImgError} {...(imgAttr ?? {})} />
+                            @if (isImg.value) {
+                                <img alt={alt ?? ''} src={src.value} srcSet={srcSet} onError={handleImgError} {...(imgAttr ?? {})} />
                             } @else {
                                 @if (isTextContent) {
-                                    <span class="lotus-avatar-content" style={{ transform: `scale(${scale})` }}>
-                                        <span role="img" aria-label={alt ?? ''}>{children}</span>
+                                    <span class="lotus-avatar-content" style={{ transform: `scale(${scale.value})` }}>
+                                        <span role={textAlt ? 'img' : undefined} aria-label={textAlt}>{children}</span>
                                     </span>
                                 } @else {
                                     <>{children}</>
                                 }
                             }
-                            @if (hovering && hoverMask) {
+                            @if (hovering.value && hoverMask) {
                                 <span class="lotus-avatar-hover">{hoverMask}</span>
                             }
                         </span>
@@ -225,19 +235,19 @@ export function Avatar(&{
                         }
                     </div>
                 } @else {
-                    <span class={avatarClasses} ref={(node: HTMLElement) => { avatarNode = node; }}>
-                        @if (isImg) {
-                            <img alt={alt} src={src} srcSet={srcSet} onError={handleImgError} {...(imgAttr ?? {})} />
+                    <span class={avatarClasses.value} ref={(node: HTMLElement) => { avatarNode.value = node; }}>
+                        @if (isImg.value) {
+                            <img alt={alt ?? ''} src={src.value} srcSet={srcSet} onError={handleImgError} {...(imgAttr ?? {})} />
                         } @else {
                             @if (isTextContent) {
-                                <span class="lotus-avatar-content" style={{ transform: `scale(${scale})` }}>
-                                    <span role="img" aria-label={alt ?? ''}>{children}</span>
+                                <span class="lotus-avatar-content" style={{ transform: `scale(${scale.value})` }}>
+                                    <span role={textAlt ? 'img' : undefined} aria-label={textAlt}>{children}</span>
                                 </span>
                             } @else {
                                 <>{children}</>
                             }
                         }
-                        @if (hovering && hoverMask) {
+                        @if (hovering.value && hoverMask) {
                             <span class="lotus-avatar-hover">{hoverMask}</span>
                         }
                     </span>
@@ -291,26 +301,25 @@ export function Avatar(&{
             </div>
         } @else {
             <span
-                class={[avatarClasses, className ?? ''].filter(Boolean).join(' ')}
+                class={[avatarClasses.value, className ?? ''].filter(Boolean).join(' ')}
                 style={wrapperStyle}
-                role="listitem"
                 onClick={onClick}
                 onMouseEnter={handleEnter}
                 onMouseLeave={handleLeave}
-                ref={(node: HTMLElement) => { avatarNode = node; }}
+                ref={(node: HTMLElement) => { avatarNode.value = node; }}
             >
-                @if (isImg) {
-                    <img alt={alt} src={src} srcSet={srcSet} onError={handleImgError} {...(imgAttr ?? {})} />
+                @if (isImg.value) {
+                    <img alt={alt ?? ''} src={src.value} srcSet={srcSet} onError={handleImgError} {...(imgAttr ?? {})} />
                 } @else {
                     @if (isTextContent) {
-                        <span class="lotus-avatar-content" style={{ transform: `scale(${scale})` }}>
-                            <span role="img" aria-label={alt ?? ''}>{children}</span>
+                        <span class="lotus-avatar-content" style={{ transform: `scale(${scale.value})` }}>
+                            <span role={textAlt ? 'img' : undefined} aria-label={textAlt}>{children}</span>
                         </span>
                     } @else {
                         <>{children}</>
                     }
                 }
-                @if (hovering && hoverMask) {
+                @if (hovering.value && hoverMask) {
                     <span class="lotus-avatar-hover">{hoverMask}</span>
                 }
             </span>
@@ -553,7 +562,7 @@ export function Avatar(&{
                 width: 32px;
             }
 
-            .lotus-avatar-top-slot-bg svg {
+            .lotus-avatar-top-slot-bg :global(svg) {
                 width: 100%;
                 height: auto;
                 display: block;

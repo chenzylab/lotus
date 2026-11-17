@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { layoutOverflowList, estimateMaxRenderCount, MINIMUM_ITEM_WIDTH } from './foundation.js';
+import { layoutOverflowList, estimateMaxRenderCount, MINIMUM_ITEM_WIDTH, computeScrollOverflow } from './foundation.js';
 
 describe('layoutOverflowList', () => {
   it('空数组返回空结果', () => {
@@ -81,5 +81,21 @@ describe('estimateMaxRenderCount', () => {
 
   it('估算上限超过 items 总数时取 items 总数', () => {
     expect(estimateMaxRenderCount(1000, 5)).toBe(5);
+  });
+});
+
+describe('computeScrollOverflow', () => {
+  const items = ['a', 'b', 'c', 'd', 'e'];
+  it('按首末可见项切分开头/末尾溢出', () => {
+    const state = new Map([['a', false], ['b', true], ['c', true], ['d', false], ['e', false]]);
+    expect(computeScrollOverflow(items, items, state)).toEqual([['a'], ['d', 'e']]);
+  });
+  it('全部可见时两侧为空', () => {
+    const state = new Map(items.map((k) => [k, true] as [string, boolean]));
+    expect(computeScrollOverflow(items, items, state)).toEqual([[], []]);
+  });
+  it('没有可见项或尚未观测时返回 null', () => {
+    expect(computeScrollOverflow(items, items, new Map())).toBeNull();
+    expect(computeScrollOverflow(items, items, new Map([['a', false]]))).toBeNull();
   });
 });

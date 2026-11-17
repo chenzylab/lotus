@@ -5,9 +5,9 @@ import { IconLotusLogo } from '@lotus/icons';
 import { IconBadge, IconBanner, IconForm, IconTree } from '@lotus/icons-lab';
 
 export function ControlledNavDemo() @{
-    let &[openKeys] = track<ItemKey[]>(['union-management', 'job']);
-    let &[selectedKeys] = track<ItemKey[]>(['公告设置']);
-    let &[isCollapsed] = track<boolean>(true);
+    const openKeys = track<ItemKey[]>(['union-management', 'job']);
+    const selectedKeys = track<ItemKey[]>(['公告设置']);
+    const isCollapsed = track<boolean>(true);
 
     const items: NavItemInput[] = [
         { itemKey: 'user', text: '用户管理', icon: <IconBadge /> },
@@ -35,9 +35,9 @@ export function ControlledNavDemo() @{
             items={items}
             header={{ logo: <IconLotusLogo />, text: 'Lotus 运营后台' }}
             footer={{ collapseButton: true }}
-            onCollapseChange={(collapsed) => { isCollapsed = collapsed; }}
-            onOpenChange={(data) => { openKeys = [...data.openKeys]; }}
-            onSelect={(data) => { selectedKeys = [...data.selectedKeys]; }}
+            onCollapseChange={(collapsed) => { isCollapsed.value = collapsed; }}
+            onOpenChange={(data) => { openKeys.value = [...data.openKeys]; }}
+            onSelect={(data) => { selectedKeys.value = [...data.selectedKeys]; }}
         />
     </div>
 }

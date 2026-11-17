@@ -7,13 +7,13 @@ const dataSource = [
 ];
 
 export function GroupTransferDemo() @{
-    let &[value] = track<Array<string | number>>([]);
+    const value = track<Array<string | number>>([]);
 
     <Transfer
         type="groupList"
         dataSource={dataSource}
         value={value}
-        onChange={(v) => { value = v; }}
+        onChange={(v) => { value.value = v; }}
         aria-label="Transfer 分组"
     />
 }

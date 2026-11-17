@@ -20,7 +20,7 @@ export interface EmptyProps {
     'aria-label'?: string;
 }
 
-export function Empty(&{
+export function Empty({
     image,
     darkModeImage,
     title,
@@ -37,24 +37,35 @@ export function Empty(&{
     const headingLevel = image !== undefined ? 4 : 6;
     const hasChildren = children !== undefined && children !== null;
 
-    let &[isDark] = track<boolean>(() => untrack(() => document.documentElement.getAttribute('data-theme') === 'dark'));
+    // 注意：这里必须传入已经算好的值（而非 `() => ...` 函数形式）——
+    // `track(fn)` 单参数函数重载创建的是只读 Derived，下方 MutationObserver
+    // 回调需要手动 `isDark.value = next` 写入才能响应主题切换，若仍用函数
+    // 形式初始化，这次写入会在开发模式下触发 Ripple 的 "Writing to a
+    // read-only derived" 警告且不生效（真机复现：深色模式切换后 Empty 的
+    // darkModeImage 不会跟着切换）。传非函数值才会落进 `track(value)`
+    // 重载，得到可写的 `Tracked<V>`。
+    // 初始值固定为 false 与 SSR 输出一致（服务端没有 document），挂载后在 effect 里读取真实主题，
+    // 否则首次渲染分支与服务端不同会导致水合错位。
+    const isDark = track<boolean>(false);
 
     effect(() => {
         if (darkModeImage === undefined || typeof MutationObserver === 'undefined') return;
-        const observer = new MutationObserver(() => {
+        const sync = () => {
             const next = document.documentElement.getAttribute('data-theme') === 'dark';
-            untrack(() => { if (next !== isDark) isDark = next; });
-        });
+            untrack(() => { if (next !== isDark.value) isDark.value = next; });
+        };
+        sync();
+        const observer = new MutationObserver(sync);
         observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
         return () => observer.disconnect();
     });
 
-    let &[displayImage] = track<any>(() => (isDark && darkModeImage !== undefined) ? darkModeImage : image);
+    const displayImage = track<any>(() => (isDark.value && darkModeImage !== undefined) ? darkModeImage : image);
 
     <>
         <div class={classes} style={style} aria-label={ariaLabel}>
             <div class="lotus-empty-image" style={imageStyle}>
-                {displayImage}
+                {displayImage.value}
             </div>
             <div class="lotus-empty-content">
                 @if (title !== undefined && isTitleString) {

@@ -1,5 +1,7 @@
+import { track } from 'ripple';
 import { navGroups } from '../lib/nav';
 import { GlobalTokens } from './global-tokens.tsrx';
+import { resolveProp, type MaybeTracked } from '@lotus/ripple';
 
 export interface TocItem {
     href: string;
@@ -8,10 +10,10 @@ export interface TocItem {
 }
 
 export interface DocsLayoutProps {
-    category?: string;
-    title?: string;
+    category?: MaybeTracked<string>;
+    title?: MaybeTracked<string>;
     brief?: string;
-    toc?: TocItem[];
+    toc?: MaybeTracked<TocItem[]>;
     currentPath?: string;
     children?: any;
 }
@@ -21,7 +23,10 @@ export interface DocsLayoutProps {
  * 折叠交互价值不高，留待组件增多后再评估是否需要） + 正文（面包屑/标题/简介+children）
  * + 右侧固定 TOC。对齐 Semi 官网真实布局（2026-08-12 实测截图：semi.design/zh-CN/basic/button）。
  */
-export function DocsLayout({ category, title, brief, toc = [], currentPath, children }: DocsLayoutProps) @{
+export function DocsLayout({ category: categoryProp, title: titleProp, brief, toc: tocProp = [], currentPath, children }: DocsLayoutProps) @{
+    const category = track(() => resolveProp(categoryProp));
+    const title = track(() => resolveProp(titleProp));
+    const toc = track(() => resolveProp(tocProp));
     <>
         <GlobalTokens />
 
@@ -55,13 +60,13 @@ export function DocsLayout({ category, title, brief, toc = [], currentPath, chil
             </aside>
 
             <main class="lotus-docs-content">
-                @if (category || title) {
+                @if (category.value || title.value) {
                     <div class="lotus-docs-page-header">
-                        @if (category) {
-                            <p class="lotus-docs-breadcrumb">{category}</p>
+                        @if (category.value) {
+                            <p class="lotus-docs-breadcrumb">{category.value}</p>
                         }
-                        @if (title) {
-                            <h1 class="lotus-docs-title">{title}</h1>
+                        @if (title.value) {
+                            <h1 class="lotus-docs-title">{title.value}</h1>
                         }
                         @if (brief) {
                             <p class="lotus-docs-brief">{brief}</p>
@@ -72,10 +77,10 @@ export function DocsLayout({ category, title, brief, toc = [], currentPath, chil
                 {children}
             </main>
 
-            @if (toc.length > 0) {
+            @if (toc.value.length > 0) {
                 <nav class="lotus-docs-toc">
                     <ul>
-                        @for (const item of toc; key item.href) {
+                        @for (const item of toc.value; key item.href) {
                             <li class={`lotus-docs-toc-item lotus-docs-toc-level-${item.level}`}>
                                 <a href={item.href}>{item.text}</a>
                             </li>

@@ -64,3 +64,25 @@ export function toggleExpandedRow(expandedRowKeys: Set<string>, key: string): Se
   else next.add(key);
   return next;
 }
+
+/** 收集树形数据里全部含子节点的行 key（对齐 Semi expandAllRows/defaultExpandAllRows：
+ * 展开集合放入这些 key 后，flattenRows 递归时会展开每一层）。不依赖已有的
+ * expandedRowKeys（这是用来算出初始/强制展开集合本身的）。 */
+export function collectAllExpandableRowKeys<T = any>(
+  data: T[],
+  rowKey: (record: T, index: number) => string,
+  childrenKey: string,
+): string[] {
+  const result: string[] = [];
+  function walk(rows: T[], baseIndex: number) {
+    rows.forEach((record, i) => {
+      const children = (record as any)[childrenKey] as T[] | undefined;
+      if (children?.length) {
+        result.push(rowKey(record, baseIndex + i));
+        walk(children, 0);
+      }
+    });
+  }
+  walk(data, 0);
+  return result;
+}
