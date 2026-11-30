@@ -12,7 +12,7 @@ export function IconPhone(props: { class?: IconMaybeTracked<string>; style?: Ico
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M8 .5a3 3 0 0 0-3 3v17a3 3 0 0 0 3 3h8a3 3 0 0 0 3-3v-17a3 3 0 0 0-3-3zM12 18a2 2 0 1 0 0 4 2 2 0 0 0 0-4" clip-rule="evenodd"/>

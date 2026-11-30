@@ -12,7 +12,7 @@ export function IconAlignCenter(props: { class?: IconMaybeTracked<string>; style
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M3.5 3a1.5 1.5 0 1 0 0 3h17a1.5 1.5 0 0 0 0-3zm3 5a1.5 1.5 0 1 0 0 3h11a1.5 1.5 0 0 0 0-3zM2 14.5A1.5 1.5 0 0 1 3.5 13h17a1.5 1.5 0 0 1 0 3h-17A1.5 1.5 0 0 1 2 14.5M6.5 18a1.5 1.5 0 0 0 0 3h11a1.5 1.5 0 0 0 0-3z" clip-rule="evenodd"/>

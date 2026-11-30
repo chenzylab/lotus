@@ -3,6 +3,7 @@ import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
 import { WeekCalendarDemo } from '../../demos/show/calendar/week.tsrx';
 import { MonthCalendarDemo } from '../../demos/show/calendar/month.tsrx';
+import { CalendarDayBoundaryDemo } from '../../demos/show/calendar/day-boundary.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -16,6 +17,7 @@ import { loadDoc } from server;
 const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/show/calendar/week.tsrx': WeekCalendarDemo,
     '../../src/demos/show/calendar/month.tsrx': MonthCalendarDemo,
+    '../../src/demos/show/calendar/day-boundary.tsrx': CalendarDayBoundaryDemo,
 };
 
 export function CalendarDocPage() @{
@@ -34,8 +36,9 @@ export function CalendarDocPage() @{
                     @if (fragment.type === 'html') {
                         <div class="lotus-docs-markdown" innerHTML={fragment.html} />
                     } @else {
+                        const Demo = DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo;
                         <DocDemoCard highlightedSource={fragment.highlightedSource}>
-                            <{DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo} />
+                            <Demo />
                         </DocDemoCard>
                     }
                 }

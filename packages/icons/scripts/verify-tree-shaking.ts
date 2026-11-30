@@ -1,6 +1,6 @@
 /**
  * 验证 @lotus/icons 支持按需引入：用真实的 Vite + ripple 插件构建一个只
- * import 单个图标的最小入口，产物体积应远小于把全部 524 个图标都打包进去的
+ * import 单个图标的最小入口，产物体积应远小于把全部图标都打包进去的
  * 体积——证明具名导出的 barrel file（每个图标独立 .tsrx 文件）确实能被
  * tree-shaking 摇掉未使用的图标，而不是靠肉眼观察"结构上看起来支持"就
  * 假设它真的生效（对应 specs/phases/phase-1-basic-form.spec.md 验收标准）。
@@ -65,7 +65,7 @@ async function main(): Promise<void> {
 
   try {
     const single = await buildEntry(
-      `import { IconActivity } from '@lotus/icons';\nexport { IconActivity };\n`,
+      `import { IconPinStroked } from '@lotus/icons';\nexport { IconPinStroked };\n`,
       'single',
     );
     const all = await buildEntry(
@@ -77,16 +77,17 @@ async function main(): Promise<void> {
     console.log(`[verify-tree-shaking] 全量引入：产物 ${all.size} 字节，含 ${all.iconCount} 个图标函数定义`);
 
     // 核心校验：只 import 一个图标时，产物里应该只出现这一个图标的函数
-    // 定义——如果 tree-shaking 没生效，会看到全部 524 个图标函数都被打包
+    // 定义——如果 tree-shaking 没生效，会看到全部图标函数都被打包
     // 进来（哪怕字节数因 ripple 运行时固定开销而看不出明显差异）。
     if (single.iconCount !== 1) {
       throw new Error(
-        `按需引入未生效：只 import IconActivity 一个图标，产物里却出现了 ${single.iconCount} 个图标函数定义，` +
+        `按需引入未生效：只 import IconPinStroked 一个图标，产物里却出现了 ${single.iconCount} 个图标函数定义，` +
         `说明 tree-shaking 没有把未使用的图标摇掉`,
       );
     }
-    if (all.iconCount < 500) {
-      throw new Error(`全量引入的验证基准本身不对：预期 524 个左右图标函数，实际只有 ${all.iconCount} 个，请检查测试脚本`);
+    const expectedCount = readdirSync(resolve(__dirname, '../svgs')).filter((file) => file.endsWith('.svg')).length;
+    if (all.iconCount !== expectedCount) {
+      throw new Error(`全量引入数量不匹配：源 SVG ${expectedCount} 个，产物图标函数 ${all.iconCount} 个`);
     }
     if (single.size >= all.size) {
       throw new Error(`单图标产物体积（${single.size}）不应大于等于全量产物体积（${all.size}）`);

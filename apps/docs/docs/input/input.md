@@ -97,6 +97,16 @@ import { Input, TextArea } from '@lotus/ripple';
 ../../src/demos/input/input/imperative.tsrx
 ```
 
+### 输入框组合
+
+`InputGroup` 通过 Context 统一设置 Input、InputNumber、DatePicker、TimePicker、AutoComplete、Select、Cascader、TreeSelect、TagInput 的尺寸与禁用态，支持传入 Tracked 容器后动态更新。组尺寸覆盖子项尺寸，子项显式 disabled（包括 false）优先于组配置；子项自定义 onFocus/onBlur 覆盖对应组回调。
+
+```tsrx demo
+../../src/demos/input/input/input-group.tsrx
+```
+
+支持 labelPosition="top" 或 "left"。使用原生 fieldset/legend 为整组命名，label.name 可关联组内输入框的 id。TextArea 与任意自定义控件不在组级配置的支持范围内。
+
 ## API 参考
 
 ### Input
@@ -179,6 +189,7 @@ import { Input, TextArea } from '@lotus/ripple';
 | resize | 是否允许用户拖拽调整尺寸，可选 none、both、horizontal、vertical | string | - |
 | rows | 默认行数 | number | 4 |
 | showClear | 支持清除 | boolean | false |
+| showLineNumber | 显示行号 | boolean | false |
 | style | 外层容器样式 | object | - |
 | textareaStyle | textarea 元素自身的样式，可用于设置高度等 | object | - |
 | value | 输入框内容 | string | - |
@@ -195,7 +206,7 @@ import { Input, TextArea } from '@lotus/ripple';
 | onKeyUp | keyup 回调 | `(event: KeyboardEvent) => void` | - |
 | onResize | autosize 导致高度变化时触发 | `(size: { height: number }) => void` | - |
 
-> 注意事项：lotus 尚未实现 `showLineNumber`（行号显示）、`InputGroup` 组合容器。`resize` 仅当显式传入时生效，未传时保留默认的 `vertical` 拖拽调整行为。
+> `showLineNumber` 支持行号显示。`resize` 仅当显式传入时生效，未传时保留默认的 `vertical` 拖拽调整行为。
 
 ### TextAreaApi
 
@@ -205,6 +216,34 @@ import { Input, TextArea } from '@lotus/ripple';
 | --- | --- |
 | focus(options?) | 命令式聚焦；`options.preventScroll` 透传给原生 focus() 的同名选项 |
 | blur() | 命令式移出焦点 |
+
+### InputGroup
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| children | 支持的输入控件 | any | - |
+| size | 统一尺寸 | `MaybeTracked<'small' \| 'default' \| 'large'>` | default |
+| disabled | 子项未显式配置时继承 | `MaybeTracked<boolean>` | - |
+| label | 组标签，详见下表 | InputGroupLabelProps | - |
+| labelPosition | 标签位置 | `'left' \| 'top'` | left |
+| onFocus / onBlur | 子控件未提供对应回调时使用 | `(event: FocusEvent) => void` | - |
+| class / style | 外层类名 / 样式 | string / object | - |
+| aria-label | 无可见标签时的组名称 | string | - |
+
+### InputGroupLabelProps
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| text / children | 标签内容，text 优先 | any | - |
+| align | 对齐方式 | `'left' \| 'right'` | left |
+| class / style | 标签类名 / 样式 | string / object | - |
+| disabled | 标签禁用外观，默认跟随组 | `MaybeTracked<boolean>` | - |
+| id | label 元素标识 | string | - |
+| name | 关联原生输入框 id | string | - |
+| required | 显示必填星号；原生校验由子控件配置 | boolean | false |
+| optional | 显示随 locale 更新的可选提示 | boolean | false |
+| width | 标签宽度；数值按 px 处理 | number \| string | - |
+| extra | 补充说明 | any | - |
 
 ## Accessibility
 

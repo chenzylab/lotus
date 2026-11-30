@@ -133,7 +133,13 @@ export function Button({
             disabled={isDisabled.value}
             aria-label={ariaLabel}
             aria-busy={isLoading.value}
-            onClick={(event: MouseEvent) => foundation.handleClick(() => onClick?.(event))}
+            onClick={(event: MouseEvent) => {
+                if (isDisabled.value || isLoading.value) {
+                    event.preventDefault();
+                    return;
+                }
+                foundation.handleClick(() => onClick?.(event));
+            }}
             onMouseDown={(event: MouseEvent) => onMouseDown?.(event)}
             onMouseEnter={(event: MouseEvent) => onMouseEnter?.(event)}
             onMouseLeave={(event: MouseEvent) => onMouseLeave?.(event)}

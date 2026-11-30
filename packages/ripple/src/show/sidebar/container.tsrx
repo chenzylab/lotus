@@ -67,6 +67,7 @@ export function Container({
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
 
+    let contentNode: HTMLElement | null = null;
     const state = track<ContainerState>(initialContainerState(untrack(() => visible.value)));
 
     const foundation = new ContainerFoundation({
@@ -124,6 +125,7 @@ export function Container({
     function handleContentTransitionEnd(event: TransitionEvent) {
         if (event.target !== event.currentTarget || event.propertyName !== 'transform') return;
         if (!visible.value) {
+            if (state.value.displayNone) return;
             foundation.handleAnimationEnd(false);
             afterVisibleChange?.(false);
         } else {
@@ -194,6 +196,22 @@ export function Container({
         ...(shownVisible.value ? {} : { transform: hiddenTransform.value }),
     }));
 
+    // 快速关闭、过渡被取消或被外部样式禁用时，可能没有 transform transitionend。
+    // 等实际动画结束（无动画则下一帧收尾），避免依赖固定时长及重复回调。
+    effect(() => {
+        if (visible.value || state.value.displayNone || !motion) return;
+        let cancelled = false;
+        const frame = requestAnimationFrame(() => {
+            const animations = contentNode?.getAnimations() ?? [];
+            void Promise.allSettled(animations.map((animation) => animation.finished)).then(() => {
+                if (cancelled || untrack(() => visible.value) || untrack(() => state.value.displayNone)) return;
+                foundation.handleAnimationEnd(false);
+                afterVisibleChange?.(false);
+            });
+        });
+        return () => { cancelled = true; cancelAnimationFrame(frame); };
+    });
+
     const customHeader = track<any>(() => (renderHeader ? renderHeader() : undefined));
     const hasHeader = track<boolean>(() => !!customHeader.value || header !== undefined);
 
@@ -201,7 +219,7 @@ export function Container({
         @if (shouldRender.value) {
             <Portal target={typeof document !== 'undefined' ? document.body : null}>
                 <div class={wrapperClasses.value}>
-                    <div class={contentClasses.value} style={contentStyle.value} onTransitionEnd={motion ? handleContentTransitionEnd : undefined}>
+                    <div class={contentClasses.value} style={contentStyle.value} ref={(node: HTMLElement | null) => { contentNode = node; }} onTransitionEnd={motion ? handleContentTransitionEnd : undefined}>
                         @if (resizable) {
                             <div class="lotus-sidebar-container-resize-handle" onMouseDown={handleResizeHandleDown} />
                         }

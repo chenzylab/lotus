@@ -12,7 +12,7 @@ export function IconBackward(props: { class?: IconMaybeTracked<string>; style?: 
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M12 18.036a1 1 0 0 1-1.588.809l-8.3-6.036a1 1 0 0 1 0-1.618l8.3-6.036A1 1 0 0 1 12 5.964zM23 18.036a1 1 0 0 1-1.588.809l-8.3-6.036a1 1 0 0 1 0-1.618l8.3-6.036A1 1 0 0 1 23 5.964z"/>

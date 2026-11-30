@@ -12,7 +12,7 @@ export function IconSonicStroked(props: { class?: IconMaybeTracked<string>; styl
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M12 2a1 1 0 0 1 1 1v18a1 1 0 1 1-2 0V3a1 1 0 0 1 1-1m5 3a1 1 0 0 1 1 1v12a1 1 0 1 1-2 0V6a1 1 0 0 1 1-1M3 9a1 1 0 1 0-2 0v6a1 1 0 1 0 2 0zm19-1a1 1 0 0 1 1 1v6a1 1 0 1 1-2 0V9a1 1 0 0 1 1-1M8 6a1 1 0 1 0-2 0v12a1 1 0 1 0 2 0z" clip-rule="evenodd"/>

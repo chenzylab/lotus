@@ -12,7 +12,7 @@ export function IconMaximize2(props: { class?: IconMaybeTracked<string>; style?:
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M5 5.5a.5.5 0 0 1 .5-.5h13a.5.5 0 0 1 .5.5v13a.5.5 0 0 1-.5.5h-13a.5.5 0 0 1-.5-.5zm-3 0v13A3.5 3.5 0 0 0 5.5 22h13a3.5 3.5 0 0 0 3.5-3.5V5a3.5 3.5 0 0 0-3.5-3h-13A3.5 3.5 0 0 0 2 5.5" clip-rule="evenodd"/>

@@ -12,7 +12,7 @@ export function IconArrowLeft(props: { class?: IconMaybeTracked<string>; style?:
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M23 12a1.5 1.5 0 0 1-1.5 1.5H6.121l6.44 6.44a1.5 1.5 0 0 1-2.122 2.12l-9-9a1.5 1.5 0 0 1 0-2.12l9-9a1.5 1.5 0 0 1 2.122 2.12L6.12 10.5H21.5A1.5 1.5 0 0 1 23 12" clip-rule="evenodd"/>

@@ -12,7 +12,7 @@ export function IconOption(props: { class?: IconMaybeTracked<string>; style?: Ic
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M3.5 3.5a1.5 1.5 0 1 0 0 3h3.63l7.568 13.244A1.5 1.5 0 0 0 16 20.5h4.5a1.5 1.5 0 0 0 0-3h-3.63L9.303 4.256A1.5 1.5 0 0 0 8 3.5zm11 0a1.5 1.5 0 0 0 0 3h6a1.5 1.5 0 0 0 0-3z" clip-rule="evenodd"/>

@@ -157,9 +157,9 @@ import { Radio, RadioGroup } from '@lotus/ripple';
 
 ### ARIA
 
-- `RadioGroup` 内每个 `Radio` 携带 `role="listitem"`。
+- `RadioGroup` 携带 `role="radiogroup"`，每项由原生 `<input type="radio">` 提供单选语义。
 - 可通过 `aria-label` 描述选项/选项组用途。
-- 原生隐藏的 `<input type="radio">` 承接键盘操作与屏幕阅读器语义，同组内共享 `name` 属性以维持原生单选语义。
+- 方向键在组内移动焦点并选择，跳过禁用项，到达末尾后循环；即使未传 `name` 也可操作。Space 选择当前项。
 
 ## 设计变量
 

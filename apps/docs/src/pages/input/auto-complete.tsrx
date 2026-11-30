@@ -4,6 +4,7 @@ import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
 import { AutoCompleteBasicDemo } from '../../demos/input/auto-complete/basic.tsrx';
 import { AutoCompleteActiveFirstDemo } from '../../demos/input/auto-complete/active-first.tsrx';
 import { AutoCompleteAdvancedDemo } from '../../demos/input/auto-complete/advanced.tsrx';
+import { AutoCompleteOptionConfigDemo } from '../../demos/input/auto-complete/option-config.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -18,6 +19,7 @@ const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/input/auto-complete/basic.tsrx': AutoCompleteBasicDemo,
     '../../src/demos/input/auto-complete/active-first.tsrx': AutoCompleteActiveFirstDemo,
     '../../src/demos/input/auto-complete/advanced.tsrx': AutoCompleteAdvancedDemo,
+    '../../src/demos/input/auto-complete/option-config.tsrx': AutoCompleteOptionConfigDemo,
 };
 
 export function AutoCompleteDocPage() @{

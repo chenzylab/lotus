@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     DatePickerFoundation,
@@ -66,7 +67,7 @@ export interface DatePickerProps {
     disabledDate?: (date: Date, options?: DisabledDateOptions) => boolean;
     disabledTime?: (date: Date | Date[] | null, panelType?: PanelType) => DisabledTimeRulesDP | undefined;
     placeholder?: string;
-    size?: DatePickerSize;
+    size?: MaybeTracked<DatePickerSize>;
     validateStatus?: MaybeTracked<DatePickerValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
@@ -186,9 +187,9 @@ export interface DatePickerProps {
      * （对齐 Semi rangeSeparatorNode）；不传则展示 rangeSeparator 原文。 */
     rangeSeparatorNode?: any;
     'aria-labelledby'?: string;
-    'aria-describedby'?: string;
-    'aria-errormessage'?: string;
-    'aria-invalid'?: boolean;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
     'aria-required'?: boolean;
     id?: string;
     /** onChange 回调携带的两个参数在 (value, dateString) 与 (dateString, value)
@@ -637,11 +638,11 @@ export function DatePicker({
     open: openProp,
     defaultOpen = false,
     onOpenChange,
-    disabled: disabledProp = false,
+    disabled: disabledProp,
     disabledDate,
     disabledTime,
     placeholder,
-    size = 'default',
+    size: sizeProp,
     validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = true,
@@ -693,8 +694,8 @@ export function DatePicker({
     inputReadOnly,
     inputStyle,
     spacing,
-    onBlur: onBlurProp,
-    onFocus: onFocusProp,
+    onBlur: onBlurInputProp,
+    onFocus: onFocusInputProp,
     onClickOutSide,
     rightSlot,
     leftSlot,
@@ -715,7 +716,9 @@ export function DatePicker({
 }: DatePickerProps) @{
     const value = track(() => resolveProp(valueProp));
     const open = track(() => resolveProp(openProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus: groupOnFocus, onBlur: groupOnBlur } = useInputGroup(sizeProp, disabledProp);
+    const onFocusProp: DatePickerProps['onFocus'] = onFocusInputProp ?? groupOnFocus;
+    const onBlurProp = onBlurInputProp ?? groupOnBlur;
     const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
@@ -1071,6 +1074,10 @@ export function DatePicker({
     }
 
     function handleInputBlur(raw: string) {
+        // 点击日历前输入框先失焦；未编辑的展示值不应重新提交，否则受控回流
+        // 会在 mousedown 与 click 之间重建日期格，吞掉本次选择。
+        const displayed = untrack(() => isRange ? `${rangeLeftValue.value}${rangeSeparator}${rangeRightValue.value}` : displayValue.value);
+        if (raw === displayed) return;
         const result = foundation.handleInputComplete(raw, isControlled);
         if (result?.shouldNotify) emit(result.notifyValue);
     }
@@ -1466,7 +1473,7 @@ export function DatePicker({
                             aria-labelledby={ariaLabelledby}
                             aria-describedby={ariaDescribedby}
                             aria-errormessage={ariaErrormessage}
-                            aria-invalid={ariaInvalid !== undefined ? String(ariaInvalid) : undefined}
+                            aria-invalid={ariaInvalid}
                             aria-required={ariaRequired}
                             getInputApi={(api) => { inputApi = api; }}
                             onFocus={(e: FocusEvent) => { foundation.setRangeInputFocus('rangeStart'); onFocusProp?.(e, 'rangeStart'); }}
@@ -1507,7 +1514,7 @@ export function DatePicker({
                             aria-labelledby={ariaLabelledby}
                             aria-describedby={ariaDescribedby}
                             aria-errormessage={ariaErrormessage}
-                            aria-invalid={ariaInvalid !== undefined ? String(ariaInvalid) : undefined}
+                            aria-invalid={ariaInvalid}
                             aria-required={ariaRequired}
                             readOnly={inputReadOnly}
                             style={inputStyle}

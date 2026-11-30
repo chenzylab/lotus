@@ -4,6 +4,7 @@ import { calcFloatingStyle, type FloatingPosition, type FloatingMargin } from '@
 import { getFocusableElements, resolveTabWrapTarget } from '@lotus/foundation/base/focus-trap';
 import { ConfigContext } from '../../other/config-provider/config-context.js';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
+import { followFloatingPosition } from '../../_shared/floating-follow.js';
 
 export interface PopoverProps {
     children?: any;
@@ -171,7 +172,7 @@ export function Popover({
             floatingStyle.value = null;
             return;
         }
-        if (!displayVisible.value) return;
+        if (!displayVisible.value || content == null) return;
         const trigger = triggerNode.value;
         if (!trigger) return;
         // rePosKey 变化本身不携带任何数据，只需要让这个 effect 重新执行——读一下
@@ -197,13 +198,10 @@ export function Popover({
         // ref 在浮层卸载后仍指向旧节点，只认仍在文档中的节点
         const floating = current && current.isConnected ? current : null;
         place(floating);
-        // 浮层刚挂载时还拿不到尺寸，溢出判断不生效；等挂载后用真实尺寸再算一次
-        if (!floating && autoAdjustOverflow) {
-            requestAnimationFrame(() => {
-                const node = untrack(() => floatingNode.value);
-                if (node && node.isConnected && untrack(() => displayVisible.value)) place(node);
-            });
-        }
+        return followFloatingPosition(trigger, () => {
+            const node = untrack(() => floatingNode.value);
+            if (trigger.isConnected && node?.isConnected && untrack(() => displayVisible.value)) place(node);
+        });
     });
 
     // 对齐 Semi Tooltip(role=dialog) 的 cloneElement：aria-expanded/haspopup/controls 挂在真实触发元素上
@@ -397,7 +395,7 @@ export function Popover({
                     onFocusOut={handleFloatingBlur}
                     ref={(node: HTMLElement) => { floatingNode.value = node; }}
                 >
-                    @if (showArrow) {
+                    @if (showArrow && !(floatingStyle.value?.position ?? position).endsWith('Over')) {
                         <div
                             class="lotus-popover-arrow"
                             style={arrowStyle ? {

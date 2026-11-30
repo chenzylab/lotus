@@ -95,8 +95,10 @@ test.describe('AiChatInput', () => {
     await expect(page.locator('.lotus-popover:not(.lotus-popover-leave) .lotus-popover-content')).toHaveCount(0);
   });
 
-  test('上传附件后渲染附件列表，可删除附件', async ({ page }) => {
+  test('上传附件后可删除，迟到的进度与成功回调不会恢复附件', async ({ page }) => {
     await page.goto('/');
+    await page.clock.install({ time: new Date('2030-01-01T00:00:00Z') });
+    await page.clock.pauseAt(new Date('2030-01-01T01:00:00Z'));
     const input = page.locator('.lotus-ai-chat-input');
     await input.scrollIntoViewIfNeeded();
 
@@ -109,6 +111,8 @@ test.describe('AiChatInput', () => {
 
     const removeBtn = input.locator('[class*="attachment"] button').first();
     await removeBtn.click();
+    await expect(input).not.toContainText('test.txt');
+    await page.clock.runFor(1200);
     await expect(input).not.toContainText('test.txt');
   });
 

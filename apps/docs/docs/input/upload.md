@@ -61,6 +61,12 @@ import { Upload } from '@lotus/ripple';
 ../../src/demos/input/upload/crop.tsrx
 ```
 
+独立文件卡片可从根入口导入 `UploadFileCard`，用于业务已自行管理上传流程的场景。
+
+```tsrx demo
+../../src/demos/input/upload/file-card.tsrx
+```
+
 ## API 参考
 
 | 属性 | 说明 | 类型 | 默认值 |
@@ -142,7 +148,26 @@ import { Upload } from '@lotus/ripple';
 
 `CropProps` 结构：`{ aspectRatio?, shape?, minZoom?, maxZoom?, zoomStep?, quality?, fill?, modalTitle?, modalOkText?, modalCancelText? }`，`quality` 为输出图片质量（0-1，默认 0.92）。
 
-> 明确不做：`crop`/`beforeCrop`/`onCropError`/`cropModalProps` 等裁剪相关能力——lotus 已有独立的 `Cropper` 组件，不在 Upload 内重复实现。不做并发队列/pause/abort——Semi 本身没有这些能力。
+> crop 通过已有 Cropper 与 Modal 完成裁剪后上传。不做并发队列/pause/abort——Semi 本身没有这些能力。
+
+**UploadFileCardProps（对应 Semi Upload.FileCard）**
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| item | 文件对象，支持响应式更新；uid/name/size/percent/status 必传，可选 fileInstance/url/validateMessage | MaybeTracked<FileItem> | 必传 |
+| index | renderer 接收的文件位置 | MaybeTracked<number> | 0 |
+| listType | 列表、图片卡片或不展示 | MaybeTracked<'list' \| 'picture' \| 'none'> | list |
+| showTooltip | 文件名 title 提示 | MaybeTracked<boolean> | true |
+| showRetry / showReplace / showPicInfo / disabled | 失败重试、替换、图片元信息和禁用 | MaybeTracked<boolean> | false |
+| picWidth / picHeight | 卡片宽与缩略图高；数字按 px | string \| number | - |
+| hotSpotLocation | 操作区位置 | 'start' \| 'end' | end |
+| class / style | 外层类名与样式 | string / object | - |
+| role | 独立使用为 group，放入文件列表时设 listitem | 'group' \| 'listitem' | group |
+| previewFile / renderThumbnail / renderPicPreviewIcon / renderPicInfo / renderFileOperation / renderFileItem | 与 Upload 同名渲染点使用相同协议，参数为最新 RenderFileItemProps | (props) => any | - |
+| renderPicClose | 自定义关闭内容，remove 为无参函数 | (props: RenderPicCloseProps) => any | - |
+| onRemove / onRetry / onReplace / onPreviewClick | 操作回调，传最新文件；网络与文件列表由调用方管理 | (file: FileItem) => void | - |
+
+与上游差异：lotus 使用 item 对象封装文件数据，回调传文件对象；不接受 React key/className，使用 class。独立卡片没有 Upload 网络或队列生命周期。showRetry 默认 false（父 Upload 默认 true），showReplace 展示不限制 success，图片元信息沿用文件大小/错误文案。disabled 阻止所有默认与 renderer 操作回调。显式 url 优先，本地图片 URL 随文件替换或卸载释放；加载失败回退文件图标，新源可重新加载。空回调安全，预览支持 Enter/Space。
 
 ## Accessibility
 

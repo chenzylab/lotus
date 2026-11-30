@@ -58,13 +58,13 @@ describe('TreeFoundation', () => {
       expect(getState().selectedKey).toBe('a1');
     });
 
-    it('再次点击已选中的节点会取消选中', () => {
+    it('再次点击已选中的节点保留选中', () => {
       const { adapter, getState } = createMockAdapter({ ...initialState(), selectedKey: 'a1' });
       const foundation = new TreeFoundation(adapter);
 
       foundation.handleSelect('a1');
 
-      expect(getState().selectedKey).toBeNull();
+      expect(getState().selectedKey).toBe('a1');
     });
 
     it('选中另一个节点会替换原有选中项（单选语义）', () => {
@@ -97,6 +97,47 @@ describe('TreeFoundation', () => {
       foundation.handleCheck('a1', entities);
 
       expect(getState().checkedKeys.has('a1')).toBe(false);
+    });
+  });
+
+  describe('受控选择候选值', () => {
+    it('严格禁用的叶子值回写保留父节点全选，禁用后代不受级联影响', () => {
+      const entities = buildKeyEntities([{ key: 'p', children: [
+        { key: 'enabled' }, { key: 'disabled', disabled: true },
+      ] }]);
+      const { adapter, getState } = createMockAdapter(initialState());
+      const foundation = new TreeFoundation(adapter);
+      const disabled = new Set(['disabled']);
+      foundation.syncCheckedKeysFromValue(['enabled'], entities, 'related', disabled);
+      expect([...getState().checkedKeys].sort()).toEqual(['enabled', 'p']);
+      expect(getState().halfCheckedKeys.size).toBe(0);
+      foundation.syncCheckedKeysFromValue(['p'], entities, 'related', disabled);
+      expect(getState().checkedKeys.has('disabled')).toBe(false);
+      expect(foundation.handleCheck('p', entities, 'related', disabled, false).checkedKeys.size).toBe(0);
+    });
+
+    it('单选只返回候选 key，不提前修改外部状态', () => {
+      const initial = { ...initialState(), selectedKey: 'a1' };
+      const { adapter, getState } = createMockAdapter(initial);
+      const foundation = new TreeFoundation(adapter);
+      expect(foundation.handleSelect('a2', false)).toBe('a2');
+      expect(getState()).toBe(initial);
+    });
+
+    it.each(['related', 'unRelated'] as const)('%s 勾选与取消只计算候选集合', relation => {
+      const entities = buildKeyEntities(TREE);
+      const initial = initialState();
+      const { adapter, getState } = createMockAdapter(initial);
+      const foundation = new TreeFoundation(adapter);
+      const checked = foundation.handleCheck('a', entities, relation, undefined, false);
+      expect(checked.checkedKeys.has('a')).toBe(true);
+      expect(checked.checkedKeys.has('a1')).toBe(relation === 'related');
+      expect(getState()).toBe(initial);
+      foundation.syncCheckedKeysFromValue(['a'], entities, relation);
+      const committed = getState();
+      const unchecked = foundation.handleCheck('a', entities, relation, undefined, false);
+      expect(unchecked.checkedKeys.size).toBe(0);
+      expect(getState()).toBe(committed);
     });
   });
 

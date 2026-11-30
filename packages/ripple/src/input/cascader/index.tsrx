@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     CascaderFoundation,
@@ -44,7 +45,7 @@ export interface CascaderProps {
     multiple?: boolean;
     disabled?: MaybeTracked<boolean>;
     placeholder?: any;
-    size?: CascaderSize;
+    size?: MaybeTracked<CascaderSize>;
     validateStatus?: MaybeTracked<CascaderValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
@@ -121,9 +122,9 @@ export interface CascaderProps {
     onExceed?: () => void;
     'aria-label'?: string;
     'aria-labelledby'?: string;
-    'aria-describedby'?: string;
-    'aria-errormessage'?: string;
-    'aria-invalid'?: boolean;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
     'aria-required'?: boolean;
     id?: string;
     style?: Record<string, any>;
@@ -268,9 +269,9 @@ export function Cascader({
     value: valueProp,
     defaultValue,
     multiple = false,
-    disabled: disabledProp = false,
+    disabled: disabledProp,
     placeholder,
-    size = 'default',
+    size: sizeProp,
     validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
@@ -302,8 +303,8 @@ export function Cascader({
     onChange,
     onClear,
     onSearch,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     onDropdownVisibleChange,
     onLoadError,
     onLoad,
@@ -320,7 +321,7 @@ export function Cascader({
 }: CascaderProps) @{
     const treeData = track(() => resolveProp(treeDataProp));
     const value = track(() => resolveProp(valueProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
@@ -747,7 +748,7 @@ export function Cascader({
     const classes = track<string>(() =>
         [
             'lotus-cascader',
-            `lotus-cascader-size-${size}`,
+            `lotus-cascader-size-${size.value}`,
             `lotus-cascader-status-${validateStatus.value}`,
             borderless ? 'lotus-cascader-borderless' : '',
             disabled.value ? 'lotus-cascader-disabled' : '',
@@ -879,9 +880,9 @@ export function Cascader({
                         aria-haspopup="listbox"
                         aria-label={ariaLabel}
                         aria-labelledby={ariaLabelledby}
-                        aria-describedby={ariaDescribedby}
-                        aria-errormessage={ariaErrormessage}
-                        aria-invalid={ariaInvalid}
+                        aria-describedby={resolveProp(ariaDescribedby)}
+                        aria-errormessage={resolveProp(ariaErrormessage)}
+                        aria-invalid={resolveProp(ariaInvalid)}
                         aria-required={ariaRequired}
                         aria-disabled={disabled.value}
                         aria-activedescendant={isOpen.value && activeCoord.value ? itemDomId(activeCoord.value.col, activeCoord.value.row) : undefined}

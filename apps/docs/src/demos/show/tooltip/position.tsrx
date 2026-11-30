@@ -6,6 +6,7 @@ const POSITIONS: FloatingPosition[] = [
     'left', 'leftTop', 'leftBottom',
     'right', 'rightTop', 'rightBottom',
     'bottom', 'bottomLeft', 'bottomRight',
+    'leftTopOver', 'rightTopOver', 'leftBottomOver', 'rightBottomOver',
 ];
 
 export function TooltipPositionDemo() @{

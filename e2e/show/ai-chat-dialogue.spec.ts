@@ -7,7 +7,7 @@ test.describe('AiChatDialogue', () => {
     await dialogue.scrollIntoViewIfNeeded();
 
     await expect(page.locator('.lotus-ai-dialogue-box')).toHaveCount(2);
-    await expect(page.locator('.lotus-ai-reasoning')).toBeVisible();
+    await expect(page.locator('.lotus-ai-chat-dialogue .lotus-ai-reasoning')).toBeVisible();
     await expect(page.locator('.lotus-ai-tool-call')).toBeVisible();
   });
 
@@ -15,9 +15,9 @@ test.describe('AiChatDialogue', () => {
     await page.goto('/');
     await page.locator('.lotus-ai-chat-dialogue').scrollIntoViewIfNeeded();
 
-    await page.locator('.lotus-ai-reasoning .lotus-collapse-header').click();
-    await expect(page.locator('.lotus-ai-reasoning-content')).toBeVisible();
-    await expect(page.locator('.lotus-ai-reasoning-content')).toContainText('天气工具');
+    await page.locator('.lotus-ai-chat-dialogue .lotus-ai-reasoning .lotus-collapse-header').click();
+    await expect(page.locator('.lotus-ai-chat-dialogue .lotus-ai-reasoning-content')).toBeVisible();
+    await expect(page.locator('.lotus-ai-chat-dialogue .lotus-ai-reasoning-content')).toContainText('天气工具');
   });
 
   test('展开工具调用块显示 JSON 格式化的参数与输出', async ({ page }) => {

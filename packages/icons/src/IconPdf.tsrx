@@ -12,7 +12,7 @@ export function IconPdf(props: { class?: IconMaybeTracked<string>; style?: IconM
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M12.599.67a1 1 0 0 1 .608.289l4.166 4.167a1 1 0 0 1 .293.707v11.666c0 1.013-.82 1.834-1.833 1.834H4.166a1.834 1.834 0 0 1-1.833-1.834v-15c0-1.012.82-1.833 1.833-1.833H12.5zM7.5 6.5q-.089 0-.173.016l-.026.004-.048.011q-.024.005-.047.012a1 1 0 0 0-.31.16q-.016.012-.034.026A1 1 0 0 0 6.5 7.5v6.667a1 1 0 0 0 2 0v-2.335l4.001-.002a1 1 0 0 0 .999-1V7.5a1 1 0 0 0-1-1zm4 3.33-2.998.002L8.501 8.5H11.5z"/>

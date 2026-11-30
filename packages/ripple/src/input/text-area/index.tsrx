@@ -21,7 +21,7 @@ export interface TextAreaProps {
     defaultValue?: string;
     disabled?: MaybeTracked<boolean>;
     readonly?: boolean;
-    placeholder?: string;
+    placeholder?: MaybeTracked<string>;
     rows?: number;
     cols?: number;
     autosize?: boolean | AutosizeOption;
@@ -51,10 +51,10 @@ export interface TextAreaProps {
     style?: Record<string, any>;
     textareaStyle?: Record<string, any>;
     class?: string;
-    'aria-describedby'?: string;
-    'aria-errormessage'?: string;
-    'aria-invalid'?: string;
-    'aria-label'?: string;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
+    'aria-label'?: MaybeTracked<string>;
     'aria-labelledby'?: string;
     'aria-required'?: boolean;
     onChange?: (value: string, event: Event) => void;
@@ -303,17 +303,17 @@ export function TextArea({
                 id={id}
                 class="lotus-textarea-native"
                 value={displayValue.value}
-                placeholder={placeholder}
+                placeholder={resolveProp(placeholder)}
                 disabled={disabled.value}
                 readonly={readonly}
                 autofocus={autoFocus}
                 rows={rows}
                 cols={cols}
                 style={mergedTextareaStyle.value}
-                aria-describedby={ariaDescribedBy}
-                aria-errormessage={ariaErrorMessage}
-                aria-invalid={ariaInvalidProp}
-                aria-label={ariaLabel}
+                aria-describedby={resolveProp(ariaDescribedBy)}
+                aria-errormessage={resolveProp(ariaErrorMessage)}
+                aria-invalid={resolveProp(ariaInvalidProp)}
+                aria-label={resolveProp(ariaLabel)}
                 aria-labelledby={ariaLabelledBy}
                 aria-required={ariaRequired}
                 ref={(node: HTMLTextAreaElement) => { textareaNode.value = node; }}

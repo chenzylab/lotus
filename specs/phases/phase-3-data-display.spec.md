@@ -15,6 +15,16 @@
 - **Calendar**：日期计算逻辑（月份天数、闰年、周起始日国际化）适合完全下沉到 Foundation，是少数**不需要任何 DOM 概念、可以 100% 纯函数化**的 Foundation 实现，优先复用（如可行）成熟的日期库而非手写日期算法，但需确认所选日期库无框架依赖。
 - **Table 排除在外**：Table 移到 Phase 4，因为它和 Select/Tree 系列共用虚拟化能力，此阶段不要提前做，避免与 Phase 4 的虚拟化 Foundation 重复实现。
 
+2026-11-17 UserGuide 对齐补齐：capture scroll/resize 跟随、组件/全局挂载容器及平移原点补偿、共享滚动锁、两种模式的步骤 mask、动态 steps/global mask 和步骤类名齐全。修复 SVG 镂空区域吞点击；打开/换步同时校正被嵌套滚动区裁剪的目标。相关回归 61/61、生产交互 6/6、Foundation 与共享锁 33/33、三处类型检查、消费方生产构建及源码 ESLint 通过。边界与真实验证详见 [Semi 2.105 对齐 SPEC 第七批](../cross-cutting/semi-2.105-alignment.spec.md#第七批验收记录2026-11-17)。
+
+2026-11-22 共享浮层定位补齐四个 Over 覆盖式角对齐，支持两轴独立翻转、margin/spacing 与角点动画原点；Tooltip/Popover/UserGuide 的 Over 箭头契约与真实示例同步。新旧定位单测 51/51、关联回归 81/81、生产交互 15/15 通过，详见 [Semi 2.105 对齐 SPEC 第八批](../cross-cutting/semi-2.105-alignment.spec.md#第八批验收记录2026-11-22)。
+
+2026-11-22 Tooltip/Popover 定位跟随补齐：可见期间跟随相关 scroll/窗口 resize，同帧合并测量，隐藏/卸载清理监听与待执行帧；普通及 Over 方向均有真实双层滚动示例。关联回归 90/90、生产交互 8/8、三处类型检查、两个消费方构建与源码 Lint 通过，见 [Semi 2.105 对齐 SPEC 第九批](../cross-cutting/semi-2.105-alignment.spec.md#第九批验收记录2026-11-22)。
+
+2026-11-23 Calendar 缺失端点同日补全：只缺 start/end 时默认减/加实际一小时，越日裁剪至已有端点当天，保留显式跨日和输入对象；一并修复 day/week/range 定位列与 24 小时刻度高度不一致。真实文档示例、动态切换、键盘滚动及视觉基线齐全。本机与纽约时区单测各 51/51、语句覆盖率 97.01%、关联回归 30/30、生产交互 3/3、三处类型检查、Foundation 与两个消费方构建及源码 Lint 通过；双端点缺失回退、文档与 a11y 边界见 [Semi 2.105 对齐 SPEC 第十一批](../cross-cutting/semi-2.105-alignment.spec.md#第十一批验收记录2026-11-23)。
+
+2026-11-26 Modal 命令式方法补齐：info/success/warning/error/confirm/destroyAll、配置与句柄类型、同实例更新、异步操作和关闭卸载齐全。修复无动画焦点归还、首次 effect 前立即关闭漏通知、Portal 迁移重建正文及带图标实际总宽偏大；真实示例和 API 同步。单测 24/24、新 Foundation 四项覆盖率均 100%，最终关联回归 56/56、生产交互 18/18、三处类型检查、Foundation 与消费方构建和源码 Lint 通过。独立根 Context、SSR 空操作、useModal/contextHolder、视觉及 a11y 保留边界见 [Semi 2.105 对齐 SPEC 第十二批](../cross-cutting/semi-2.105-alignment.spec.md#第十二批验收记录2026-11-26)。
+
 ## 依赖 Skill
 
 `component-authoring`、`foundation-authoring`、`a11y-audit`（焦点陷阱是本阶段重点，务必调用此 skill 的 checklist 而非自行发挥）、`i18n-locale`（Calendar 的周起始日、月份名称）、`testing`

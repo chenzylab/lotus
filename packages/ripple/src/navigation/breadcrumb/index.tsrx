@@ -1,12 +1,26 @@
 import { track, untrack } from 'ripple';
-import { BreadcrumbFoundation, type BreadcrumbState, type BreadcrumbRoute, type NormalizedRoute } from '@lotus/foundation/navigation/breadcrumb';
+import { BreadcrumbFoundation, type BreadcrumbState, type BreadcrumbRoute as FoundationBreadcrumbRoute, type NormalizedRoute as FoundationNormalizedRoute } from '@lotus/foundation/navigation/breadcrumb';
 import { Popover } from '../../show/popover/index.tsrx';
 import { Tooltip } from '../../show/tooltip/index.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
-export type { BreadcrumbRoute, NormalizedRoute } from '@lotus/foundation/navigation/breadcrumb';
+export interface BreadcrumbRoute extends FoundationBreadcrumbRoute {
+    class?: string;
+    style?: Record<string, any>;
+    separator?: any;
+    noLink?: boolean;
+    onClick?: (route: NormalizedRoute, event: MouseEvent) => void;
+}
+
+export type NormalizedRoute = Omit<FoundationNormalizedRoute, 'origin'> & {
+    origin: BreadcrumbRoute | string;
+};
+
+function getRouteConfig(route: NormalizedRoute): BreadcrumbRoute {
+    return typeof route.origin === 'string' ? {} : route.origin;
+}
 export type BreadcrumbMoreType = 'default' | 'popover';
 
 export interface BreadcrumbShowTooltipOptions {
@@ -54,24 +68,25 @@ function truncateMiddle(name: string, visibleChars: number): string {
     return `${name.slice(0, half)}...${name.slice(name.length - half)}`;
 }
 
-function BreadcrumbLabel({ name, showTooltip }: { name: string; showTooltip: boolean | BreadcrumbShowTooltipOptions }) {
+function BreadcrumbLabel({ name: nameProp, showTooltip }: { name: MaybeTracked<string>; showTooltip: boolean | BreadcrumbShowTooltipOptions }) {
+    const name = track(() => resolveProp(nameProp));
     if (!showTooltip) {
-        return <span>{name}</span>;
+        return <span>{name.value}</span>;
     }
     const options = typeof showTooltip === 'object' ? showTooltip : {};
     const width = options.width ?? 150;
     const ellipsisPos = options.ellipsisPos ?? 'end';
     if (width === 'auto') {
-        return <span>{name}</span>;
+        return <span>{name.value}</span>;
     }
     if (ellipsisPos === 'middle') {
-        const displayText = truncateMiddle(name, 12);
-        return <Tooltip content={name}>
-            <span class="lotus-breadcrumb-label" style={{ maxWidth: `${width}px` }}>{displayText}</span>
+        const displayText = track(() => truncateMiddle(name.value, 12));
+        return <Tooltip content={<span>{name.value}</span>}>
+            <span class="lotus-breadcrumb-label" style={{ maxWidth: `${width}px` }}>{displayText.value}</span>
         </Tooltip>;
     }
-    return <Tooltip content={name}>
-        <span class="lotus-breadcrumb-label lotus-breadcrumb-label-truncate-end" style={{ maxWidth: `${width}px` }}>{name}</span>
+    return <Tooltip content={<span>{name.value}</span>}>
+        <span class="lotus-breadcrumb-label lotus-breadcrumb-label-truncate-end" style={{ maxWidth: `${width}px` }}>{name.value}</span>
     </Tooltip>;
 }
 
@@ -120,6 +135,7 @@ export function Breadcrumb({
         .join(' ');
 
     function handleItemClick(route: NormalizedRoute, event: MouseEvent) {
+        getRouteConfig(route).onClick?.(route, event);
         onClick?.(route, event);
     }
 
@@ -169,41 +185,40 @@ export function Breadcrumb({
                             <span class="lotus-breadcrumb-separator">{separator}</span>
                         </li>
                     } @else {
-                        <li class="lotus-breadcrumb-item-wrap">
-                            @if (renderItem) {
-                                <span class="lotus-breadcrumb-item">{renderItem(item.route)}</span>
+                        <li class={['lotus-breadcrumb-item-wrap', getRouteConfig(item.route).class ?? ''].filter(Boolean).join(' ')} style={getRouteConfig(item.route).style}>
+                            @if (!item.isActive && item.route.href !== undefined && item.route.href !== null) {
+                                <a
+                                    class={['lotus-breadcrumb-item', getRouteConfig(item.route).noLink ? '' : 'lotus-breadcrumb-item-link'].filter(Boolean).join(' ')}
+                                    href={item.route.href}
+                                    onClick={(event: MouseEvent) => handleItemClick(item.route, event)}
+                                >
+                                    @if (item.route.icon) {
+                                        <span class="lotus-breadcrumb-icon">{item.route.icon}</span>
+                                    }
+                                    @if (renderItem) {
+                                        <span>{renderItem(item.route)}</span>
+                                    } @else if (item.route.name) {
+                                        <BreadcrumbLabel name={track(() => item.route.name)} showTooltip={showTooltip} />
+                                    }
+                                </a>
                             } @else {
-                                @if (item.route.href) {
-                                    <a
-                                        class="lotus-breadcrumb-item lotus-breadcrumb-item-link"
-                                        href={item.route.href}
-                                        aria-current={item.isLast ? 'page' : undefined}
-                                        onClick={(event: MouseEvent) => handleItemClick(item.route, event)}
-                                    >
-                                        @if (item.route.icon) {
-                                            <span class="lotus-breadcrumb-icon">{item.route.icon}</span>
-                                        }
-                                        @if (item.route.name) {
-                                            <BreadcrumbLabel name={item.route.name} showTooltip={showTooltip} />
-                                        }
-                                    </a>
-                                } @else {
-                                    <span
-                                        class="lotus-breadcrumb-item"
-                                        aria-current={item.isLast ? 'page' : undefined}
-                                        onClick={(event: MouseEvent) => handleItemClick(item.route, event)}
-                                    >
-                                        @if (item.route.icon) {
-                                            <span class="lotus-breadcrumb-icon">{item.route.icon}</span>
-                                        }
-                                        @if (item.route.name) {
-                                            <BreadcrumbLabel name={item.route.name} showTooltip={showTooltip} />
-                                        }
-                                    </span>
-                                }
+                                <span
+                                    class="lotus-breadcrumb-item"
+                                    aria-current={item.isActive ? 'page' : undefined}
+                                    onClick={(event: MouseEvent) => handleItemClick(item.route, event)}
+                                >
+                                    @if (item.route.icon) {
+                                        <span class="lotus-breadcrumb-icon">{item.route.icon}</span>
+                                    }
+                                    @if (renderItem) {
+                                        <span>{renderItem(item.route)}</span>
+                                    } @else if (item.route.name) {
+                                        <BreadcrumbLabel name={track(() => item.route.name)} showTooltip={showTooltip} />
+                                    }
+                                </span>
                             }
                             @if (!item.isLast) {
-                                <span class="lotus-breadcrumb-separator">{separator}</span>
+                                <span class="lotus-breadcrumb-separator" aria-hidden="true">{getRouteConfig(item.route).separator || separator}</span>
                             }
                         </li>
                     }

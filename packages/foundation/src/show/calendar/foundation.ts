@@ -13,14 +13,16 @@ export interface DayInfo {
   weekday: number;
 }
 
-/** 补全缺失的 start/end：缺 start 则 end-1h，缺 end 则 start+1h。 */
+/** 补全缺失的 start/end：默认加减一小时，越过日界时截到已有端点当天的日初/日末。 */
 export function amendEvent(event: CalendarEvent): CalendarEvent {
   if (event.start && event.end) return event;
   if (event.start && !event.end) {
-    return { ...event, end: new Date(event.start.getTime() + 60 * 60 * 1000) };
+    const end = new Date(event.start.getTime() + 60 * 60 * 1000);
+    return { ...event, end: isSameDay(event.start, end) ? end : endOfDay(event.start) };
   }
   if (!event.start && event.end) {
-    return { ...event, start: new Date(event.end.getTime() - 60 * 60 * 1000) };
+    const start = new Date(event.end.getTime() - 60 * 60 * 1000);
+    return { ...event, start: isSameDay(start, event.end) ? start : startOfDay(event.end) };
   }
   const now = new Date();
   return { ...event, start: now, end: new Date(now.getTime() + 60 * 60 * 1000) };

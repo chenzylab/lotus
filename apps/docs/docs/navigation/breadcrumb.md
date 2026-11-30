@@ -86,6 +86,12 @@ Breadcrumb 支持通过 `routes` 传入路由对象 `{ name, path, href, icon }`
 ../../src/demos/navigation/breadcrumb/route-object.tsrx
 ```
 
+`renderItem` 仅替换文字内容，保留默认图标、链接、点击绑定和当前页语义。单项还支持 `class`、`style`、`separator`、`noLink` 和 `onClick`。下例可动态更新配置，并对照默认内容与自定义内容的行为。
+
+```tsrx demo
+../../src/demos/navigation/breadcrumb/item-config.tsrx
+```
+
 ### 指定当前页
 
 `activeIndex` 指定哪一项是"当前页"，不传则默认最后一项。
@@ -122,12 +128,21 @@ Breadcrumb 支持通过 `routes` 传入路由对象 `{ name, path, href, icon }`
 | name | 路由名 | string | - |
 | path | 路由路径 | string | - |
 | href | 链接目的地 | string | - |
-| icon | 标签的显示图标（组件函数） | any | - |
+| icon | 标签的显示图标 | any | - |
+| class | 单项外层类名 | string | - |
+| style | 单项外层内联样式 | object | - |
+| separator | 单项后的分隔符，真值优先于全局 separator | any | - |
+| noLink | 去除链接外观，保留非当前项已有的 href 和原生链接行为 | boolean | `false` |
+| onClick | 单项点击回调，先于 Breadcrumb 的 onClick | `(route: NormalizedRoute, e: MouseEvent) => void` | - |
+
+点击与渲染回调接收归一化的 `NormalizedRoute`，包含 `name/path/href/icon` 和保留原始输入引用的 `origin`。通过 Tracked 容器传入 `routes`、`activeIndex` 可动态更新。当前项使用 `span`；其他项有 `href`（包括空字符串）时使用 `a`。`activeIndex` 不改变分隔符位置，只有物理末项不显示分隔符。
+
+本批补齐单项配置与导航外壳；整页小节、示例和 API 尚未全量对齐 Semi。
 
 ## Accessibility
 
 - Breadcrumb 支持传入 `aria-label` 来表示该 Breadcrumb 的作用，默认值为"面包屑导航"。
-- Breadcrumb 会对当前项（最后一级）设置 `aria-current="page"`。
+- Breadcrumb 对 `activeIndex` 指定的当前项设置 `aria-current="page"`，未指定时默认最后一级。
 - 省略号触发按钮带 `role="button"`、`tabIndex={0}` 与 `aria-label`，支持键盘 Enter 触发展开。
 
 ## 设计变量

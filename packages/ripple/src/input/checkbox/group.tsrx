@@ -90,7 +90,7 @@ export function CheckboxGroup({
     );
 
     <>
-        <div class={classes.value} style={style} role="list" aria-label={ariaLabel}>
+        <div class={classes.value} style={style} role="group" aria-label={ariaLabel}>
             @if (children != null) {
                 <>{children}</>
             } @else {

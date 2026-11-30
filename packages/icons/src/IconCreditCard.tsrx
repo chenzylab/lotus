@@ -12,7 +12,7 @@ export function IconCreditCard(props: { class?: IconMaybeTracked<string>; style?
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M4 4a3 3 0 0 0-3 3v2h22V7a3 3 0 0 0-3-3zm19 7H1v7a3 3 0 0 0 3 3h16a3 3 0 0 0 3-3zM4 15a1 1 0 0 1 1-1h2a1 1 0 0 1 1 1v1a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1z" clip-rule="evenodd"/>

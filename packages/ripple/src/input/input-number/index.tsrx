@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect } from 'ripple';
 import { InputNumberFoundation, type InputNumberState, type InputNumberBounds, type ScientificNotationConfig } from '@lotus/foundation/input/input-number';
 import { IconChevronUp, IconChevronDown, IconClear } from '@lotus/icons';
@@ -27,7 +28,7 @@ export interface InputNumberProps {
     /** 按住 Shift 键时的步进值，覆盖 step（对齐 Semi，默认 10）。 */
     shiftStep?: number;
     disabled?: MaybeTracked<boolean>;
-    size?: InputNumberSize;
+    size?: MaybeTracked<InputNumberSize>;
     hideButtons?: boolean;
     /** 步进按钮显示在输入框内部而非右侧独立区域。 */
     innerButtons?: boolean;
@@ -83,8 +84,8 @@ export function InputNumber({
     max = Infinity,
     step = 1,
     shiftStep = 10,
-    disabled: disabledProp = false,
-    size = 'default',
+    disabled: disabledProp,
+    size: sizeProp,
     hideButtons = false,
     innerButtons = false,
     keepFocus = false,
@@ -110,8 +111,8 @@ export function InputNumber({
     'aria-label': ariaLabel,
     onChange,
     onNumberChange,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     onKeyDown,
     onUpClick,
     onDownClick,
@@ -119,7 +120,7 @@ export function InputNumber({
     class: className,
 }: InputNumberProps) @{
     const value = track(() => resolveProp(valueProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
     let inputEl: HTMLInputElement | null = null;
@@ -277,7 +278,7 @@ export function InputNumber({
     const classes = track<string>(() =>
         [
             'lotus-input-number',
-            `lotus-input-number-size-${size}`,
+            `lotus-input-number-size-${size.value}`,
             disabled.value ? 'lotus-input-number-disabled' : '',
             state.value.isFocus ? 'lotus-input-number-focus' : '',
             className ?? '',
@@ -300,6 +301,7 @@ export function InputNumber({
                 value={displayInputValue.value}
                 placeholder={placeholder}
                 disabled={disabled.value}
+                aria-disabled={disabled.value ? 'true' : 'false'}
                 autofocus={autofocus}
                 aria-label={ariaLabel}
                 onInput={handleInputEvent}
@@ -328,6 +330,7 @@ export function InputNumber({
                         class="lotus-input-number-button"
                         aria-label={locale.value.InputNumber.increase}
                         disabled={stepUpDisabled.value}
+                        aria-disabled={stepUpDisabled.value ? 'true' : 'false'}
                         onMouseDown={(event: MouseEvent) => { if (keepFocus) event.preventDefault(); startPress(1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}
@@ -340,6 +343,7 @@ export function InputNumber({
                         class="lotus-input-number-button"
                         aria-label={locale.value.InputNumber.decrease}
                         disabled={stepDownDisabled.value}
+                        aria-disabled={stepDownDisabled.value ? 'true' : 'false'}
                         onMouseDown={(event: MouseEvent) => { if (keepFocus) event.preventDefault(); startPress(-1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}
@@ -356,6 +360,7 @@ export function InputNumber({
                         class="lotus-input-number-button"
                         aria-label={locale.value.InputNumber.decrease}
                         disabled={stepDownDisabled.value}
+                        aria-disabled={stepDownDisabled.value ? 'true' : 'false'}
                         onMouseDown={(event: MouseEvent) => { event.preventDefault(); startPress(-1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}
@@ -368,6 +373,7 @@ export function InputNumber({
                         class="lotus-input-number-button"
                         aria-label={locale.value.InputNumber.increase}
                         disabled={stepUpDisabled.value}
+                        aria-disabled={stepUpDisabled.value ? 'true' : 'false'}
                         onMouseDown={(event: MouseEvent) => { event.preventDefault(); startPress(1, event); }}
                         onMouseUp={clearPressTimers}
                         onMouseLeave={clearPressTimers}

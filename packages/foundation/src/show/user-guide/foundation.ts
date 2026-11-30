@@ -9,6 +9,7 @@ export interface UserGuideStepData {
   description?: unknown;
   cover?: unknown;
   showArrow?: boolean;
+  mask?: boolean;
   spotlightPadding?: number;
   theme?: 'default' | 'primary';
   position?: FloatingPosition;
@@ -29,9 +30,7 @@ export function resolveStepTarget(step: UserGuideStepData | undefined): Element 
   return target ?? null;
 }
 
-/** padding 优先级：step 级 > 全局 prop > 默认值。用 `??` 而非 `||`，
- * 修正 Semi 源码里 `spotlightPadding: 0` 被当作 falsy 吞掉回退到默认值的 bug。
- * 这是唯一权威实现，不像 Semi 那样在 UI 层和 Foundation 各写一遍且行为不一致。 */
+/** padding 优先级：step 级 > 全局 prop > 默认值；显式的 0 同样有效。 */
 export function resolveSpotlightPadding(step: UserGuideStepData | undefined, globalPadding: number | undefined): number {
   return step?.spotlightPadding ?? globalPadding ?? DEFAULT_SPOTLIGHT_PADDING;
 }
@@ -79,9 +78,7 @@ export interface UserGuideChangeResult {
 }
 
 /**
- * 状态机纯函数集合：显式钳制边界（`current` 永远落在 `[0, stepCount - 1]`），修正
- * Semi 源码 `handlePrev` 在 `current===0` 时会算出 `-1` 的边界 bug（Semi 靠"第一步
- * 不渲染上一步按钮"这种脆弱的 UI 层隐式保护，绕过 UI 直接调用会产生非法状态）。
+ * 状态机纯函数集合：上一步在 0 截止，最后一步的下一步返回结束标记。
  *
  * `finish`/`skip` 均不修改 `current`——语义上代表"引导流程结束"，由业务方在回调里
  * 自行把 `visible` 设为 false（对齐 Semi 的既有约定，Foundation 不擅自决定隐藏）。

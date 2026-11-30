@@ -41,6 +41,17 @@
 | AiChatDialogue 点赞/点踩 | 循环反馈 | Foundation 状态机 `toggleAiLike`/`toggleAiDislike` 互斥切换，为消费方接入真实反馈上报留出纯状态管理层 |
 | AiChatDialogue hint 建议提示 | 路径引导 | 空状态下展示预设 hint，点击直接追加一条用户消息，降低"不知道该问什么"的启动门槛 |
 
+## Semi 2.105 子组件补齐（2026-11-17）
+
+本次新增范围为 AiChatDialogue 的 Step 任务步骤与 Annotation 聚合引用摘要，具体源码契约和验收记录汇入 `specs/cross-cutting/semi-2.105-alignment.spec.md`，进度仍由组件清单维护。
+
+| 子功能 | 对应设计原则 | 验收重点 |
+|---|---|---|
+| Step 任务步骤 | 过程感知与控制 | 状态与内容动态更新、展开/收起、键盘与状态播报；不以导航 Steps 替代 |
+| Annotation 聚合引用摘要 | 结果呈现与控制 | 多来源聚合、引用预览与跳转、动态数据和可访问名称；不以单条链接或 Sidebar 详情替代 |
+
+本批已完成（2026-11-17）：AiChatStep、AiChatAnnotation 及公开类型、MaybeTracked 数据贯通、文本资料自动聚合、非流式/流式保留、自定义计划与推理组合、四类文档示例、locale、两份视觉基线齐全。最终关联回归 58/58、最终专项 6/6（含生产文档集成）、Sidebar 关闭专项 10/10、Foundation 1911/1911、locale 4/4、五处类型检查、两个消费方生产构建及 Lint 通过。暗色 +N 对比度缺陷与无过渡时 Sidebar 不卸载问题已实证修复；完整验收及水合/缩放限制见对齐 SPEC，进度条目已在组件清单勾选。
+
 ## AiComponent 核实结论
 
 Semi 官方源码/文档中**不存在**名为 `AiComponent`/`AIComponent` 的独立组件。`~/i/semi-design/content/ai/aiComponent/index.md` 是 AI 分类的文档总览页（frontmatter `title: AIComponent 能力介绍`），不是组件 API 文档——`packages/semi-ui` 下 76 个组件目录里没有对应实体，`content/` 与 `packages/semi-ui` 分属文档站与组件包两个完全不同的目录树。chenzy.design 同样只有一篇导览 markdown（`packages/docs/.../guide/ai-component/+page.md`），没有独立组件文件，两个姊妹项目结论一致。

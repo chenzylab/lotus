@@ -75,6 +75,14 @@ Button 提供三种尺寸：`large`、`default`、`small`。
 ../../src/demos/basic/button/group.tsrx
 ```
 
+### 分裂按钮组合
+
+`SplitButtonGroup` 在按钮间保留细缝，支持 Dropdown 等包装组件及动态增删。它只负责布局；尺寸、主题和禁用态由每个按钮显式设置。
+
+```tsrx demo
+../../src/demos/basic/button/split-group.tsrx
+```
+
 ### 多彩风格
 
 `colorful` 开启 AI 多彩风格，仅 `type="primary"`/`type="tertiary"` 有对应视觉效果，其余 `type` 静默无效果。
@@ -126,6 +134,15 @@ Button 提供三种尺寸：`large`、`default`、`small`。
 | children | 组内的 Button | any | - |
 | class | 自定义类名 | string | - |
 | style | 自定义样式 | object | - |
+
+### SplitButtonGroup
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| children | 按钮或包装按钮的组件 | any | - |
+| class | 自定义类名 | string | - |
+| style | 自定义样式 | object | - |
+| aria-label | 按钮组名称 | string | - |
 
 ## Accessibility
 

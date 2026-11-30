@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect } from 'ripple';
 import {
     TagInputFoundation,
@@ -38,7 +39,7 @@ export interface TagInputProps {
      * Enter/Backspace 之后仍会触发，供调用方扩展额外快捷键。 */
     onKeyDown?: (event: KeyboardEvent) => void;
     disabled?: MaybeTracked<boolean>;
-    size?: TagInputSize;
+    size?: MaybeTracked<TagInputSize>;
     validateStatus?: MaybeTracked<TagInputValidateStatus>;
     placeholder?: string;
     separator?: Separator;
@@ -127,11 +128,11 @@ export function TagInput({
     onRemove,
     onExceed,
     onInputExceed,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     onKeyDown,
-    disabled: disabledProp = false,
-    size = 'default',
+    disabled: disabledProp,
+    size: sizeProp,
     validateStatus: validateStatusProp = 'default',
     placeholder,
     separator = ',',
@@ -160,7 +161,7 @@ export function TagInput({
     class: className,
 }: TagInputProps) @{
     const value = track(() => resolveProp(valueProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
@@ -384,7 +385,7 @@ export function TagInput({
     const classes = track<string>(() =>
         [
             'lotus-tag-input',
-            `lotus-tag-input-${size}`,
+            `lotus-tag-input-${size.value}`,
             validateStatus.value !== 'default' ? `lotus-tag-input-${validateStatus.value}` : '',
             disabled.value ? 'lotus-tag-input-disabled' : '',
             className ?? '',
@@ -426,7 +427,7 @@ export function TagInput({
                             <Tag
                                 color="white"
                                 type="light"
-                                size={size === 'large' ? 'default' : size}
+                                size={track(() => size.value === 'large' ? 'default' : size.value)}
                                 closable={track(() => !disabled.value)}
                                 visible={true}
                                 onClose={() => handleRemoveTag(ti)}

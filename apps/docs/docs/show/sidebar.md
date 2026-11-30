@@ -29,6 +29,12 @@ import { Sidebar } from '@lotus/ripple';
 ../../src/demos/show/sidebar/sub-components.tsrx
 ```
 
+`SidebarCodeItemView` 可单独渲染一个代码或 JSON 内容块，不要求外层 Sidebar 或 Collapse。组件、`SidebarCodeItemViewProps` 和数据类型 `SidebarCodeItem` 均从根入口导出。
+
+```tsrx demo
+../../src/demos/show/sidebar/code-item-component.tsrx
+```
+
 ## API 参考
 
 ### SidebarProps
@@ -70,6 +76,13 @@ import { Sidebar } from '@lotus/ripple';
 | onEditClick | 点击编辑按钮的回调 | `(option) => void` |
 | onStatusChange | 工具启用状态变化时的回调 | `(options, customOptions) => void` |
 | options | 内置工具列表 | `MCPOption[]` |
+
+**SidebarCodeItemViewProps**
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| item | key 必填；isJson 为 true 时展示 JSON，否则按 language 高亮 content；可带 name、jsonViewerProps、codeHighlightProps | `MaybeTracked<SidebarCodeItem>` | 必传 |
+| jsonViewerProps | JSON 查看器额外配置，优先级低于 item.jsonViewerProps | `Partial<JsonViewerProps>` | 无 |
 
 ## Accessibility
 

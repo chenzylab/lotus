@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     TreeSelectFoundation,
@@ -45,7 +46,7 @@ export interface TreeSelectProps {
     multiple?: boolean;
     disabled?: MaybeTracked<boolean>;
     placeholder?: any;
-    size?: TreeSelectSize;
+    size?: MaybeTracked<TreeSelectSize>;
     validateStatus?: MaybeTracked<TreeSelectValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
@@ -389,9 +390,9 @@ export function TreeSelect({
     value: valueProp,
     defaultValue,
     multiple = false,
-    disabled: disabledProp = false,
+    disabled: disabledProp,
     placeholder,
-    size = 'default',
+    size: sizeProp,
     validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
@@ -417,8 +418,8 @@ export function TreeSelect({
     onChange,
     onSelect,
     onClear,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     onDropdownVisibleChange,
     getPopupContainer,
     zIndex,
@@ -453,7 +454,7 @@ export function TreeSelect({
 }: TreeSelectProps) @{
     const treeData = track(() => resolveProp(treeDataProp));
     const value = track(() => resolveProp(valueProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     const validateStatus = track(() => resolveProp(validateStatusProp));
     const expandedKeys = track(() => resolveProp(expandedKeysProp));
     const localeTracked = LocaleContext.get();
@@ -643,14 +644,10 @@ export function TreeSelect({
         return checkRelation === 'unRelated' ? untrack(() => state.value).independentCheckedKeys : untrack(() => state.value).checkedKeys;
     }
 
-    function notifyChange() {
-        if (multiple) {
-            const value = foundation.resolveValue(untrack(() => entities.value), checkRelation, { autoMergeValue, leafOnly, keyMaps });
-            onChange?.(value);
-        } else {
-            const key = untrack(() => state.value).selectedKey;
-            onChange?.(key ?? undefined);
-        }
+    function notifyCheckedChange(keys: Set<string>) {
+        // 受控模式不会把点击结果写入内部 state，通知必须使用本次计算出的新集合。
+        const next = checkRelation === 'unRelated' ? [...keys] : normalizeCheckedKeysToValue(keys, untrack(() => entities.value), { autoMergeValue, leafOnly, keyMaps });
+        onChange?.(next);
     }
 
     function handleToggleExpand(key: string, node: TreeNodeData, hasChildren: boolean) {
@@ -697,13 +694,13 @@ export function TreeSelect({
     function handleSelectNode(key: string, node: TreeNodeData) {
         if (disabled.value || getNodeDisabled(node, keyMaps)) return;
         if (multiple) {
-            foundation.handleCheck(key, untrack(() => entities.value), checkRelation, isValueControlled, disabledKeysFor());
-            notifyChange();
+            const next = foundation.handleCheck(key, untrack(() => entities.value), checkRelation, isValueControlled, disabledKeysFor());
+            notifyCheckedChange(next.checkedKeys);
             return;
         }
         const next = foundation.handleSelect(key, isValueControlled);
         onSelect?.(next, next !== null, node);
-        notifyChange();
+        onChange?.(next ?? undefined);
         if (next !== null && clickToHide) {
             isOpen.value = false;
             onDropdownVisibleChange?.(false);
@@ -847,8 +844,8 @@ export function TreeSelect({
     const tagFold = track(() => foldTags(selectedNodesData.value, maxTagCount));
 
     function removeTagValue(node: TreeNodeData) {
-        foundation.handleCheck(getNodeKey(node, keyMaps), untrack(() => entities.value), checkRelation, isValueControlled, disabledKeysFor());
-        notifyChange();
+        const next = foundation.handleCheck(getNodeKey(node, keyMaps), untrack(() => entities.value), checkRelation, isValueControlled, disabledKeysFor());
+        notifyCheckedChange(next.checkedKeys);
     }
 
     function handleRemoveTag(node: TreeNodeData, event: MouseEvent) {
@@ -864,7 +861,7 @@ export function TreeSelect({
     const classes = track<string>(() =>
         [
             'lotus-tree-select',
-            `lotus-tree-select-size-${size}`,
+            `lotus-tree-select-size-${size.value}`,
             `lotus-tree-select-status-${validateStatus.value}`,
             borderless ? 'lotus-tree-select-borderless' : '',
             disabled.value ? 'lotus-tree-select-disabled' : '',

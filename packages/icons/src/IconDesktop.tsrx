@@ -12,7 +12,7 @@ export function IconDesktop(props: { class?: IconMaybeTracked<string>; style?: I
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path stroke="currentColor" stroke-width="3" d="M2.5 14.5v-9a2 2 0 0 1 2-2h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-15a2 2 0 0 1-2-2Z"/><path stroke="currentColor" stroke-linecap="round" stroke-width="3" d="M7.5 21.5h9"/><path stroke="currentColor" stroke-width="4" d="M12 15.5v5"/>

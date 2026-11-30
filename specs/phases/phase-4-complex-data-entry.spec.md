@@ -31,6 +31,12 @@
 - [x] Upload 的异步状态机（选择文件/上传中/成功/失败/取消）有 Foundation 单测，覆盖并发多文件上传时单个文件失败不影响其他文件的场景——`handleProgress`/`handleSuccess`/`handleError` 均按 `uid` 定位单项、`[...fileList]` 浅拷贝替换，设计上天然隔离，新增测试显式断言三个并发文件中一个失败/一个进度更新/一个成功互不干扰
 - [x] DatePicker/TimePicker 的日期/时间格式化输出符合当前 locale（`@lotus/locale`），有至少两种 locale 的对比测试——`@lotus/locale` 目前恰好支持 zh-CN/en-US 两种，e2e 新增测试验证 `monthText` 格式差异（"2026年 8月" vs "Aug 2026"，顺序都不同，非简单翻译）、星期文案（周日 vs Sun）、TimePicker 小时选项单位后缀（"01时" vs "01"）三处真实格式化差异点，加在 `e2e/other/config-provider.spec.ts` 已有的 locale 切换专题测试组里；playground 的 ConfigProvider locale demo 区块顺带补充 DatePicker/TimePicker 两个组件（`use12Hours` 开启验证 AM/PM 列渲染，但发现 AM/PM 缩写两种 locale 恰好相同不能证明切换生效，改用小时单位后缀这个真实差异点断言）
 
+## AutoComplete 第十五批补齐记录（2026-11-30）
+
+- [x] 对照 Semi 真实 data→Option 消费链补齐单项 class/style、候选替换后的有效焦点、长列表及重开已选项滚动、选择关闭通知；保留自由文本、自定义回填、禁用跳过与 raw 身份。列表补充独立中英文名称和键盘入口，locale 动态切换保留节点。
+- [x] Foundation 46/46（语句/函数/行 100%、分支 97.36%），locale 4/4；最终新旧交互、三张视觉基线及首页 axe 合计 29/29，生产水合专项 12/12；四处类型检查、源码 Lint、Foundation/locale 构建和两个消费方生产构建通过，ego-browser 亮暗外观与交互已实测。
+- 本批具体契约、失败修复与保留边界见 `specs/cross-cutting/semi-2.105-alignment.spec.md` 第十五批验收记录。没有新增静态 Option、整项 renderOptionItem、虚拟化或性能基线；完整 combobox 关联、对比度及原生 200% 缩放未在本批验收，不据此扩大 Phase 历史完成口径。
+
 ## Table 里程碑验收记录
 
 > 逐里程碑独立记录，每条列出：Foundation 纯函数模块 + 单测数量、组件层消费点、e2e 验证、已知限制。核实日期 2026-08-29，对应 `e2e/show/table.spec.ts` 全量 11/11 通过。

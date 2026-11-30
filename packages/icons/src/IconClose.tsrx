@@ -12,7 +12,7 @@ export function IconClose(props: { class?: IconMaybeTracked<string>; style?: Ico
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M17.657 19.778a1.5 1.5 0 0 0 2.121-2.121L14.121 12l5.657-5.657a1.5 1.5 0 0 0-2.121-2.121L12 9.879 6.343 4.222a1.5 1.5 0 1 0-2.121 2.121L9.879 12l-5.657 5.657a1.5 1.5 0 0 0 2.121 2.121L12 14.121z"/>

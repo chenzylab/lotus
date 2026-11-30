@@ -6,10 +6,11 @@ import { DropdownItem } from '../dropdown/item.tsrx';
 import { Button } from '../../basic/button/index.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export interface ConfigureMcpProps {
-    options: MCPOption[];
-    showConfigure?: boolean;
+    options: MaybeTracked<MCPOption[]>;
+    showConfigure?: MaybeTracked<boolean>;
     onConfigureButtonClick?: () => void;
     class?: string;
     style?: Record<string, any>;
@@ -22,7 +23,9 @@ export interface ConfigureMcpProps {
  * 消费方提供；lotus 用已完整实现的 `Sidebar.MCPConfigure` 承接这个出口，
  * 两者共享 `MCPOption` 类型，不重复定义。
  */
-export function ConfigureMcp({ options, showConfigure = true, onConfigureButtonClick, class: className, style }: ConfigureMcpProps) @{
+export function ConfigureMcp({ options: optionsProp, showConfigure: showConfigureProp = true, onConfigureButtonClick, class: className, style }: ConfigureMcpProps) @{
+    const options = track(() => resolveProp(optionsProp));
+    const showConfigure = track(() => resolveProp(showConfigureProp));
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
 
@@ -34,20 +37,20 @@ export function ConfigureMcp({ options, showConfigure = true, onConfigureButtonC
             render={
                 <div class="lotus-ai-input-configure-mcp-panel">
                     <div class="lotus-ai-input-configure-mcp-header">
-                        <span class="lotus-ai-input-configure-mcp-header-title">{mcpConfigureLabel(options)}</span>
-                        @if (showConfigure) {
+                        <span class="lotus-ai-input-configure-mcp-header-title">{mcpConfigureLabel(options.value)}</span>
+                        @if (showConfigure.value) {
                             <Button theme="outline" size="small" onClick={() => (onConfigureButtonClick && onConfigureButtonClick())}>{locale.value.ConfigureMcp.configure}</Button>
                         }
                     </div>
                     <DropdownMenu>
-                        @for (const option of options; key option.value) {
+                        @for (const option of options.value; key option.value) {
                             <DropdownItem>{option.label ?? option.value}</DropdownItem>
                         }
                     </DropdownMenu>
                 </div>
             }
         >
-            <button type="button" class="lotus-ai-input-configure-mcp-trigger">{mcpConfigureLabel(options)}</button>
+            <button type="button" class="lotus-ai-input-configure-mcp-trigger">{mcpConfigureLabel(options.value)}</button>
         </Dropdown>
 
         <style>

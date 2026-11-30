@@ -21,6 +21,12 @@ import { AiChatInput } from '@lotus/ripple';
 ../../src/demos/show/ai-chat-input/basic.tsrx
 ```
 
+配置控件也可以通过根入口具名导入，独立于 `AiChatInput` 使用，或放入 `renderConfigureArea`。它们显式接收受控值与回调，不隐式注册 `field`。`value`、`optionList`、`options` 等动态属性请传入 `track()` 容器。
+
+```tsrx demo
+../../src/demos/show/ai-chat-input/configure-components.tsrx
+```
+
 ### 技能触发
 
 `skillHotKey` 指定触发字符（如 `/`），`skills` 定义可选技能列表，选中后 `onSkillChange` 回调。
@@ -64,6 +70,31 @@ import { AiChatInput } from '@lotus/ripple';
 | style | 自定义样式 | object | 无 |
 | suggestions | 建议列表（空内容时展示） | `AiInputSuggestion[]` | 无 |
 | uploadProps | 透传给内部 `Upload` 组件的配置 | `UploadProps` | 无 |
+
+**公共配置子组件**
+
+以下组件和对应的 `Props` 类型均从 `@lotus/ripple` 根入口导出。
+
+| 组件 | 属性 | 类型 / 默认值 | 说明 |
+| --- | --- | --- | --- |
+| AiChatInputConfigureSelect | optionList | `MaybeTracked<SelectOptionData[]>` / 无 | 候选项 |
+| AiChatInputConfigureSelect | value | `MaybeTracked<string \| number \| (string \| number)[]>` / 无 | 受控值 |
+| AiChatInputConfigureSelect | onChange | `(value) => void` / 无 | 选择变更，允许 undefined |
+| AiChatInputConfigureSelect | placeholder | `string` / 无 | 占位文案 |
+| AiChatInputConfigureSelect | aria-label | `string` / 无 | 选择器可访问名称 |
+| AiChatInputConfigureSelect | class / style | `string` / `Record<string, any>` | 外观配置；尺寸固定 small |
+| AiChatInputConfigureButton | ButtonProps 全部属性 | theme 默认 outline，size 默认 small | disabled、loading、htmlType、事件、ARIA 和 data 属性均透传；不提供隐式 field 绑定 |
+| AiChatInputConfigureRadioButton | options | `MaybeTracked<RadioGroupOption[]>` / 无 | 单选项，固定 button 模式 |
+| AiChatInputConfigureRadioButton | value | `MaybeTracked<string \| number>` / 无 | 受控值 |
+| AiChatInputConfigureRadioButton | onChange | `(value: string \| number) => void` / 无 | 单选变更 |
+| AiChatInputConfigureRadioButton | aria-label | `string` / 无 | 单选组可访问名称 |
+| AiChatInputConfigureRadioButton | class / style | `string` / `Record<string, any>` | 外观配置 |
+| AiChatInputConfigureMcp | options | `MaybeTracked<AiChatInputMcpOption[]>` / 必传 | 工具列表；计数为 active 工具数量 |
+| AiChatInputConfigureMcp | showConfigure | `MaybeTracked<boolean>` / true | 是否显示配置按钮 |
+| AiChatInputConfigureMcp | onConfigureButtonClick | `() => void` / 无 | 配置按钮事件 |
+| AiChatInputConfigureMcp | class / style | `string` / `Record<string, any>` | 外观配置 |
+
+`AiChatInputMcpOption` 与 Sidebar 的 MCP 数据结构相同：`value` 必填，`label`、`icon`、`desc`、`active`、`disabled`、`configure` 可选。
 
 ## Accessibility
 

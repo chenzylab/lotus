@@ -1,5 +1,7 @@
+import type { AiDialogueContentRendererMap, AiAnnotationClickHandler } from './content-renderer.js';
+import { AiChatAnnotation } from './annotation.tsrx';
 import { track } from 'ripple';
-import { formatFileSize, isMessageItem, isReasoningItem, isToolCallItem, isMCPCallItem, isImageItem, isFileItem, isAnnotationItem, type AiContentItem, type AiMessageContentItem, type AiMessageStatus } from '@lotus/foundation/show/ai-chat-dialogue';
+import { formatFileSize, isTextItem, isMessageItem, isReasoningItem, isToolCallItem, isMCPCallItem, isImageItem, isFileItem, isAnnotationItem, type AiContentItem, type AiMessageContentItem, type AiMessageStatus, type AiChatMessage } from '@lotus/foundation/show/ai-chat-dialogue';
 import { MarkdownRender } from '../markdown-render/index.tsrx';
 import { ReasoningBlock } from './reasoning-block.tsrx';
 import { ToolCallBlock } from './tool-call-block.tsrx';
@@ -11,7 +13,9 @@ export interface ContentItemRendererProps {
     messageStatus?: MaybeTracked<AiMessageStatus>;
     onFileClick?: (item: AiContentItem) => void;
     onImageClick?: (item: AiContentItem) => void;
-    onAnnotationClick?: (item: AiContentItem) => void;
+    onAnnotationClick?: AiAnnotationClickHandler;
+    renderDialogueContentItem?: AiDialogueContentRendererMap;
+    message: MaybeTracked<AiChatMessage>;
     disabledFileItemClick?: boolean;
 }
 
@@ -21,11 +25,25 @@ export interface ContentItemRendererProps {
  * reasoning/tool_call/mcp_call 委托给各自的专用块组件；图片/文件/引用注释
  * 就地渲染卡片。
  */
-export function ContentItemRenderer({ item: itemProp, messageStatus: messageStatusProp, onFileClick, onImageClick, onAnnotationClick, disabledFileItemClick = false }: ContentItemRendererProps) @{
+export function ContentItemRenderer({ item: itemProp, messageStatus: messageStatusProp, onFileClick, onImageClick, onAnnotationClick, renderDialogueContentItem, message, disabledFileItemClick = false }: ContentItemRendererProps) @{
     const item = track(() => resolveProp(itemProp));
     const messageStatus = track(() => resolveProp(messageStatusProp));
+    const annotations = track(() => {
+        const current = item.value;
+        return isTextItem(current) ? (current.annotations ?? []).filter((entry) => entry.type !== 'file_citation' && entry.type !== 'container_file_citation') : [];
+    });
+    const renderer = track(() => {
+        const current = item.value;
+        const entry = renderDialogueContentItem?.[current.type];
+        if (typeof entry === 'function') return entry;
+        if (entry && (isToolCallItem(current) || isMCPCallItem(current))) return entry[current.name];
+        return undefined;
+    });
+    const custom = track(() => renderer.value ? renderer.value(item, message) : undefined);
     <>
-        @if (isMessageItem(item.value)) {
+        @if (renderer.value) {
+            <div class="lotus-ai-content-custom">{custom.value}</div>
+        } @else if (isMessageItem(item.value)) {
             // Responses API 输出消息块：逐个渲染内层文本/图片/文件块（对齐 Semi renderMessage）
             @for (const inner of item.value.content; index i) {
                 <ContentItemRenderer
@@ -34,6 +52,8 @@ export function ContentItemRenderer({ item: itemProp, messageStatus: messageStat
                     onFileClick={onFileClick}
                     onImageClick={onImageClick}
                     onAnnotationClick={onAnnotationClick}
+                    renderDialogueContentItem={renderDialogueContentItem}
+                    message={message}
                     disabledFileItemClick={disabledFileItemClick}
                 />
             }
@@ -60,12 +80,17 @@ export function ContentItemRenderer({ item: itemProp, messageStatus: messageStat
                 <IconDownload />
             </div>
         } @else if (isAnnotationItem(item.value)) {
-            <div class="lotus-ai-content-annotation" role="button" tabIndex={0} onClick={() => onAnnotationClick?.(item.value)}>
+            <button type="button" class="lotus-ai-content-annotation" onClick={() => { if (isAnnotationItem(item.value)) onAnnotationClick?.([item.value]); }}>
                 <IconLink />
                 <span>{item.value.title ?? item.value.url}</span>
+            </button>
+        } @else if (isTextItem(item.value)) {
+            <div class="lotus-ai-content-text">
+                @if (annotations.value.length > 0) {
+                    <AiChatAnnotation annotation={annotations} maxCount={15} onClick={(_event, items) => onAnnotationClick?.(items)} />
+                }
+                <MarkdownRender raw={track(() => isTextItem(item.value) ? item.value.text : '')} />
             </div>
-        } @else {
-            <MarkdownRender raw={track(() => ('text' in item.value ? item.value.text : ''))} />
         }
 
         <style>

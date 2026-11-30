@@ -1,4 +1,7 @@
-import { track, effect, untrack, Portal, type Tracked } from 'ripple';
+import { track, effect, untrack, Portal } from 'ripple';
+import { openModal, destroyAllModals, type ModalConfirmProps, type ModalConfirmResult } from './confirm.tsrx';
+
+export type { ModalConfirmProps, ModalConfirmResult, ModalConfirmType } from './confirm.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { ConfigContext } from '../../other/config-provider/config-context.js';
@@ -28,7 +31,7 @@ export interface ModalProps {
     closable?: boolean;
     closeOnEsc?: boolean;
     maskClosable?: boolean;
-    mask?: boolean;
+    mask?: MaybeTracked<boolean>;
     width?: string | number;
     height?: string | number;
     size?: ModalSize;
@@ -43,7 +46,7 @@ export interface ModalProps {
     cancelLoading?: boolean;
     bodyStyle?: Record<string, any>;
     style?: Record<string, any>;
-    class?: string;
+    class?: MaybeTracked<string>;
     /** 自定义标题旁的图标（对齐 Semi icon）。 */
     icon?: any;
     /** 自定义关闭按钮图标（对齐 Semi closeIcon），默认 IconClose。 */
@@ -82,153 +85,158 @@ const SIZE_WIDTH: Record<ModalSize, string> = {
 };
 
 let modalIdCounter = 0;
+const DEFAULT_BUTTON_PROPS: Partial<ButtonProps> = {};
+const modalStack: HTMLDivElement[] = [];
 
-export function Modal({
-    visible: visibleProp = false,
-    title,
-    header,
-    footer,
-    children,
-    onOk,
-    onCancel,
-    afterClose,
-    closable = true,
-    closeOnEsc = true,
-    maskClosable = true,
-    mask = true,
-    width,
-    height,
-    size = 'small',
-    centered = false,
-    fullScreen = false,
-    zIndex = 1000,
-    okText,
-    cancelText,
-    okType = 'primary',
-    hasCancel = true,
-    confirmLoading,
-    cancelLoading,
-    bodyStyle,
-    style,
-    class: className,
-    icon,
-    closeIcon,
-    getPopupContainer,
-    maskStyle,
-    maskFixed = false,
-    modalContentClass,
-    motion = true,
-    keepDOM = false,
-    lazyRender = true,
-    preventScroll,
-    footerFill = false,
-    cancelButtonProps,
-    okButtonProps,
-    'aria-label': ariaLabel,
-}: ModalProps) @{
+export function Modal(props: ModalProps) {
+    return <ModalDialog options={props} />;
+}
+
+Modal.info = (props: ModalConfirmProps = {}): ModalConfirmResult => openModal('info', props);
+Modal.success = (props: ModalConfirmProps = {}): ModalConfirmResult => openModal('success', props);
+Modal.warning = (props: ModalConfirmProps = {}): ModalConfirmResult => openModal('warning', props);
+Modal.error = (props: ModalConfirmProps = {}): ModalConfirmResult => openModal('error', props);
+Modal.confirm = (props: ModalConfirmProps = {}): ModalConfirmResult => openModal('confirm', props);
+Modal.destroyAll = destroyAllModals;
+
+export function ModalDialog({ options }: { options: MaybeTracked<ModalProps> }) @{
+    const props = track(() => {
+        const value = resolveProp(options);
+        return {
+            ...value,
+            closable: value.closable ?? true,
+            closeOnEsc: value.closeOnEsc ?? true,
+            maskClosable: value.maskClosable ?? true,
+            size: value.size ?? 'small',
+            centered: value.centered ?? false,
+            fullScreen: value.fullScreen ?? false,
+            zIndex: value.zIndex ?? 1000,
+            okType: value.okType ?? 'primary',
+            hasCancel: value.hasCancel ?? true,
+            maskFixed: value.maskFixed ?? false,
+            motion: value.motion ?? true,
+            keepDOM: value.keepDOM ?? false,
+            lazyRender: value.lazyRender ?? true,
+            footerFill: value.footerFill ?? false,
+        };
+    });
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
-    // 对齐 Semi：dialog 用 aria-labelledby/aria-describedby 关联标题与正文；id 按实例自增，避免多个弹窗冲突
     const dialogId = `lotus-modal-${++modalIdCounter}`;
     const configTracked = ConfigContext.get();
-
-    const visible = track<boolean>(() => !!resolveProp(visibleProp));
-
+    const visible = track(() => !!resolveProp(props.value.visible));
     const state = track<ModalState>(initialModalState(untrack(() => visible.value)));
-
     const foundation = new ModalFoundation({
         getState: () => untrack(() => state.value),
         setState: (patch: Partial<ModalState>) => { state.value = { ...untrack(() => state.value), ...patch }; },
     });
-
-    const hasRenderedOnce = track<boolean>(false);
+    const hasRenderedOnce = track(false);
+    const contentNode = track<HTMLDivElement | null>(null);
+    const portalHost = track<HTMLDivElement | null>(null);
+    let prevFocusElement: HTMLElement | null = null;
+    let wasVisible = untrack(() => visible.value);
+    let closeFinished = !wasVisible;
 
     function resolvePortalTarget(): HTMLElement | null {
-        const configured = getPopupContainer ?? configTracked?.value.getPopupContainer;
+        const configured = props.value.getPopupContainer ?? configTracked?.value.getPopupContainer;
         if (configured) return configured();
         return typeof document !== 'undefined' ? document.body : null;
     }
 
-    // 挂载到非 document.body 容器时，Semi 默认让遮罩/内容改用 position:absolute
-    // 相对该容器定位（而非覆盖全视口）；maskFixed=true 时强制保持 position:fixed。
     function usesNonBodyContainer(): boolean {
         const container = resolvePortalTarget();
         return !!container && container !== (typeof document !== 'undefined' ? document.body : null);
     }
 
-    const contentNode = track<HTMLDivElement | null>(null);
-    let prevFocusElement: HTMLElement | null = null;
+    function finishClose() {
+        if (visible.value || closeFinished) return;
+        closeFinished = true;
+        foundation.handleAnimationEnd(false);
+        const index = contentNode.value ? modalStack.indexOf(contentNode.value) : -1;
+        if (index !== -1) modalStack.splice(index, 1);
+        const top = modalStack.at(-1);
+        if (prevFocusElement?.isConnected && (!top || top.contains(prevFocusElement))) {
+            prevFocusElement.focus({ preventScroll: props.value.preventScroll ?? true });
+        }
+        const afterClose = props.value.afterClose;
+        if (afterClose) afterClose();
+    }
 
     effect(() => {
-        if (visible.value) {
+        const shown = visible.value;
+        const motion = props.value.motion;
+        if (shown) {
+            wasVisible = true;
+            closeFinished = false;
             untrack(() => { foundation.handleShow(); hasRenderedOnce.value = true; });
-        } else if (!motion) {
-            // 无动画时不会触发 onTransitionEnd，直接同步走完“动画结束”状态迁移
-            // （对齐 Semi CSSAnimation 在 motion=false 时同步调用 onAnimationEnd）。
-            untrack(() => foundation.handleAnimationEnd(false));
+            return;
         }
+        if (!wasVisible) return;
+        if (!motion) {
+            untrack(finishClose);
+            return;
+        }
+        // 防止没有实际过渡、减少动画或容器被隐藏时收不到 transitionend。
+        const timer = setTimeout(() => untrack(finishClose), 220);
+        return () => clearTimeout(timer);
     });
 
-    // body 滚动锁定：对齐 Semi Modal 的 disabledBodyScroll/enabledBodyScroll
-    // 行为——Modal 本身没有像 SideSheet 那样暴露 disableScroll 开关 prop
-    // （核对一手来源 semi-ui/modal/Modal.tsx 确认 Semi Modal 就是打开必锁、
-    // 关闭必解，不可配置），打开即锁定。与 SideSheet 共用同一个
-    // base/scroll-lock 模块的引用计数器，避免"Modal 打开 → SideSheet 打开
-    // → 其中一个关闭"这种跨组件嵌套场景下错误地提前解锁。
     effect(() => {
         if (!visible.value) return;
         lockBodyScroll();
         return () => unlockBodyScroll();
     });
 
-    // 打开时记录触发前的焦点元素并把焦点移入对话框（对齐 Semi ModalContent.componentDidMount：
-    // 已在对话框内则不动，否则聚焦第一个可聚焦元素，都没有则聚焦对话框容器本身）。
-    // 依赖响应式的 contentNode（而非 visible）触发：@if(shouldRender) 分支渲染出真实 DOM、
-    // ref 回调写入 contentNode 是在 visible 变 true 之后的下一步，用 visible 做依赖会在
-    // container 还是 null 时就跑完这个 effect，永远聚焦不到内容。
     effect(() => {
         const container = contentNode.value;
         if (!visible.value || !container) return;
-        prevFocusElement = untrack(() => document.activeElement instanceof HTMLElement ? document.activeElement : null);
-        if (prevFocusElement && container.contains(prevFocusElement)) return;
-        const focusable = getFocusableElements(container);
-        (focusable[0] ?? container).focus({ preventScroll: preventScroll ?? true });
+        modalStack.push(container);
+        return () => {
+            const index = modalStack.indexOf(container);
+            if (index !== -1) modalStack.splice(index, 1);
+        };
+    });
+
+    effect(() => {
+        const container = contentNode.value;
+        if (!visible.value || !container) return;
+        untrack(() => {
+            const active = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+            if (active && container.contains(active)) return;
+            prevFocusElement = active;
+            const focusable = getFocusableElements(container);
+            (focusable[0] ?? container).focus({ preventScroll: props.value.preventScroll ?? true });
+        });
     });
 
     function handleContentKeyDown(event: KeyboardEvent) {
         if (event.key !== 'Tab') return;
         const container = contentNode.value;
         if (!container) return;
-        const focusable = getFocusableElements(container);
-        const target = resolveTabWrapTarget(focusable, document.activeElement, event.shiftKey);
+        const target = resolveTabWrapTarget(getFocusableElements(container), document.activeElement, event.shiftKey);
         if (target) {
             event.preventDefault();
             target.focus({ preventScroll: true });
         }
     }
 
-    function handleContentTransitionEnd() {
-        if (!visible.value) {
-            foundation.handleAnimationEnd(false);
-            // 焦点归还发生在动画结束、真正从 DOM 卸载（shouldRender 变 false）之前，
-            // 对齐 Semi ModalContentFoundation.destroy 在组件卸载时归还焦点的时机。
-            prevFocusElement?.focus({ preventScroll: preventScroll ?? true });
-            if (afterClose) afterClose();
-        }
+    function handleContentTransitionEnd(event: TransitionEvent) {
+        if (event.target !== contentNode.value) return;
+        finishClose();
     }
 
     function handleOk(event: MouseEvent) {
-        const result = onOk?.(event);
+        const result = props.value.onOk?.(event);
         foundation.invokeOk(result);
     }
 
     function handleCancel(event: MouseEvent) {
-        const result = onCancel?.(event);
+        const result = props.value.onCancel?.(event);
         foundation.invokeCancel(result);
     }
 
     function handleMaskClick(event: MouseEvent) {
-        if (!maskClosable) return;
+        if (!props.value.maskClosable) return;
         const target = event.target as HTMLElement;
         if (target.classList.contains('lotus-modal-content') || target.closest('.lotus-modal-content')) return;
         handleCancel(event);
@@ -236,90 +244,85 @@ export function Modal({
 
     effect(() => {
         const handleKeyDown = (event: KeyboardEvent) => {
-            if (!closeOnEsc) return;
-            if (!untrack(() => visible.value)) return;
+            if (!untrack(() => props.value.closeOnEsc && visible.value && modalStack.at(-1) === contentNode.value)) return;
             if (event.key === 'Escape') handleCancel(event as unknown as MouseEvent);
         };
         window.addEventListener('keydown', handleKeyDown);
         return () => window.removeEventListener('keydown', handleKeyDown);
     });
 
-    // 对齐 Semi renderDialog 的 shouldRender 判断：受控 visible 为 true 时始终渲染；
-    // keepDOM 时按 lazyRender 决定是否要求"已经展开过一次"才提前渲染；否则退化为
-    // "还在播放关闭动画（displayNone 还没置 true）就先别卸载"（motion=false 时
-    // displayNone 会同步置 true，等价于 visible 一变 false 就立即卸载）。
-    const shouldRender = track<boolean>(() => visible.value || (keepDOM && (!lazyRender || hasRenderedOnce.value)) || (motion && !state.value.displayNone));
-
-    const keptButHidden = track<boolean>(() => keepDOM && !visible.value && state.value.displayNone);
-
-    const maskClasses = track<string>(() =>
-        [
-            'lotus-modal-mask',
-            visible.value ? 'lotus-modal-mask-visible' : '',
-            motion ? '' : 'lotus-modal-no-motion',
-            keptButHidden.value ? 'lotus-modal-displaynone' : '',
-        ].filter(Boolean).join(' '),
-    );
-
-    const wrapperClasses = track<string>(() => {
-        const nonBody = usesNonBodyContainer();
-        return [
-            'lotus-modal-wrapper',
-            nonBody && !maskFixed ? 'lotus-modal-wrapper-popup' : '',
-            maskFixed ? 'lotus-modal-wrapper-fixed' : '',
-            keptButHidden.value ? 'lotus-modal-displaynone' : '',
-        ].filter(Boolean).join(' ');
+    const shouldRender = track(() => visible.value || (props.value.keepDOM && (!props.value.lazyRender || hasRenderedOnce.value)) || (props.value.motion && !state.value.displayNone));
+    // Ripple Portal 切换 target 会销毁子树；移动稳定宿主，保留输入状态和事件根。
+    effect(() => {
+        if (!shouldRender.value) return;
+        const target = resolvePortalTarget();
+        if (!target) return;
+        untrack(() => {
+            let host = portalHost.value;
+            if (!host) {
+                host = document.createElement('div');
+                host.className = 'lotus-modal-portal';
+                portalHost.value = host;
+            }
+            if (host.parentNode === target) return;
+            const active = document.activeElement instanceof HTMLElement && host.contains(document.activeElement)
+                ? document.activeElement : null;
+            target.appendChild(host);
+            if (active) active.focus({ preventScroll: props.value.preventScroll ?? true });
+        });
     });
+    effect(() => () => { untrack(() => portalHost.value)?.remove(); });
 
-    // RTL 方向读 locale.dir（对齐 DatePicker 等已有组件的既有模式）——
-    // ConfigProvider 的 direction prop 已经在其内部合并进 LocaleContext 下发
-    // 的 locale.dir，消费组件只需要读这一处就能拿到"最终生效方向"，不需要
-    // 单独接 ConfigContext。
-    const isRtl = track<boolean>(() => locale.value.dir === 'rtl');
-
-    const contentClasses = track<string>(() =>
-        [
-            'lotus-modal-content',
-            visible.value ? 'lotus-modal-content-visible' : '',
-            centered ? 'lotus-modal-centered' : '',
-            fullScreen ? 'lotus-modal-fullscreen' : '',
-            icon ? 'lotus-modal-content-with-icon' : '',
-            motion ? '' : 'lotus-modal-no-motion',
-            // keepDOM 关闭动画播放完毕（displayNone=true）后不卸载 DOM，但要真正
-            // 从视觉/布局上隐藏（对齐 Semi `.dialog-displayNone { display: none }`），
-            // 否则元素仍占据文档流、Playwright/屏幕阅读器都会判定为可见。
-            keptButHidden.value ? 'lotus-modal-displaynone' : '',
-            isRtl.value ? 'lotus-modal-rtl' : '',
-            className ?? '',
-            modalContentClass ?? '',
-        ].filter(Boolean).join(' '),
-    );
-
-    const contentStyle = track<Record<string, any>>(() => ({
-        ...style,
-        width: fullScreen ? '100%' : toCssSize(width ?? SIZE_WIDTH[size]),
-        height: fullScreen ? '100%' : toCssSize(height),
+    const keptButHidden = track(() => props.value.keepDOM && !visible.value && state.value.displayNone);
+    const maskClasses = track(() => [
+        'lotus-modal-mask',
+        visible.value ? 'lotus-modal-mask-visible' : '',
+        props.value.motion ? '' : 'lotus-modal-no-motion',
+        keptButHidden.value ? 'lotus-modal-displaynone' : '',
+    ].filter(Boolean).join(' '));
+    const wrapperClasses = track(() => [
+        'lotus-modal-wrapper',
+        usesNonBodyContainer() && !props.value.maskFixed ? 'lotus-modal-wrapper-popup' : '',
+        props.value.maskFixed ? 'lotus-modal-wrapper-fixed' : '',
+        keptButHidden.value ? 'lotus-modal-displaynone' : '',
+    ].filter(Boolean).join(' '));
+    const isRtl = track(() => locale.value.dir === 'rtl');
+    const contentClasses = track(() => [
+        'lotus-modal-content',
+        visible.value ? 'lotus-modal-content-visible' : '',
+        props.value.centered ? 'lotus-modal-centered' : '',
+        props.value.fullScreen ? 'lotus-modal-fullscreen' : '',
+        props.value.icon ? 'lotus-modal-content-with-icon' : '',
+        props.value.motion ? '' : 'lotus-modal-no-motion',
+        keptButHidden.value ? 'lotus-modal-displaynone' : '',
+        isRtl.value ? 'lotus-modal-rtl' : '',
+        resolveProp(props.value.class) ?? '',
+        props.value.modalContentClass ?? '',
+    ].filter(Boolean).join(' '));
+    const contentStyle = track(() => ({
+        ...props.value.style,
+        width: props.value.fullScreen ? '100%' : toCssSize(props.value.width ?? SIZE_WIDTH[props.value.size]),
+        height: props.value.fullScreen ? '100%' : toCssSize(props.value.height),
     }));
-
-    const okLoading = track<boolean>(() => confirmLoading ?? state.value.onOkStatus === 'pending');
-    const cancelBtnLoading = track<boolean>(() => cancelLoading ?? state.value.onCancelStatus === 'pending');
-
-    const hasHeader = track<boolean>(() => header !== undefined || title !== undefined);
+    const okLoading = track(() => props.value.confirmLoading ?? state.value.onOkStatus === 'pending');
+    const cancelBtnLoading = track(() => props.value.cancelLoading ?? state.value.onCancelStatus === 'pending');
+    const hasHeader = track(() => props.value.header !== undefined || props.value.title !== undefined);
+    const okType = track(() => props.value.okType);
 
     <>
-        @if (shouldRender.value) {
-            <Portal target={resolvePortalTarget()}>
-                @if (mask) {
-                    <div class={maskClasses.value} style={{ zIndex, ...maskStyle }} onClick={handleMaskClick} />
+        @if (shouldRender.value && portalHost.value) {
+            <Portal target={portalHost.value}>
+                @if (resolveProp(props.value.mask) ?? true) {
+                    <div class={maskClasses.value} style={{ zIndex: props.value.zIndex, ...props.value.maskStyle }} onClick={handleMaskClick} />
                 }
-                <div class={wrapperClasses.value} style={{ zIndex: zIndex + 1 }} onClick={handleMaskClick}>
+                <div class={wrapperClasses.value} style={{ zIndex: props.value.zIndex + 1 }} onClick={handleMaskClick}>
                     <div
                         class={contentClasses.value}
                         style={contentStyle.value}
                         role="dialog"
                         aria-modal="true"
-                        aria-label={ariaLabel}
-                        aria-labelledby={!ariaLabel && hasHeader.value && header === undefined && title !== undefined ? `${dialogId}-title` : undefined}
+                        aria-label={props.value['aria-label']}
+                        aria-labelledby={!props.value['aria-label'] && hasHeader.value && props.value.header === undefined && props.value.title !== undefined ? `${dialogId}-title` : undefined}
                         aria-describedby={`${dialogId}-body`}
                         tabIndex={-1}
                         onClick={(e: MouseEvent) => e.stopPropagation()}
@@ -327,40 +330,42 @@ export function Modal({
                         onKeyDown={handleContentKeyDown}
                         ref={(node: HTMLDivElement | null) => { contentNode.value = node; }}
                     >
-                        @if (icon) {
-                            <span class="lotus-modal-icon">{icon}</span>
+                        @if (props.value.icon) {
+                            <span class="lotus-modal-icon">{props.value.icon}</span>
                         }
-                        @if (hasHeader.value && header !== undefined) {
-                            <div class="lotus-modal-header">{header}</div>
+                        @if (hasHeader.value && props.value.header !== undefined) {
+                            <div class="lotus-modal-header">{props.value.header}</div>
                         }
-                        @if (hasHeader.value && header === undefined) {
+                        @if (hasHeader.value && props.value.header === undefined) {
                             <div class="lotus-modal-header">
-                                <div class="lotus-modal-title" id={`${dialogId}-title`}>{title}</div>
+                                <div class="lotus-modal-title" id={`${dialogId}-title`}>{resolveProp(props.value.title)}</div>
                             </div>
                         }
-                        @if (closable) {
+                        @if (props.value.closable) {
                             <button type="button" class="lotus-modal-close" aria-label={locale.value.Modal.close} onClick={handleCancel}>
-                                {closeIcon ?? <IconClose />}
+                                {props.value.closeIcon ?? <IconClose />}
                             </button>
                         }
-
-                        <div class="lotus-modal-body" id={`${dialogId}-body`} style={bodyStyle}>
-                            {children}
+                        <div class="lotus-modal-body" id={`${dialogId}-body`} style={props.value.bodyStyle}>
+                            {resolveProp(props.value.children)}
                         </div>
-
-                        @if (footer !== undefined) {
-                            <div class="lotus-modal-footer">{footer}</div>
+                        @if (props.value.footer !== undefined) {
+                            <div class="lotus-modal-footer">{resolveProp(props.value.footer)}</div>
                         }
-                        @if (footer === undefined) {
-                            <div class={['lotus-modal-footer', footerFill ? 'lotus-modal-footer-fill' : ''].filter(Boolean).join(' ')}>
-                                @if (hasCancel) {
-                                    <Button theme="light" type="tertiary" block={footerFill} loading={cancelBtnLoading} onClick={handleCancel} {...(cancelButtonProps ?? {})}>
-                                        {cancelText ?? locale.value.Modal.cancelText}
+                        @if (props.value.footer === undefined) {
+                            <div class={['lotus-modal-footer', props.value.footerFill ? 'lotus-modal-footer-fill' : ''].filter(Boolean).join(' ')}>
+                                @if (props.value.hasCancel) {
+                                    @for (const buttonProps of [props.value.cancelButtonProps ?? DEFAULT_BUTTON_PROPS]; key buttonProps) {
+                                        <Button theme="light" type="tertiary" loading={cancelBtnLoading} onClick={handleCancel} {...buttonProps}>
+                                            {props.value.cancelText ?? locale.value.Modal.cancelText}
+                                        </Button>
+                                    }
+                                }
+                                @for (const buttonProps of [props.value.okButtonProps ?? DEFAULT_BUTTON_PROPS]; key buttonProps) {
+                                    <Button theme="solid" type={okType} loading={okLoading} onClick={handleOk} {...buttonProps}>
+                                        {props.value.okText ?? locale.value.Modal.okText}
                                     </Button>
                                 }
-                                <Button theme="solid" type={okType} block={footerFill} loading={okLoading} onClick={handleOk} {...(okButtonProps ?? {})}>
-                                    {okText ?? locale.value.Modal.okText}
-                                </Button>
                             </div>
                         }
                     </div>
@@ -414,6 +419,7 @@ export function Modal({
             }
 
             .lotus-modal-content {
+                box-sizing: border-box;
                 position: relative;
                 display: flex;
                 flex-direction: column;

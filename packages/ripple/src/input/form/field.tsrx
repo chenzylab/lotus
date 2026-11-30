@@ -1,6 +1,10 @@
-import { track, effect, type Tracked } from 'ripple';
+import { track, untrack, effect, type Tracked } from 'ripple';
 import type { FormRule } from '@lotus/foundation/input/form';
 import { FormContext, type LabelPosition } from './form-context.js';
+import { FormInputGroupContext } from './group-context.js';
+import { InputGroupContext } from '../input-group/input-group-context.js';
+import { FormLabel, type FormLabelProps } from './label.tsrx';
+import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type FieldValidateStatus = 'default' | 'warning' | 'error';
 
@@ -31,8 +35,10 @@ export interface FieldProps {
     /** 该字段在 formState.values 中的 key，必填。 */
     field: string;
     /** 不传时默认与 field 同名。 */
-    label?: string;
-    /** 仅在 Field 挂载时消费一次，优先级高于 Form 的 initValues 中对应字段的值。 */
+    label?: string | FormLabelProps;
+    id?: string;
+    disabled?: MaybeTracked<boolean>;
+    /** 仅在 Field 挂载时消费一次；当前路径尚无值时用作初值。 */
     initValue?: any;
     rules?: FormRule[];
     /** 触发校验的时机，可组合传入，另支持 'mount'（挂载时立即校验一次）。
@@ -60,10 +66,8 @@ export interface FieldProps {
      * render-prop/函数调用 children 的机制——组件只能作为 prop 传递并用
      * `<Comp {...} />` 渲染，不能当函数调用，见 components.md "Passing
      * Components as Props"）。该组件会收到 { value, disabled, onChange,
-     * onBlur, 'aria-label' }，需要自行桥接到具体控件的 props 形状——lotus
-     * 不做 Semi 的 withField HOC 那种 onChange 签名归一化（Input 是
-     * (value, event)，Select 是 (value)，Checkbox 是 (checked)），调用方
-     * 显式桥接，写法多一层但语义透明，是诚实的设计取舍。 */
+     * onBlur, 'aria-label' }，可自行桥接具体控件的 props。
+     * 常见控件也可直接使用 FormInput / FormCheckbox 等字段包装，复用同一 Field。 */
     Comp: (props: FieldRenderProps) => any;
     class?: string;
     style?: Record<string, any>;
@@ -72,6 +76,8 @@ export interface FieldProps {
 export function Field({
     field,
     label,
+    id = field,
+    disabled: disabledProp,
     initValue,
     rules,
     trigger = ['blur'],
@@ -90,6 +96,8 @@ export function Field({
     style,
 }: FieldProps) @{
     const contextTracked = FormContext.get();
+    const inputGroup = InputGroupContext.get();
+    const formGroup = FormInputGroupContext.get();
     const foundation = contextTracked?.value.foundation;
 
     foundation?.registerField(field, { rules, keepState, convert }, initValue);
@@ -124,10 +132,11 @@ export function Field({
     const value = track<any>(() => (contextTracked?.value.state ? foundation?.getValue(field) : undefined));
     const ruleError = track(() => contextTracked?.value.state.errors[field]);
     const validating = track<boolean>(() => contextTracked?.value.state.validating[field] ?? false);
-    const disabled = track(() => contextTracked?.value.disabled ?? false);
+    const disabled = track(() => resolveProp(disabledProp) ?? inputGroup?.value.disabled ?? contextTracked?.value.disabled ?? false);
     const resolvedLabelPosition = track(() => labelPosition ?? contextTracked?.value.labelPosition ?? 'top');
     const resolvedLabelWidth = track(() => labelWidth ?? contextTracked?.value.labelWidth);
-    const resolvedLabel = label ?? field;
+    const labelProps = typeof label === 'object' ? label : undefined;
+    const resolvedLabel = labelProps ? (labelProps.text ?? labelProps.children ?? field) : (label ?? field);
     const onValueChange = contextTracked?.value.onValueChange;
 
     // validateStatus 手动覆盖优先级最高：显式传 'error' 即使 rules 未产出
@@ -136,16 +145,29 @@ export function Field({
     const effectiveValidateStatus = track<FieldValidateStatus>(() => validateStatus ?? (ruleError.value ? 'error' : 'default'));
     const displayError = track<string | undefined>(() => (validateStatus !== undefined ? (validateStatus === 'error' ? (ruleError.value ?? '') : undefined) : ruleError.value));
 
-    const errorId = `${field}-error`;
-    const helpId = `${field}-help`;
-    const extraId = `${field}-extra`;
+    const errorId = `${id}-error`;
+    const helpId = `${id}-help`;
+    const extraId = `${id}-extra`;
     const describedByIds = track<string | undefined>(() => {
         const ids: string[] = [];
         if (extraText) ids.push(extraId);
-        if (!noErrorMessage && !displayError.value && helpText) ids.push(helpId);
+        if (!formGroup && !noErrorMessage && !displayError.value && helpText) ids.push(helpId);
         return ids.length > 0 ? ids.join(' ') : undefined;
     });
-    const errorMessageId = track<string | undefined>(() => (!noErrorMessage && displayError.value ? errorId : undefined));
+    const errorMessageId = track<string | undefined>(() => (displayError.value ? (formGroup?.errorMessageId ?? (!noErrorMessage ? errorId : undefined)) : undefined));
+    effect(() => {
+        if (!formGroup) return;
+        const error = displayError.value;
+        const next = new Map(untrack(() => formGroup.errors.value));
+        next.set(id, error);
+        formGroup.errors.value = next;
+    });
+    effect(() => () => queueMicrotask(() => {
+        if (!formGroup) return;
+        const next = new Map(untrack(() => formGroup.errors.value));
+        next.delete(id);
+        formGroup.errors.value = next;
+    }));
 
     const handleChange = (nextValue: any) => {
         foundation?.setValue(field, nextValue, onValueChange);
@@ -164,6 +186,7 @@ export function Field({
     const classes = track(() =>
         [
             'lotus-form-field',
+            formGroup ? 'lotus-form-field-in-group' : '',
             `lotus-form-field-label-${resolvedLabelPosition.value}`,
             className ?? '',
         ]
@@ -175,19 +198,19 @@ export function Field({
 
     <>
     <div class={classes.value} style={style} data-field={field}>
-        @if (!noLabel) {
-            <label id={`${field}-label`} class="lotus-form-field-label" style={labelStyle.value} for={field}>{resolvedLabel}</label>
+        @if (!noLabel && !formGroup) {
+            <FormLabel {...labelProps} id={`${id}-label`} class={['lotus-form-field-label', labelProps?.class ?? ''].filter(Boolean).join(' ')} style={{ ...labelProps?.style, ...labelStyle.value }} name={id} text={resolvedLabel} disabled={disabled} required={labelProps?.required ?? rules?.some((rule) => rule.required)} />
         }
         <div class="lotus-form-field-control">
             <Comp
-                id={field}
+                id={id}
                 value={value}
                 disabled={disabled}
                 validating={validating}
                 onChange={handleChange}
                 onBlur={handleBlur}
-                aria-label={resolvedLabel}
-                aria-labelledby={!noLabel ? `${field}-label` : undefined}
+                aria-label={typeof resolvedLabel === 'string' ? resolvedLabel : field}
+                aria-labelledby={!noLabel && !formGroup ? `${id}-label` : undefined}
                 aria-describedby={describedByIds}
                 aria-errormessage={errorMessageId}
                 aria-invalid={track(() => effectiveValidateStatus.value === 'error')}
@@ -196,7 +219,7 @@ export function Field({
             @if (extraText && extraTextPosition === 'middle') {
                 <div id={extraId} class="lotus-form-field-extra">{extraText}</div>
             }
-            @if (!noErrorMessage) {
+            @if (!noErrorMessage && !formGroup) {
                 @if (displayError.value) {
                     <div id={errorId} class="lotus-form-field-error" role="alert">{displayError.value}</div>
                 } @else if (helpText) {
@@ -232,13 +255,13 @@ export function Field({
         }
 
         :global(.lotus-form-field-label-left .lotus-form-field-label) {
-            padding-top: 6px;
+            padding-top: calc(var(--lotus-spacing-extra-tight) * 1.5);
         }
 
         :global(.lotus-form-field-control) {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: var(--lotus-spacing-extra-tight);
             flex: 1;
             min-width: 0;
         }

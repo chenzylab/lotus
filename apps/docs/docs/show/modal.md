@@ -59,6 +59,20 @@ import { Modal } from '@lotus/ripple';
 ../../src/demos/show/modal/button-props.tsrx
 ```
 
+### 命令式调用
+
+`Modal.info`、`Modal.success`、`Modal.warning`、`Modal.error`、`Modal.confirm` 均返回 `{ update, destroy }`。`update` 浅合并当前配置，在同一实例更新标题、正文、尺寸和按钮；`destroy` 请求关闭，关闭完成后执行一次 `afterClose` 并卸载。`Modal.destroyAll()` 关闭当前所有命令式实例，不影响声明式 `<Modal>`。
+
+```tsrx demo
+../../src/demos/show/modal/imperative.tsrx
+```
+
+五种方法默认均显示取消和关闭按钮，允许遮罩及 Esc 关闭；宽度沿用 `size='small'` 的 448px。`error` 默认确认按钮为 danger，其余方法使用 primary。命令式正文使用 `content`，不读取 `children`；`content=0` 正常显示，空值不回退到 `children`。
+
+`onOk` / `onCancel` 接收事件。同步返回（包括 `false`）自动关闭；返回 Promise 时显示对应按钮 loading，resolve 后关闭，reject 后恢复按钮并保持打开。等待期间阻止重复操作；直接 `destroy()` 不调用取消回调，也不等待在途 Promise，迟到结果不再更新已关闭实例。
+
+静态方法创建独立 Ripple 根，不继承调用位置的 ConfigProvider/LocaleContext；默认按钮文案回退 zhCN，可显式指定 `okText` / `cancelText`。`getPopupContainer` 只改变 DOM 挂载位置，不传递 Context。当前未提供 `useModal/contextHolder`。服务端调用创建方法返回空操作句柄，不生成 DOM；请在客户端事件中创建弹窗。
+
 ## API 参考
 
 | 属性 | 说明 | 类型 | 默认值 |
@@ -95,7 +109,7 @@ import { Modal } from '@lotus/ripple';
 | okText | 确定按钮文案 | string | 本地化默认值 |
 | okType | 确定按钮类型 | `ButtonType` | `'primary'` |
 | preventScroll | 聚焦时是否阻止浏览器自动滚动到视口 | boolean | 无 |
-| size | 尺寸 | `ModalSize` | `'medium'` |
+| size | 尺寸 | `ModalSize` | `'small'` |
 | style | 自定义样式 | object | 无 |
 | title | 标题 | any | 无 |
 | visible | 是否显示 | boolean | `false` |
@@ -104,7 +118,21 @@ import { Modal } from '@lotus/ripple';
 | onCancel | 点击取消/关闭按钮/遮罩/Esc 时的回调 | `(event) => void \| Promise<any>` | 无 |
 | onOk | 点击确定按钮时的回调（可返回 Promise 驱动 `confirmLoading`） | `(event) => void \| Promise<any>` | 无 |
 
-> 注意事项：Semi 的 `content`（对话框内容）是自身的 dead prop——`propTypes` 里未声明，`ModalReactProps` 类型声明了但源码 `renderDialog`/`ModalContent` 从未消费，实际内容渲染始终走 `children`，不是文档遗漏。`modalRender`（自定义包裹渲染整个 Modal 内容的函数）未实现：当前 tsrx 编译器版本里，把组件本体内的 JSX 抽到一个普通函数（`function foo() { return <div>...</div> }`）中再调用会丢失该组件 `<style>` 块的自动 scope class（编译器架构性设计——scope 收集穿过嵌套组件作用域，但明确不穿过用户函数边界，仅供编译器自身合成闭包的内部标记除外），导致 CSS 完全失效，无法在保留样式作用域的前提下支持这种"包裹渲染结果"的写法。
+### Modal.method()
+
+| 方法 / 类型 | 说明 |
+| --- | --- |
+| `Modal.info/success/warning/error/confirm(config?: ModalConfirmProps)` | 创建对应类型弹窗，返回 `ModalConfirmResult` |
+| `result.update(config: Partial<ModalConfirmProps>)` | 顶层浅合并配置，嵌套 style/按钮配置整项替换；关闭开始后调用无效 |
+| `result.destroy()` | 请求关闭；重复调用无效；不触发 onOk/onCancel |
+| `Modal.destroyAll()` | 请求关闭全部命令式实例，后续新建实例不受本次遍历影响 |
+| `ModalConfirmProps` | 继承 ModalProps，排除内部管理的 visible；增加 content 和 type，回调允许任意同步返回值或 Promise |
+| `ModalConfirmResult` | `{ update, destroy }`，两方法返回 void |
+| `ModalConfirmType` | `'info' \| 'success' \| 'warning' \| 'error' \| 'confirm'` |
+
+除下列差异外，配置项沿用上方 ModalProps：命令式 `content` 是正文，`visible` 由句柄管理；默认图标随 type 选择，可用 `icon=null` 隐藏。显式 confirmLoading/cancelLoading 优先于自动 loading。`afterClose` 更新后使用最新回调；即使回调抛异常，仍安排实例卸载。关闭时的 DOM 清理在通知后的微任务完成，`destroy()` 返回不代表已移除 DOM。
+
+> 注意事项：以下仅指声明式 Modal，命令式方法会消费 `content`。Semi 的 `content`（对话框内容）是自身的 dead prop——`propTypes` 里未声明，`ModalReactProps` 类型声明了但源码 `renderDialog`/`ModalContent` 从未消费，实际内容渲染始终走 `children`，不是文档遗漏。`modalRender`（自定义包裹渲染整个 Modal 内容的函数）未实现：当前 tsrx 编译器版本里，把组件本体内的 JSX 抽到一个普通函数（`function foo() { return <div>...</div> }`）中再调用会丢失该组件 `<style>` 块的自动 scope class（编译器架构性设计——scope 收集穿过嵌套组件作用域，但明确不穿过用户函数边界，仅供编译器自身合成闭包的内部标记除外），导致 CSS 完全失效，无法在保留样式作用域的前提下支持这种"包裹渲染结果"的写法。
 
 ## Accessibility
 

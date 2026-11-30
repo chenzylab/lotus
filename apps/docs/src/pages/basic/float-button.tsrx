@@ -1,3 +1,4 @@
+import { FloatButtonGroupDemo } from '../../demos/basic/float-button/group.tsrx';
 import { trackAsync } from 'ripple';
 import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
@@ -14,6 +15,7 @@ module server {
 import { loadDoc } from server;
 
 const DEMO_COMPONENTS: Record<string, any> = {
+    '../../src/demos/basic/float-button/group.tsrx': FloatButtonGroupDemo,
     '../../src/demos/basic/float-button/basic.tsrx': BasicFloatButtonDemo,
     '../../src/demos/basic/float-button/badge.tsrx': BadgeFloatButtonDemo,
 };

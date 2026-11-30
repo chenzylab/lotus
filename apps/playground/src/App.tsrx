@@ -1,4 +1,42 @@
+import { TreeDoubleClickDemo } from '../../docs/src/demos/navigation/tree/double-click.tsrx';
+import { TreeFullLabelIconDemo } from '../../docs/src/demos/navigation/tree/full-label-icon.tsrx';
+import { TreeFullLabelDragDemo } from '../../docs/src/demos/navigation/tree/full-label-drag.tsrx';
+import { TreeFullLabelExpandDemo } from '../../docs/src/demos/navigation/tree/full-label-expand.tsrx';
+import { TreeSelectionEventsDemo } from '../../docs/src/demos/navigation/tree/selection-events.tsrx';
+import { TreeIconsDemo } from '../../docs/src/demos/navigation/tree/icons.tsrx';
+import { AutoCompleteOptionConfigDemo } from '../../docs/src/demos/input/auto-complete/option-config.tsrx';
+import { BreadcrumbItemConfigDemo } from '../../docs/src/demos/navigation/breadcrumb/item-config.tsrx';
+import { StepItemInteractionDemo } from '../../docs/src/demos/navigation/steps/item-interaction.tsrx';
+import { ImperativeModalDemo } from '../../docs/src/demos/show/modal/imperative.tsrx';
+import { CalendarDayBoundaryDemo } from '../../docs/src/demos/show/calendar/day-boundary.tsrx';
+import { FactoryToastDemo } from '../../docs/src/demos/feedback/toast/factory.tsrx';
+import { OverPositionDemo } from '../../docs/src/demos/show/tooltip/over.tsrx';
+import { FloatingFollowDemo } from '../../docs/src/demos/show/tooltip/follow.tsrx';
+import { ContainerUserGuideDemo } from '../../docs/src/demos/show/user-guide/container.tsrx';
+import { UserGuideLifecycleDemo } from '../../docs/src/demos/show/user-guide/lifecycle.tsrx';
+import { FormBoundFieldsDemo } from '../../docs/src/demos/input/form/bound-fields.tsrx';
+import { FormComplexFieldsDemo } from '../../docs/src/demos/input/form/complex-fields.tsrx';
+import { FormHelpersDemo } from '../../docs/src/demos/input/form/helpers.tsrx';
+import { UploadFileCardDemo } from '../../docs/src/demos/input/upload/file-card.tsrx';
+import { TabsTabButtonDemo } from '../../docs/src/demos/navigation/tabs/tab-button.tsrx';
+import { AiPlanDemo } from '../../docs/src/demos/show/ai-chat-dialogue/plan.tsrx';
+import { AiStepDemo } from '../../docs/src/demos/show/ai-chat-dialogue/step.tsrx';
+import { AiAnnotationDemo } from '../../docs/src/demos/show/ai-chat-dialogue/annotation.tsrx';
+import { AiReasoningAnnotationDemo } from '../../docs/src/demos/show/ai-chat-dialogue/reasoning-annotation.tsrx';
+import { FeedbackBasicDemo } from '../../docs/src/demos/feedback/feedback/basic.tsrx';
+import { FeedbackTextDemo } from '../../docs/src/demos/feedback/feedback/text.tsrx';
+import { FeedbackRadioDemo } from '../../docs/src/demos/feedback/feedback/radio.tsrx';
+import { FeedbackCheckboxDemo } from '../../docs/src/demos/feedback/feedback/checkbox.tsrx';
+import { FeedbackCustomDemo } from '../../docs/src/demos/feedback/feedback/custom.tsrx';
+import { FeedbackModalDemo } from '../../docs/src/demos/feedback/feedback/modal.tsrx';
+import { FeedbackThanksDemo } from '../../docs/src/demos/feedback/feedback/thanks.tsrx';
+import { InputGroupDemo } from '../../docs/src/demos/input/input/input-group.tsrx';
+import { SplitButtonGroupDemo } from '../../docs/src/demos/basic/button/split-group.tsrx';
+import { FloatButtonGroupDemo } from '../../docs/src/demos/basic/float-button/group.tsrx';
 import { track, effect, type Tracked } from 'ripple';
+import { ConfigureComponentsDemo } from '../../docs/src/demos/show/ai-chat-input/configure-components.tsrx';
+import { ReasoningComponentDemo } from '../../docs/src/demos/show/ai-chat-dialogue/reasoning-component.tsrx';
+import { CodeItemComponentDemo } from '../../docs/src/demos/show/sidebar/code-item-component.tsrx';
 import { Button, ButtonGroup, IconButton, FloatButton, Resizable, Progress, Spin, Banner, Steps, Pagination, Popconfirm, BackTop, Anchor, AnchorLink, Toast, Notification, Tree, Badge, Card, CardMeta, CardGroup, Empty, Descriptions, DescriptionsItem, Collapse, CollapsePanel, Collapsible, TagGroup, SplitTagGroup, List, ListItem, Timeline, TimelineItem, Image, ImagePreview, Carousel, Modal, SideSheet, Calendar, OverflowList, ScrollList, ScrollItem, Highlight, Cropper, UserGuide, Divider, Space, Row, Col, Switch, Tag, Tabs, TabPane, Avatar, AvatarGroup, Layout, Header, Content, Footer, Sider, Tooltip, Popover, Breadcrumb, Skeleton, SkeletonAvatar, SkeletonImage, SkeletonTitle, SkeletonButton, SkeletonParagraph, Nav, NavHeader, NavItem, NavSub, NavFooter, Dropdown, DropdownMenu, DropdownItem, DropdownTitle, DropdownDivider, TypographyTitle, TypographyText, TypographyParagraph, TypographyNumeral, Input, TextArea, Checkbox, CheckboxGroup, Radio, RadioGroup, InputNumber, Select, SelectOption, SelectOptGroup, Cascader, TreeSelect, AutoComplete, TimePicker, DatePicker, Slider, Rating, ColorPicker, type ColorValue, Transfer, Upload, type FileItem, type CustomRequestArgs, type UploadApi, TagInput, PinCode, Table, type ColumnDef, Form, Field, Slot, ArrayField, ConfigProvider, ConfigContext, type BreakpointScreens, zhCN, enUS, CodeHighlight, MarkdownRender, JsonViewer, Chat, type ChatMessage, type ChatApi, AudioPlayer, VideoPlayer, Lottie, type AnimationItem, DragMove, HotKeys, ResizeGroup, ResizeItem, ResizeHandler, Sidebar, SidebarMCPConfigure, type SidebarMCPOption, SidebarAnnotation, type SidebarAnnotationGroup, AiChatDialogue, type AiChatMessage as AiDialogueMessage, streamingResponseToMessage, type AiChatDialogueApi, AiChatInput, type AiChatInputApi, type AiInputMessageContent, Chart } from '@lotus/ripple';
 import { IllustrationNoContent, IllustrationNoContentDark, IllustrationNotFound, IllustrationNoAccess } from '@lotus/illustrations';
 import type { SelectOptionData, SelectOptionListEntry, FormApi, FieldRenderProps, ArrayFieldRenderProps, CropperApi, InputApi, TextAreaApi, CheckboxApi, InputNumberApi, RadioApi, PinCodeApi, RatingApi, TransferDataSource } from '@lotus/ripple';
@@ -1522,6 +1560,7 @@ export function App() @{
             </div>
         </div>
 
+        <FactoryToastDemo />
         <Divider>Toast</Divider>
 
         <Space>
@@ -2800,6 +2839,7 @@ export function App() @{
             </div>
         </Space>
 
+        <CalendarDayBoundaryDemo />
         <Divider>Calendar</Divider>
 
         <Space vertical align="start" style={{ width: '100%', gap: '24px' }}>
@@ -7391,6 +7431,49 @@ export function App() @{
             </div>
             <Button onClick={() => { chartLoading.value = !chartLoading.value; }}>切换 Chart 加载态</Button>
         </Space>
+
+        <Divider>Semi 2.105：公共子组件独立使用</Divider>
+        <ConfigureComponentsDemo />
+        <ReasoningComponentDemo />
+        <CodeItemComponentDemo />
+        <Divider>Semi 2.105：组合组件</Divider>
+        <InputGroupDemo />
+        <SplitButtonGroupDemo />
+        <FloatButtonGroupDemo />
+        <Divider>Semi 2.105：Feedback 用户反馈</Divider>
+        <FeedbackBasicDemo />
+        <FeedbackTextDemo />
+        <FeedbackRadioDemo />
+        <FeedbackCheckboxDemo />
+        <FeedbackCustomDemo />
+        <FeedbackModalDemo />
+        <FeedbackThanksDemo />
+        <Divider>AI 任务步骤与引用摘要</Divider>
+        <FormBoundFieldsDemo />
+        <FormComplexFieldsDemo />
+        <FormHelpersDemo />
+        <ContainerUserGuideDemo />
+        <UserGuideLifecycleDemo />
+        <OverPositionDemo />
+        <FloatingFollowDemo />
+        <UploadFileCardDemo />
+        <TabsTabButtonDemo />
+        <AiStepDemo />
+        <AiAnnotationDemo />
+        <AiReasoningAnnotationDemo />
+        <ImperativeModalDemo />
+        <StepItemInteractionDemo />
+        <BreadcrumbItemConfigDemo />
+        <AutoCompleteOptionConfigDemo />
+        <TreeIconsDemo />
+        <TreeSelectionEventsDemo />
+        <TreeFullLabelExpandDemo />
+        <TreeFullLabelDragDemo />
+        <TreeFullLabelIconDemo />
+        <TreeDoubleClickDemo />
+        @if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('ai-plan')) {
+            <AiPlanDemo />
+        }
     </div>
     <BackTop visibilityHeight={200} aria-label="回到顶部（playground 演示）" onClick={() => console.log('back-top clicked')} />
     </>

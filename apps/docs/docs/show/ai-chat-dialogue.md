@@ -21,12 +21,52 @@ import { AiChatDialogue } from '@lotus/ripple';
 ../../src/demos/show/ai-chat-dialogue/basic.tsrx
 ```
 
+`AiChatReasoningBlock` 及其 Props、`AiReasoningContentItem` 类型也可从根入口导入，无需创建对话容器。已传 `messageStatus` 且非 completed 时初始展开，未传时初始收起；挂载后的状态更新会刷新标题与文本，但不会覆盖用户的折叠选择。
+
+```tsrx demo
+../../src/demos/show/ai-chat-dialogue/reasoning-component.tsrx
+```
+
 ### 流式响应
 
 用 `streamingResponseToMessage(chunks, state)` 归约器处理 SSE 增量块，返回 `{ message, nextState }`，`nextState` 传入下一次调用形成累积链。
 
 ```tsrx demo
 ../../src/demos/show/ai-chat-dialogue/streaming.tsrx
+```
+
+### 任务步骤
+
+`AiChatStep` 展示执行过程，所有步骤初始展开，可分别收起。`steps` 数组引用变化时重新全部展开；仅 `completed` 显示完成状态，其余状态均显示进行中。没有导航 current、action 点击或受控展开 API。
+
+```tsrx demo
+../../src/demos/show/ai-chat-dialogue/step.tsrx
+```
+
+### 聚合引用摘要
+
+`AiChatAnnotation` 用重叠头像、资料总数和箭头构成聚合入口。只有带 logo 的资料生成头像，头像上限不影响总数或回调。点击、Enter、Space 均回传完整数组；打开预览或链接由业务处理。
+
+```tsrx demo
+../../src/demos/show/ai-chat-dialogue/annotation.tsrx
+```
+
+### 消息展示与自定义计划
+
+文本块的 `annotations` 会自动聚合于正文之前，过滤 `file_citation` 和 `container_file_citation`，内部头像上限为 15。非流式 Response 转换和流式归约均保留资料字段。
+
+`renderDialogueContentItem` 按内容块 type 注册渲染器，可以覆盖内建类型；tool_call/mcp_call 还可以按工具 name 注册嵌套映射。渲染器接收 `(item, message)` 两个 `MaybeTracked` 容器，交给自定义组件时继续传容器，用 `resolveProp` 读取，以便同一消息更新时内容持续联动。未注册的自定义块不渲染。
+
+```tsrx demo
+../../src/demos/show/ai-chat-dialogue/plan.tsrx
+```
+
+### 自定义渲染推理内容
+
+`AiChatReasoningBlock.customRenderer` 接收 `{ item, messageStatus }` 容器，可在折叠内容中组合引用摘要与 Markdown。挂载后数据更新不覆盖用户的折叠选择。
+
+```tsrx demo
+../../src/demos/show/ai-chat-dialogue/reasoning-annotation.tsrx
 ```
 
 ## API 参考
@@ -40,7 +80,8 @@ import { AiChatDialogue } from '@lotus/ripple';
 | hints | 空状态下展示的提示语列表 | `string[]` | 无 |
 | messageEditRender | 自定义消息编辑态渲染 | `(message) => any` | 无 |
 | mode | 消息展示模式 | `'bubble' \| 'noBubble' \| 'userBubble'` | `'bubble'` |
-| onAnnotationClick | 点击引用标注的回调 | `(item) => void` | 无 |
+| onAnnotationClick | 点击资料聚合入口，单条 annotation 块也统一回传数组 | `(items: AiAnnotation[]) => void` | 无 |
+| renderDialogueContentItem | 按内容 type 或工具 name 覆盖内容渲染 | `AiDialogueContentRendererMap` | 无 |
 | onChatsChange | 消息数组变化时的回调（选中态、编辑态等内部交互驱动） | `(chats) => void` | 无 |
 | onFileClick | 点击文件项的回调 | `(item) => void` | 无 |
 | onHintClick | 点击提示语的回调 | `(hint) => void` | 无 |
@@ -60,6 +101,34 @@ import { AiChatDialogue } from '@lotus/ripple';
 | showReset | 是否展示重新生成按钮 | boolean | `true` |
 
 `AiChatMessage` 关键字段：`{ id, role, content?: string | AiContentItem[], status?, like?, dislike?, editing? }`。
+
+**AiChatReasoningBlockProps**
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| item | 推理内容，包含 type: reasoning 及可选 summary/content 字符串数组 | `MaybeTracked<AiReasoningContentItem>` | 必传 |
+| messageStatus | 更新标题并决定初始展开状态；未传时初始收起 | `MaybeTracked<AiMessageStatus>` | 无 |
+
+| customRenderer | 自定义折叠内容，接收响应式 item/messageStatus | `(props: Omit<AiChatReasoningBlockProps, 'customRenderer'>) => any` | 无 |
+
+**AiChatStepProps**
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| steps | 任务步骤数组，更新数组后重置为全部展开 | `MaybeTracked<AiChatStepItem[]>` | 必传 |
+
+`AiChatStepItem`：`type?: string`、`status?: string`、`summary?: string`、`actions?: AiChatStepAction[]`。`AiChatStepAction`：`status?: string`、`summary?: string`、`description?: string`、`icon?: unknown`。type 与 action.status 保留在数据中，不参与状态展示。
+
+**AiChatAnnotationProps**
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| annotation | 完整资料数组 | `MaybeTracked<AiAnnotation[]>` | 必传 |
+| maxCount | 可见 logo 头像上限，溢出显示 +N | `MaybeTracked<number>` | 必传，无默认值 |
+| description | 自定义摘要，空字符串回退为数量及语言文案 | `MaybeTracked<string>` | 数量 + 篇资料 |
+| onClick | 原生按钮激活事件和完整资料数组 | `(event: MouseEvent, items: AiAnnotation[]) => void` | 无 |
+
+`AiAnnotation` 的 `type/title/logo/url/detail/start_index/end_index` 均可选，并保留任意业务字段。`AiTextContentItem.annotations?: AiAnnotation[]` 表示文本关联资料；`AiCustomContentItem` 允许自定义 type 与业务载荷。数据、状态和 description 更新时须传 Tracked 容器。
 
 ## Accessibility
 

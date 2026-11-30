@@ -94,7 +94,7 @@ describe('BreadcrumbFoundation.buildDisplayItems', () => {
     ]);
   });
 
-  it('isLast 只标记最后一个路由项，用于判断是否渲染分隔符/aria-current', () => {
+  it('isLast 只标记物理末项，用于判断是否渲染分隔符', () => {
     const routes = routesOf(3);
     const items = BreadcrumbFoundation.buildDisplayItems(routes, null, []);
     const flags = items.map((it) => (it.type === 'route' ? it.isLast : false));
@@ -104,8 +104,36 @@ describe('BreadcrumbFoundation.buildDisplayItems', () => {
   it('传入 activeIndex 时按显式索引标记当前页，不再默认最后一项', () => {
     const routes = routesOf(3);
     const items = BreadcrumbFoundation.buildDisplayItems(routes, null, [], 1);
-    const flags = items.map((it) => (it.type === 'route' ? it.isLast : false));
+    const flags = items.map((it) => (it.type === 'route' ? it.isActive : false));
     expect(flags).toEqual([false, true, false]);
+    expect(items.map((it) => it.type === 'route' && it.isLast)).toEqual([false, false, true]);
+  });
+
+  it('未指定当前项时，仅末项同时为 isLast 和 isActive', () => {
+    const items = BreadcrumbFoundation.buildDisplayItems(routesOf(3), null, []);
+    expect(items.map((item) => item.type === 'route' && item.isActive)).toEqual([false, false, true]);
+  });
+
+  it.each([-1, 99])('越界 activeIndex=%s 不标记当前项，也不改变末项', (activeIndex) => {
+    const items = BreadcrumbFoundation.buildDisplayItems(routesOf(3), null, [], activeIndex);
+    expect(items.every((item) => item.type === 'route' && !item.isActive)).toBe(true);
+    expect(items.map((item) => item.type === 'route' && item.isLast)).toEqual([false, false, true]);
+  });
+
+  it('折叠区内的当前项不转移到其他项，展开后恢复正确标记', () => {
+    const routes = routesOf(7);
+    const collapsed = BreadcrumbFoundation.buildDisplayItems(routes, [1, 3], routes.slice(1, 4), 2);
+    expect(collapsed.some((item) => item.type === 'route' && item.isActive)).toBe(false);
+    expect(collapsed.filter((item) => item.type === 'route' && item.isLast).map((item) => item.type === 'route' && item.index)).toEqual([6]);
+    const expanded = BreadcrumbFoundation.buildDisplayItems(routes, null, [], 2);
+    expect(expanded.filter((item) => item.type === 'route' && item.isActive).map((item) => item.type === 'route' && item.index)).toEqual([2]);
+    expect(expanded.filter((item) => item.type === 'route' && item.isLast).map((item) => item.type === 'route' && item.index)).toEqual([6]);
+  });
+
+  it('空列表无展示项，单项同时为当前页与物理末项', () => {
+    expect(BreadcrumbFoundation.buildDisplayItems([], null, [])).toEqual([]);
+    const items = BreadcrumbFoundation.buildDisplayItems(routesOf(1), null, []);
+    expect(items[0]).toMatchObject({ type: 'route', isActive: true, isLast: true });
   });
 });
 

@@ -115,6 +115,8 @@ function SidebarHeader({ isMainMode: isMainModeProp, title, detailHeader: detail
 }
 
 export { Container, Options, CodeContent, Annotation, MCPConfigure, FileContent, FileItem };
+export { CodeItemView as SidebarCodeItemView } from './code-content.tsrx';
+export type { CodeItemViewProps as SidebarCodeItemViewProps } from './code-content.tsrx';
 export type {
     ContainerProps,
     OptionsProps,

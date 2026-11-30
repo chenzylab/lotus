@@ -1,13 +1,22 @@
 import { track } from 'ripple';
-import { resolveSteps, type StepItemInput, type StepStatus, type StepsDirection, type StepsSize } from '@lotus/foundation/navigation/steps';
+import { resolveSteps, type StepItemInput as FoundationStepItemInput, type StepStatus, type StepsDirection, type StepsSize } from '@lotus/foundation/navigation/steps';
 import { IconTickCircle, IconAlertCircle, IconAlertTriangle, IconChevronRight } from '@lotus/icons';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
-export type { StepStatus, StepsDirection, StepsSize, StepItemInput };
+export type { StepStatus, StepsDirection, StepsSize };
 export type StepsType = 'basic' | 'fill' | 'nav';
 
+export interface StepItemInput extends FoundationStepItemInput {
+    class?: string;
+    style?: Record<string, any>;
+    role?: string;
+    'aria-label'?: string;
+    onClick?: (event: MouseEvent) => void;
+    onKeyDown?: (event: KeyboardEvent) => void;
+}
+
 export interface StepsProps {
-    items: StepItemInput[];
+    items: MaybeTracked<StepItemInput[]>;
     type?: StepsType;
     current?: MaybeTracked<number>;
     defaultCurrent?: number;
@@ -65,12 +74,27 @@ export function Steps({
     const state = track<number>(defaultCurrent);
     const displayCurrent = track<number>(() => (isControlled ? current.value! : state.value));
 
-    const resolved = track(() => resolveSteps(items, displayCurrent.value, status, initial));
+    const resolved = track(() => resolveSteps(resolveProp(items), displayCurrent.value, status, initial));
+    type Step = (typeof resolved.value)[number];
 
-    function handleClick(step: ReturnType<typeof resolveSteps>[number]) {
-        if (step.disabled) return;
+    function changeStep(step: Step) {
+        if (step.stepNumber === displayCurrent.value) return;
         if (!isControlled) state.value = step.stepNumber;
         onChange?.(step.stepNumber);
+    }
+
+    function handleClick(step: Step, event: MouseEvent) {
+        if (step.disabled) return;
+        step.onClick?.(event);
+        changeStep(step);
+    }
+
+    function handleKeyDown(step: Step, event: KeyboardEvent) {
+        if (step.disabled || event.target !== event.currentTarget) return;
+        if (event.key !== 'Enter' && event.key !== ' ') return;
+        event.preventDefault();
+        step.onKeyDown?.(event);
+        changeStep(step);
     }
 
     const classes = track<string>(() =>
@@ -87,20 +111,24 @@ export function Steps({
     );
 
     <>
-        <div class={classes.value} style={style} aria-label={ariaLabel}>
+        <div class={classes.value} style={style} role={ariaLabel ? 'group' : undefined} aria-label={ariaLabel}>
             @if (type === 'nav') {
                 @for (const step of resolved.value; index i; key step.stepNumber) {
                     <div
-                        role="button"
+                        role={step.role ?? 'button'}
                         tabIndex={step.disabled ? -1 : 0}
-                        aria-current="step"
+                        aria-label={step['aria-label']}
+                        aria-disabled={step.disabled ? 'true' : undefined}
+                        aria-current={step.active ? 'step' : undefined}
+                        style={step.style}
                         class={[
                             'lotus-steps-item',
                             step.active ? 'lotus-steps-item-active' : '',
                             step.disabled ? 'lotus-steps-item-disabled' : '',
+                            step.class ?? '',
                         ].filter(Boolean).join(' ')}
-                        onClick={() => handleClick(step)}
-                        onKeyDown={(event: KeyboardEvent) => { if (event.key === 'Enter') handleClick(step); }}
+                        onClick={(event: MouseEvent) => handleClick(step, event)}
+                        onKeyDown={(event: KeyboardEvent) => handleKeyDown(step, event)}
                     >
                         <div class="lotus-steps-item-container">
                             <div class="lotus-steps-item-content">
@@ -115,14 +143,22 @@ export function Steps({
             } @else {
             @for (const step of resolved.value; key step.stepNumber) {
                 <div
+                    role={step.role ?? 'button'}
+                    tabIndex={step.disabled ? -1 : 0}
+                    aria-label={step['aria-label']}
+                    aria-disabled={step.disabled ? 'true' : undefined}
+                    aria-current={step.active ? 'step' : undefined}
+                    style={step.style}
                     class={[
                         'lotus-steps-item',
                         `lotus-steps-item-${step.status}`,
                         step.active ? 'lotus-steps-item-active' : '',
                         step.isPreErrorStep ? 'lotus-steps-item-pre-error' : '',
                         step.disabled ? 'lotus-steps-item-disabled' : '',
+                        step.class ?? '',
                     ].filter(Boolean).join(' ')}
-                    onClick={() => handleClick(step)}
+                    onClick={(event: MouseEvent) => handleClick(step, event)}
+                    onKeyDown={(event: KeyboardEvent) => handleKeyDown(step, event)}
                 >
                     <div class="lotus-steps-item-icon">
                         @if (step.icon) {
@@ -164,7 +200,12 @@ export function Steps({
                 align-items: flex-start;
                 gap: var(--lotus-spacing-tight);
                 flex: 1;
-                cursor: default;
+                cursor: pointer;
+            }
+
+            .lotus-steps-item:focus-visible {
+                outline: var(--lotus-border-width-control-focus) solid var(--lotus-color-focus-border);
+                outline-offset: var(--lotus-spacing-extra-tight);
             }
 
             .lotus-steps-item-disabled {

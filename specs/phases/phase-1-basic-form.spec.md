@@ -10,10 +10,14 @@
 ## 范围
 
 - **纯展示类**（Divider/Space/Grid/Layout/Typography）：无 Foundation 层，直接在 Adapter 实现，重点是 Token 消费的正确性与响应式布局（Grid 断点）。
-- **Icon + IconButton**：`packages/icons` 整包工程启动。图标资产移植自 `~/i/semi-design/packages/semi-icons`（523 个）+ `semi-icons-lab`（84 个），SVG 源文件（纯图形资产，MIT License）可直接复用，生成 tsrx 组件的构建脚本参考 Semi 的 `build-svg.js` 思路自研（目标模板从 React `.tsx` 改为 tsrx），详细移植规范见 `specs/component-inventory.md`「图标资产移植」一节与 `semi-porting` skill；IconButton 复用 Icon + Button 的组合。
+- **Icon + IconButton**：`packages/icons` 整包工程启动。图标资产移植自 `~/i/semi-design/packages/semi-icons`（Semi 2.105 基准为 527 个）+ `semi-icons-lab`（84 个），SVG 源文件（纯图形资产，MIT License）可直接复用，生成 tsrx 组件的构建脚本参考 Semi 的 `build-svg.js` 思路自研（目标模板从 React `.tsx` 改为 tsrx），详细移植规范见 `specs/component-inventory.md`「图标资产移植」一节与 `semi-porting` skill；IconButton 复用 Icon + Button 的组合。
 - **FloatButton**：含 AI 主题变体（对应官网 AIFloatButton），此时 `theme-tokens` 的 AI 渐变色变量必须已就绪。
 - **原子表单控件**（Input/InputNumber/Checkbox/Radio/Switch）：均需要 Foundation 层，处理受控/非受控双模式、`onChange` 语义、键盘可达性。这是本阶段 Foundation 设计的重点练习对象。
 - **Form**：依赖上述所有表单控件；需要设计 Foundation 层的表单级状态管理（字段注册、校验触发时机、错误信息聚合）。Form 的复杂度显著高于其他组件，允许单独排更多时间。
+
+2026-11-17 补齐基准：新增四个 Pin 后，正式包共 528 个组件（527 个 Semi 资产 + 1 个 lotus 自有资产），lab 包仍为 84 个。下方 524 个及 345KB 等数字保留为原阶段实测记录；本次按需构建实测单图标 1 个函数、318479 字节，全量 528 个函数、671689 字节，数量断言从 SVG 源文件动态推导。
+
+2026-11-17 Form 套件补齐：公开 19 类字段绑定控件与 FormSection/FormLabel/FormErrorMessage/FormInputGroup，复用既有 Foundation；三组真实示例、完整 API 与首次视觉基线齐全。最终相关 Playwright 188/188、生产交互 4/4、Form Foundation 42/42、三处类型检查、两个生产构建及源码 ESLint 通过。行为差异、底层联动修复及对比度/CSS zoom 限制详见 [Semi 2.105 对齐 SPEC 第六批](../cross-cutting/semi-2.105-alignment.spec.md#第六批验收记录2026-11-17)。
 
 ## 依赖 Skill
 

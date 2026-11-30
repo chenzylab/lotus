@@ -23,7 +23,7 @@ import { SuggestionPanel } from './suggestion-panel.tsrx';
 import { SkillPanel } from './skill-panel.tsrx';
 import { TemplatePanel } from './template-panel.tsrx';
 import { ConfigureMcp } from './configure-mcp.tsrx';
-import { Upload, type UploadProps, type FileItem } from '../../input/upload/index.tsrx';
+import { Upload, type UploadProps, type UploadApi, type FileItem } from '../../input/upload/index.tsrx';
 import { Button } from '../../basic/button/index.tsrx';
 import { IconSend, IconStop } from '@lotus/icons';
 import { zhCN } from '@lotus/locale';
@@ -31,7 +31,19 @@ import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export * from '@lotus/foundation/show/ai-chat-input';
-export type { UploadProps };
+export type { UploadProps, MCPOption as AiChatInputMcpOption };
+export {
+    ConfigureSelect as AiChatInputConfigureSelect,
+    ConfigureButton as AiChatInputConfigureButton,
+    ConfigureRadioButton as AiChatInputConfigureRadioButton,
+} from './configure-items.tsrx';
+export type {
+    ConfigureSelectProps as AiChatInputConfigureSelectProps,
+    ConfigureButtonProps as AiChatInputConfigureButtonProps,
+    ConfigureRadioButtonProps as AiChatInputConfigureRadioButtonProps,
+} from './configure-items.tsrx';
+export { ConfigureMcp as AiChatInputConfigureMcp } from './configure-mcp.tsrx';
+export type { ConfigureMcpProps as AiChatInputConfigureMcpProps } from './configure-mcp.tsrx';
 
 export interface AiChatInputApi {
     setContent: (content: string) => void;
@@ -74,14 +86,8 @@ export interface AiChatInputProps {
     style?: Record<string, any>;
 }
 
-let attachmentUidCounter = 0;
-function nextAttachmentUid(): string {
-    attachmentUidCounter += 1;
-    return `lotus-ai-input-attachment-${attachmentUidCounter}`;
-}
-
-function fileItemToAttachment(file: FileItem, uid: string): AiInputAttachment {
-    return { uid, name: file.name, status: file.status, size: file.size, url: file.url, fileInstance: file.fileInstance, percent: file.percent };
+function fileItemToAttachment(file: FileItem): AiInputAttachment {
+    return { uid: file.uid, name: file.name, status: file.status, size: file.size, url: file.url, fileInstance: file.fileInstance, percent: file.percent };
 }
 
 /**
@@ -187,15 +193,22 @@ export function AiChatInput({
         foundation.setTemplateVisible(false);
     }
 
+    let uploadApi: UploadApi | undefined;
+    let uploadFiles: FileItem[] = [];
+
     function handleUploadChange(fileList: FileItem[]) {
-        const { attachments } = untrack(() => state.value);
-        const knownUids = new Map(attachments.map((a) => [a.name, a.uid]));
-        const next = fileList.map((file) => fileItemToAttachment(file, knownUids.get(file.name) ?? nextAttachmentUid()));
-        state.value = { ...untrack(() => state.value), attachments: next };
+        uploadFiles = fileList;
+        state.value = { ...untrack(() => state.value), attachments: fileList.map(fileItemToAttachment) };
     }
 
     function handleAttachmentRemove(attachment: AiInputAttachment) {
-        if (attachment.uid) foundation.removeAttachment(attachment.uid);
+        const file = uploadFiles.find((item) => item.uid === attachment.uid);
+        if (file && uploadApi) uploadApi.remove(file);
+    }
+
+    function handleUploadApi(api: UploadApi) {
+        uploadApi = api;
+        uploadProps?.getUploadApi?.(api);
     }
 
     function handleConfigureFieldChange(field: string, value: unknown) {
@@ -256,7 +269,7 @@ export function AiChatInput({
             <div class="lotus-ai-chat-input-footer">
                 <div class="lotus-ai-chat-input-configure">
                     @if (showUploadButton && uploadProps) {
-                        <Upload {...uploadProps} listType="none" onChange={handleUploadChange} />
+                        <Upload {...uploadProps} listType="none" onChange={handleUploadChange} getUploadApi={handleUploadApi} />
                     }
                     @if (mcpOptions) {
                         <ConfigureMcp options={mcpOptions} onConfigureButtonClick={onMcpConfigureClick} />

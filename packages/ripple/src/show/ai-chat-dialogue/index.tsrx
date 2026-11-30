@@ -7,12 +7,20 @@ import {
     type AiChatMessage,
     type AiContentItem,
 } from '@lotus/foundation/show/ai-chat-dialogue';
+import type { AiDialogueContentRendererMap, AiAnnotationClickHandler } from './content-renderer.js';
 import { DialogueBox, type DialogueRoleConfig } from './dialogue-box.tsrx';
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { DialogueRoleConfig };
+export { AiChatStep } from './step.tsrx';
+export type { AiChatStepProps } from './step.tsrx';
+export { AiChatAnnotation } from './annotation.tsrx';
+export type { AiChatAnnotationProps } from './annotation.tsrx';
+export type { AiDialogueContentRenderer, AiDialogueContentRendererMap, AiAnnotationClickHandler } from './content-renderer.js';
+export { ReasoningBlock as AiChatReasoningBlock } from './reasoning-block.tsrx';
+export type { ReasoningBlockProps as AiChatReasoningBlockProps } from './reasoning-block.tsrx';
 export * from '@lotus/foundation/show/ai-chat-dialogue';
 
 export interface AiChatDialogueApi {
@@ -46,7 +54,8 @@ export interface AiChatDialogueProps {
     onMessageGoodFeedback?: (message: AiChatMessage) => void;
     onMessageBadFeedback?: (message: AiChatMessage) => void;
     onReferenceClick?: (message: AiChatMessage) => void;
-    onAnnotationClick?: (item: AiContentItem) => void;
+    onAnnotationClick?: AiAnnotationClickHandler;
+    renderDialogueContentItem?: AiDialogueContentRendererMap;
     onFileClick?: (item: AiContentItem) => void;
     onImageClick?: (item: AiContentItem) => void;
     getAiChatDialogueApi?: (api: AiChatDialogueApi) => void;
@@ -89,6 +98,7 @@ export function AiChatDialogue({
     onMessageBadFeedback,
     onReferenceClick,
     onAnnotationClick,
+    renderDialogueContentItem,
     onFileClick,
     onImageClick,
     getAiChatDialogueApi,
@@ -254,6 +264,7 @@ export function AiChatDialogue({
                         onFileClick={onFileClick}
                         onImageClick={onImageClick}
                         onAnnotationClick={onAnnotationClick}
+                        renderDialogueContentItem={renderDialogueContentItem}
                         disabledFileItemClick={disabledFileItemClick}
                     />
                 }

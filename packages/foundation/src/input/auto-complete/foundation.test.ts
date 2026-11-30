@@ -227,6 +227,44 @@ describe('handleSearch', () => {
   });
 });
 
+describe('handleDataChange', () => {
+  it('空候选异步返回后默认定位首个可用项', () => {
+    const { foundation, getState } = makeFoundation({ visible: true });
+    foundation.handleDataChange(normalizeOptions([{ value: 'a', disabled: true }, 'b']), true);
+    expect(getState()).toEqual({ inputValue: '', visible: true, focusIndex: 1 });
+  });
+
+  it('数据重排后按回填值匹配当前位置', () => {
+    const { foundation, getState } = makeFoundation({ visible: true, inputValue: '【B】', focusIndex: 1 });
+    foundation.handleDataChange(normalizeOptions([{ value: 'b', label: 'B' }, { value: 'a', label: 'A' }]), false, option => `【${option.label}】`);
+    expect(getState().focusIndex).toBe(0);
+  });
+
+  it('当前项变为禁用后跳到首个可用项', () => {
+    const { foundation, getState } = makeFoundation({ visible: true, inputValue: 'b', focusIndex: 1 });
+    foundation.handleDataChange(normalizeOptions(['a', { value: 'b', disabled: true }]), true);
+    expect(getState().focusIndex).toBe(0);
+  });
+
+  it('候选缩短且不默认激活首项时清除陈旧索引', () => {
+    const { foundation, getState } = makeFoundation({ visible: true, focusIndex: 5 });
+    foundation.handleDataChange(normalizeOptions(['a']), false);
+    expect(getState().focusIndex).toBe(-1);
+  });
+
+  it.each([{ data: [] }, { data: [{ value: 'a', disabled: true }] }])('没有可用项时清除焦点 %#', ({ data }) => {
+    const { foundation, getState } = makeFoundation({ visible: true, focusIndex: 1 });
+    foundation.handleDataChange(normalizeOptions(data), true);
+    expect(getState().focusIndex).toBe(-1);
+  });
+
+  it('关闭状态下更新数据不改变输入或打开面板', () => {
+    const { foundation, getState } = makeFoundation({ inputValue: '自由文本' });
+    foundation.handleDataChange(normalizeOptions(['a']), true);
+    expect(getState()).toEqual({ inputValue: '自由文本', visible: false, focusIndex: -1 });
+  });
+});
+
 describe('handleSelect', () => {
   const option: AutoCompleteOptionItem = { value: 'banana', label: 'banana', disabled: false, raw: 'banana' };
 

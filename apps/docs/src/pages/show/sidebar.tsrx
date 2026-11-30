@@ -3,6 +3,7 @@ import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
 import { BasicSidebarDemo } from '../../demos/show/sidebar/basic.tsrx';
 import { SubComponentsSidebarDemo } from '../../demos/show/sidebar/sub-components.tsrx';
+import { CodeItemComponentDemo } from '../../demos/show/sidebar/code-item-component.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -16,6 +17,7 @@ import { loadDoc } from server;
 const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/show/sidebar/basic.tsrx': BasicSidebarDemo,
     '../../src/demos/show/sidebar/sub-components.tsrx': SubComponentsSidebarDemo,
+    '../../src/demos/show/sidebar/code-item-component.tsrx': CodeItemComponentDemo,
 };
 
 export function SidebarDocPage() @{

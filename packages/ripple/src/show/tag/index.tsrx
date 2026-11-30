@@ -17,7 +17,7 @@ export interface TagProps {
     children?: any;
     /** 标识该标签的 key，`onClose` 回调透传，多标签场景（如 TagGroup）区分是哪一个被关闭。 */
     tagKey?: string | number;
-    size?: TagSize;
+    size?: MaybeTracked<TagSize>;
     color?: TagColor;
     type?: TagType;
     /** 标签外观形状：`square`（默认，方角）或 `circle`（胶囊形，完全圆角）。 */
@@ -48,7 +48,7 @@ export interface TagProps {
 export function Tag({
     children,
     tagKey,
-    size = 'default',
+    size: sizeProp = 'default',
     color = 'grey',
     type = 'light',
     shape = 'square',
@@ -69,6 +69,7 @@ export function Tag({
     class: className,
     'aria-label': ariaLabel,
 }: TagProps) @{
+    const size = track(() => resolveProp(sizeProp));
     const closable = track(() => !!resolveProp(closableProp));
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
@@ -81,7 +82,7 @@ export function Tag({
         [
             'lotus-tag',
             `lotus-tag-${type}`,
-            `lotus-tag-${size}`,
+            `lotus-tag-${size.value}`,
             `lotus-tag-${shape}`,
             color === 'white' && !colorful ? 'lotus-tag-white' : '',
             colorful ? 'lotus-tag-colorful' : '',

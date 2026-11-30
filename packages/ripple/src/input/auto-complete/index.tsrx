@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect } from 'ripple';
 import {
     AutoCompleteFoundation,
@@ -12,10 +13,16 @@ import { Popover } from '../../show/popover/index.tsrx';
 import { Input, type InputSize, type InputValidateStatus } from '../input/index.tsrx';
 import { Spin } from '../../feedback/spin/index.tsrx';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
+import { zhCN } from '@lotus/locale';
+import { LocaleContext } from '../../other/config-provider/locale-context.js';
 
 export type AutoCompleteSize = InputSize;
 export type AutoCompleteValidateStatus = InputValidateStatus;
 export type { AutoCompleteValue, AutoCompleteDataItem };
+
+function getOptionConfig(option: AutoCompleteOptionItem): { class?: string; style?: Record<string, any> } {
+    return typeof option.raw === 'object' && option.raw !== null ? option.raw : {};
+}
 
 export interface AutoCompleteTriggerRenderProps {
     inputValue: AutoCompleteValue;
@@ -29,7 +36,7 @@ export interface AutoCompleteProps {
     defaultValue?: AutoCompleteValue;
     disabled?: MaybeTracked<boolean>;
     placeholder?: string;
-    size?: AutoCompleteSize;
+    size?: MaybeTracked<AutoCompleteSize>;
     validateStatus?: MaybeTracked<AutoCompleteValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
@@ -75,9 +82,9 @@ export interface AutoCompleteProps {
     onKeyDown?: (event: KeyboardEvent) => void;
     'aria-label'?: string;
     'aria-labelledby'?: string;
-    'aria-invalid'?: boolean;
-    'aria-errormessage'?: string;
-    'aria-describedby'?: string;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
     'aria-required'?: boolean;
     style?: Record<string, any>;
     class?: string;
@@ -102,9 +109,9 @@ export function AutoComplete({
     data: dataProp = [],
     value: valueProp,
     defaultValue,
-    disabled: disabledProp = false,
+    disabled: disabledProp,
     placeholder,
-    size = 'default',
+    size: sizeProp,
     validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
@@ -135,8 +142,8 @@ export function AutoComplete({
     onSearch,
     onSelect,
     onClear,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     onDropdownVisibleChange,
     onKeyDown,
     'aria-label': ariaLabel,
@@ -150,10 +157,12 @@ export function AutoComplete({
 }: AutoCompleteProps) @{
     const data = track(() => resolveProp(dataProp));
     const value = track(() => resolveProp(valueProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     const validateStatus = track(() => resolveProp(validateStatusProp));
     const loading = track(() => !!resolveProp(loadingProp));
     const options = track<AutoCompleteOptionItem[]>(() => normalizeOptions(data.value));
+    const localeTracked = LocaleContext.get();
+    const locale = track(() => localeTracked?.value ?? zhCN);
 
     const isControlled = valueProp !== undefined;
     const state = track<AutoCompleteState>({
@@ -184,8 +193,34 @@ export function AutoComplete({
         }
     });
 
+    effect(() => {
+        const nextOptions = options.value;
+        untrack(() => foundation.handleDataChange(nextOptions, defaultActiveFirstOption, renderSelectedItem));
+    });
+
+    // 等候本轮 DOM 更新后只滚动本实例的列表，避免把整个页面一并滚动。
+    effect(() => {
+        const { visible, focusIndex } = state.value;
+        const panel = listNode.value;
+        if (!visible || focusIndex < 0 || focusIndex >= options.value.length || loading.value || !panel) return;
+        const frame = requestAnimationFrame(() => {
+            const list = panel.querySelector<HTMLElement>('.lotus-auto-complete-list');
+            const option = list?.children.item(focusIndex) as HTMLElement | null;
+            if (!list || !option) return;
+            const listRect = list.getBoundingClientRect();
+            const optionRect = option.getBoundingClientRect();
+            const scaleY = list.offsetHeight > 0 ? listRect.height / list.offsetHeight : 1;
+            if (scaleY <= 0) return;
+            if (optionRect.top < listRect.top) list.scrollTop -= (listRect.top - optionRect.top) / scaleY;
+            else if (optionRect.bottom > listRect.bottom) list.scrollTop += (optionRect.bottom - listRect.bottom) / scaleY;
+        });
+        return () => cancelAnimationFrame(frame);
+    });
+
     function handleInputChange(nextValue: string) {
+        const wasVisible = untrack(() => state.value).visible;
         foundation.handleSearch(nextValue, untrack(() => options.value), defaultActiveFirstOption, isControlled, renderSelectedItem);
+        if (!wasVisible) onDropdownVisibleChange?.(true);
         onSearch?.(nextValue);
         onChange?.(nextValue);
     }
@@ -195,6 +230,7 @@ export function AutoComplete({
         const value = foundation.handleSelect(option, index, isControlled, renderSelectedItem);
         onSelect?.(onSelectWithObject ? option : option.value);
         onChange?.(value);
+        onDropdownVisibleChange?.(false);
     }
 
     function handleInputFocus(event: FocusEvent) {
@@ -335,7 +371,13 @@ export function AutoComplete({
                                     <div class="lotus-auto-complete-empty">{emptyContent}</div>
                                 }
                             } @else {
-                                <ul class="lotus-auto-complete-list" role="listbox">
+                                <ul
+                                    class="lotus-auto-complete-list"
+                                    role="listbox"
+                                    aria-label={ariaLabel ? `${ariaLabel} ${locale.value.AutoComplete.optionListLabel}` : locale.value.AutoComplete.optionListLabel}
+                                    tabIndex={0}
+                                    onKeyDown={(event: KeyboardEvent) => { event.stopPropagation(); handleKeyDown(event); }}
+                                >
                                     @for (const option of options.value; index i; key option.value) {
                                         <li
                                             role="option"
@@ -345,7 +387,9 @@ export function AutoComplete({
                                                 'lotus-auto-complete-option',
                                                 i === state.value.focusIndex ? 'lotus-auto-complete-option-focused' : '',
                                                 option.disabled ? 'lotus-auto-complete-option-disabled' : '',
+                                                getOptionConfig(option).class ?? '',
                                             ].filter(Boolean).join(' ')}
+                                            style={getOptionConfig(option).style}
                                             onClick={() => handleOptionSelect(option, i)}
                                             onMouseEnter={() => { if (!option.disabled) untrack(() => { state.value = { ...state.value, focusIndex: i }; }); }}
                                         >
@@ -377,7 +421,7 @@ export function AutoComplete({
                             suffix={suffix}
                             aria-label={ariaLabel}
                             aria-labelledby={ariaLabelledby}
-                            aria-invalid={ariaInvalid !== undefined ? String(ariaInvalid) : undefined}
+                            aria-invalid={ariaInvalid}
                             aria-errormessage={ariaErrormessage}
                             aria-describedby={ariaDescribedby}
                             aria-required={ariaRequired}
@@ -405,7 +449,7 @@ export function AutoComplete({
                 list-style: none;
                 margin: 0;
                 padding: 4px;
-                max-height: 300px;
+                max-height: inherit;
                 overflow-y: auto;
             }
 

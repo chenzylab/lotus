@@ -1,7 +1,7 @@
 import zhCN from './zh-CN.js';
 import enUS from './en-US.js';
 
-export type { LocaleShape, FormLocale, InputLocale, InputNumberLocale, TextAreaLocale, SelectLocale } from './types.js';
+export type { LocaleShape, FormLocale, InputLocale, InputNumberLocale, TextAreaLocale, SelectLocale, AutoCompleteLocale, FeedbackLocale } from './types.js';
 export { zhCN, enUS };
 
 export const locales = {

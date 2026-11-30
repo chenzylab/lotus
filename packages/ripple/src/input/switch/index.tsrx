@@ -19,11 +19,11 @@ export interface SwitchProps {
     'aria-label'?: string;
     'aria-labelledby'?: string;
     /** 关联描述性文本的 id（对齐 Semi）。 */
-    'aria-describedby'?: string;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
     /** 关联校验错误信息的 id（对齐 Semi）。 */
-    'aria-errormessage'?: string;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
     /** 校验失败语义标记（对齐 Semi）。 */
-    'aria-invalid'?: boolean;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
     style?: Record<string, any>;
     class?: string;
 }
@@ -109,9 +109,9 @@ export function Switch({
             aria-checked={displayChecked.value}
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
-            aria-describedby={ariaDescribedBy}
-            aria-errormessage={ariaErrormessage}
-            aria-invalid={ariaInvalid}
+            aria-describedby={resolveProp(ariaDescribedBy)}
+            aria-errormessage={resolveProp(ariaErrormessage)}
+            aria-invalid={resolveProp(ariaInvalid)}
             disabled={disabled.value || loading.value}
             class={classes.value}
             style={style}

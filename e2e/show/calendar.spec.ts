@@ -218,6 +218,19 @@ test.describe('Calendar', () => {
     await expect(calendar).toContainText('自定义渲染');
   });
 
+  for (const mode of ['day', 'week', 'range']) {
+    test(`${mode} 模式：事件定位容器与全部 24 小时刻度等高`, async ({ page }) => {
+      await page.goto('/');
+      const column = page.getByLabel(`${mode} Calendar`, { exact: true }).locator('.lotus-calendar-day-col').first();
+      const cells = column.locator('.lotus-calendar-day-col-cell');
+      await expect(cells).toHaveCount(24);
+      const columnBox = (await column.boundingBox())!;
+      const first = (await cells.first().boundingBox())!;
+      const last = (await cells.last().boundingBox())!;
+      expect(Math.abs(columnBox.height - (last.y + last.height - first.y))).toBeLessThan(1);
+    });
+  }
+
   test('range 模式：区间内事件正确渲染', async ({ page }) => {
     await page.goto('/');
     const calendar = page.getByLabel('range Calendar');

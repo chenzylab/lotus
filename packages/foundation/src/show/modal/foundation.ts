@@ -1,5 +1,8 @@
 import { Foundation, type Adapter } from '../../base/adapter.js';
 
+export { ModalConfirmFoundation } from './confirm.js';
+export type { ModalConfirmState } from './confirm.js';
+
 export type PromiseStatus = 'idle' | 'pending' | 'fulfilled' | 'rejected';
 
 export interface ModalState {

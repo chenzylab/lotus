@@ -11,6 +11,7 @@ import { MoreTypeBreadcrumbDemo } from '../../demos/navigation/breadcrumb/more-t
 import { RenderMoreBreadcrumbDemo } from '../../demos/navigation/breadcrumb/render-more.tsrx';
 import { RouteObjectBreadcrumbDemo } from '../../demos/navigation/breadcrumb/route-object.tsrx';
 import { ActiveIndexBreadcrumbDemo } from '../../demos/navigation/breadcrumb/active-index.tsrx';
+import { BreadcrumbItemConfigDemo } from '../../demos/navigation/breadcrumb/item-config.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -33,6 +34,7 @@ const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/navigation/breadcrumb/render-more.tsrx': RenderMoreBreadcrumbDemo,
     '../../src/demos/navigation/breadcrumb/route-object.tsrx': RouteObjectBreadcrumbDemo,
     '../../src/demos/navigation/breadcrumb/active-index.tsrx': ActiveIndexBreadcrumbDemo,
+    '../../src/demos/navigation/breadcrumb/item-config.tsrx': BreadcrumbItemConfigDemo,
 };
 
 // module server 生成的客户端桥接函数是异步 RPC 调用，loadDoc() 不能当同步值

@@ -2,6 +2,7 @@ import { trackAsync } from 'ripple';
 import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
 import { BasicModalDemo } from '../../demos/show/modal/basic.tsrx';
+import { ImperativeModalDemo } from '../../demos/show/modal/imperative.tsrx';
 import { CustomFooterModalDemo } from '../../demos/show/modal/custom-footer.tsrx';
 import { IconFooterFillModalDemo } from '../../demos/show/modal/icon-footer-fill.tsrx';
 import { MotionKeepDomModalDemo } from '../../demos/show/modal/motion-keep-dom.tsrx';
@@ -18,6 +19,7 @@ module server {
 import { loadDoc } from server;
 
 const DEMO_COMPONENTS: Record<string, any> = {
+    '../../src/demos/show/modal/imperative.tsrx': ImperativeModalDemo,
     '../../src/demos/show/modal/basic.tsrx': BasicModalDemo,
     '../../src/demos/show/modal/custom-footer.tsrx': CustomFooterModalDemo,
     '../../src/demos/show/modal/icon-footer-fill.tsrx': IconFooterFillModalDemo,
@@ -42,8 +44,9 @@ export function ModalDocPage() @{
                     @if (fragment.type === 'html') {
                         <div class="lotus-docs-markdown" innerHTML={fragment.html} />
                     } @else {
+                        const Demo = DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo;
                         <DocDemoCard highlightedSource={fragment.highlightedSource}>
-                            <{DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo} />
+                            <Demo />
                         </DocDemoCard>
                     }
                 }

@@ -70,28 +70,29 @@ export class TreeFoundation extends Foundation<TreeState> {
     return next;
   }
 
-  handleSelect(key: string): string | null {
-    const { selectedKey } = this.getState();
-    const next = selectedKey === key ? null : key;
-    this.setState({ selectedKey: next });
-    return next;
+  /** 受控模式只返回候选值，外部回写前不提交状态。重复选择保留当前节点。 */
+  handleSelect(key: string, updateState = true): string {
+    if (updateState && this.getState().selectedKey !== key) this.setState({ selectedKey: key });
+    return key;
   }
 
   /** related 模式：三态级联。unRelated 模式：纯粹的 Set 增删，互不联动。
    * disabledKeys 非空时按 Semi disableStrictly 语义：级联范围排除
-   * disabled 节点（它们的选中状态独立于父节点操作）。 */
+   * disabled 节点（它们的选中状态独立于父节点操作）。
+   * updateState=false 时返回候选集合，保持当前选中集合不变。 */
   handleCheck(
     key: string,
     entities: KeyEntities,
     checkRelation: TreeCheckRelation = 'related',
     disabledKeys?: Set<string>,
+    updateState = true,
   ): { checkedKeys: Set<string>; halfCheckedKeys: Set<string> } {
     if (checkRelation === 'unRelated') {
       const { independentCheckedKeys } = this.getState();
       const next = new Set(independentCheckedKeys);
       if (next.has(key)) next.delete(key);
       else next.add(key);
-      this.setState({ independentCheckedKeys: next });
+      if (updateState) this.setState({ independentCheckedKeys: next });
       return { checkedKeys: next, halfCheckedKeys: new Set() };
     }
 
@@ -100,19 +101,19 @@ export class TreeFoundation extends Foundation<TreeState> {
     const result = isChecked
       ? calcCheckedKeysForUnchecked(key, entities, checkedKeys, halfCheckedKeys, disabledKeys)
       : calcCheckedKeysForChecked(key, entities, checkedKeys, halfCheckedKeys, disabledKeys);
-    this.setState(result);
+    if (updateState) this.setState(result);
     return result;
   }
 
   /** 受控 value（多选）变化时全量重算内部选中态。unRelated 模式下 value
    * 本身就是独立 key 列表，不需要三态重算，直接替换。 */
-  syncCheckedKeysFromValue(keys: string[], entities: KeyEntities, checkRelation: TreeCheckRelation = 'related'): void {
+  syncCheckedKeysFromValue(keys: string[], entities: KeyEntities, checkRelation: TreeCheckRelation = 'related', disabledKeys?: Set<string>): void {
     if (checkRelation === 'unRelated') {
       this.setState({ independentCheckedKeys: new Set(keys.filter((k) => entities[k])) });
       return;
     }
     const validKeys = keys.filter((k) => entities[k]);
-    this.setState(calcCheckedKeys(validKeys, entities));
+    this.setState(calcCheckedKeys(validKeys, entities, disabledKeys));
   }
 
   /** 三态级联算出的内部 checkedKeys 折叠成对外暴露的 value key 列表

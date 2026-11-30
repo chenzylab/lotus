@@ -65,14 +65,15 @@ export class BreadcrumbFoundation extends Foundation<BreadcrumbState> {
    * 详见 specs/cross-cutting/foundation-adapter-pattern.md 踩坑记录）。
    */
   /** `activeIndex` 未传时按 Semi 默认语义——最后一项视为"当前页"
-   * （`aria-current="page"` + 高亮样式）；传入后改为该显式索引。 */
+   * （`aria-current="page"` + 高亮样式）；传入后改为该显式索引。
+   * isLast 始终标记物理末项，分隔符不能跟随当前页位置改变。 */
   static buildDisplayItems(
     routes: NormalizedRoute[],
     collapsedRange: [number, number] | null,
     restRoutes: NormalizedRoute[],
     activeIndex?: number,
-  ): Array<{ type: 'route'; route: NormalizedRoute; index: number; isLast: boolean } | { type: 'more'; restRoutes: NormalizedRoute[] }> {
-    const items: Array<{ type: 'route'; route: NormalizedRoute; index: number; isLast: boolean } | { type: 'more'; restRoutes: NormalizedRoute[] }> = [];
+  ): Array<{ type: 'route'; route: NormalizedRoute; index: number; isActive: boolean; isLast: boolean } | { type: 'more'; restRoutes: NormalizedRoute[] }> {
+    const items: Array<{ type: 'route'; route: NormalizedRoute; index: number; isActive: boolean; isLast: boolean } | { type: 'more'; restRoutes: NormalizedRoute[] }> = [];
     const activeAt = activeIndex ?? routes.length - 1;
     routes.forEach((route, index) => {
       if (collapsedRange && index === collapsedRange[0]) {
@@ -81,7 +82,7 @@ export class BreadcrumbFoundation extends Foundation<BreadcrumbState> {
       if (collapsedRange && index >= collapsedRange[0] && index <= collapsedRange[1]) {
         return;
       }
-      items.push({ type: 'route', route, index, isLast: index === activeAt });
+      items.push({ type: 'route', route, index, isActive: index === activeAt, isLast: index === routes.length - 1 });
     });
     return items;
   }

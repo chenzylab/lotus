@@ -26,7 +26,7 @@ export interface ResolvedStep extends StepItemInput {
  * 先例的设计取舍），Steps 采用 items 数组 + 该函数统一计算的模式，而非
  * children 组合。纯函数、无框架依赖，可完全脱离渲染单测。
  */
-export function resolveSteps(items: StepItemInput[], current: number, status: StepStatus, initial: number): ResolvedStep[] {
+export function resolveSteps<T extends StepItemInput>(items: T[], current: number, status: StepStatus, initial: number): (T & ResolvedStep)[] {
   return items.map((item, index) => {
     const stepNumber = initial + index;
     const active = stepNumber === current;

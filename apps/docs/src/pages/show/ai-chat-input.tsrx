@@ -3,6 +3,7 @@ import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
 import { BasicAiChatInputDemo } from '../../demos/show/ai-chat-input/basic.tsrx';
 import { SkillsAiChatInputDemo } from '../../demos/show/ai-chat-input/skills.tsrx';
+import { ConfigureComponentsDemo } from '../../demos/show/ai-chat-input/configure-components.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -16,6 +17,7 @@ import { loadDoc } from server;
 const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/show/ai-chat-input/basic.tsrx': BasicAiChatInputDemo,
     '../../src/demos/show/ai-chat-input/skills.tsrx': SkillsAiChatInputDemo,
+    '../../src/demos/show/ai-chat-input/configure-components.tsrx': ConfigureComponentsDemo,
 };
 
 export function AiChatInputDocPage() @{

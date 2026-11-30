@@ -12,7 +12,7 @@ export function IconRadio(props: { class?: IconMaybeTracked<string>; style?: Ico
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <circle cx="12" cy="12" r="5" fill="currentColor"/>

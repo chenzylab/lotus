@@ -1,4 +1,4 @@
-import { nextAiMessageId, type AiChatMessage, type AiContentItem, type AiMessageStatus } from './message.js';
+import { nextAiMessageId, type AiChatMessage, type AiContentItem, type AiMessageStatus, type AiAnnotation } from './message.js';
 
 /**
  * 非流式数据适配器：把 OpenAI Response API / Chat Completion API 的原始响应
@@ -12,7 +12,7 @@ export interface OpenAiResponseOutputItem {
   type: string;
   role?: string;
   status?: string;
-  content?: Array<{ type: string; text?: string; [x: string]: unknown }>;
+  content?: Array<{ type: string; text?: string; annotations?: AiAnnotation[]; [x: string]: unknown }>;
   summary?: Array<{ type: string; text?: string }>;
   call_id?: string;
   name?: string;
@@ -74,7 +74,7 @@ function outputItemToContentItems(item: OpenAiResponseOutputItem): AiContentItem
   if (item.type === 'message' && item.content) {
     return item.content
       .filter((c) => c.type === 'output_text' || c.type === 'text')
-      .map((c) => ({ type: 'output_text' as const, text: (c.text as string) ?? '' }));
+      .map((c) => ({ type: 'output_text' as const, text: c.text ?? '', ...(c.annotations ? { annotations: c.annotations } : {}) }));
   }
   return [];
 }

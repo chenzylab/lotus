@@ -4,6 +4,7 @@ import { calcFloatingStyle, calcTransformOrigin, type FloatingPosition, type Flo
 import { getFocusableElements, resolveTabWrapTarget } from '@lotus/foundation/base/focus-trap';
 import { ConfigContext } from '../../other/config-provider/config-context.js';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
+import { followFloatingPosition } from '../../_shared/floating-follow.js';
 
 export type { FloatingPosition } from '@lotus/foundation/base/floating-position';
 
@@ -188,13 +189,13 @@ export function Tooltip({
         }
     });
 
-    // 浮层可见时，测量触发元素与浮层自身尺寸，计算定位样式；随 displayVisible/position 变化重新计算。
+    // 仅在可见期间测量并跟随相关滚动与窗口变化；隐藏/卸载时清理监听和待执行帧。
     effect(() => {
         if (!mounted.value) {
             floatingStyle.value = null;
             return;
         }
-        if (!displayVisible.value) return;
+        if (!displayVisible.value || content == null) return;
         const trigger = triggerNode.value;
         if (!trigger) return;
         // rePosKey 只用来让 effect 重新执行
@@ -222,13 +223,10 @@ export function Tooltip({
         // ref 在浮层卸载后仍指向旧节点，只认仍在文档中的节点
         const floating = current && current.isConnected ? current : null;
         place(floating);
-        // 浮层刚挂载时还拿不到尺寸，溢出判断不生效；等挂载后用真实尺寸再算一次
-        if (!floating && autoAdjustOverflow) {
-            requestAnimationFrame(() => {
-                const node = untrack(() => floatingNode.value);
-                if (node && node.isConnected && untrack(() => displayVisible.value)) place(node);
-            });
-        }
+        return followFloatingPosition(trigger, () => {
+            const node = untrack(() => floatingNode.value);
+            if (trigger.isConnected && node?.isConnected && untrack(() => displayVisible.value)) place(node);
+        });
     });
 
     // 对齐 Semi Tooltip 的 cloneElement：aria-describedby 挂在真实触发元素上（读屏聚焦的是它而非包裹 span）；
@@ -433,9 +431,9 @@ export function Tooltip({
                     onKeyDown={handleKeyDown}
                     onClick={handleContentClick}
                 >
-                    @if (showArrow === true) {
+                    @if (showArrow === true && !(floatingStyle.value?.position ?? position).endsWith('Over')) {
                         <div class="lotus-tooltip-arrow" />
-                    } @else if (showArrow) {
+                    } @else if (showArrow && !(floatingStyle.value?.position ?? position).endsWith('Over')) {
                         <div class="lotus-tooltip-arrow-custom">{showArrow}</div>
                     }
                     <div class="lotus-tooltip-content">{content}</div>

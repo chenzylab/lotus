@@ -1,3 +1,4 @@
+import { InputGroupDemo } from '../../demos/input/input/input-group.tsrx';
 import { trackAsync } from 'ripple';
 import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
@@ -24,6 +25,7 @@ module server {
 import { loadDoc } from server;
 
 const DEMO_COMPONENTS: Record<string, any> = {
+    '../../src/demos/input/input/input-group.tsrx': InputGroupDemo,
     '../../src/demos/input/input/basic.tsrx': InputBasicDemo,
     '../../src/demos/input/input/size.tsrx': InputSizeDemo,
     '../../src/demos/input/input/disabled.tsrx': InputDisabledDemo,

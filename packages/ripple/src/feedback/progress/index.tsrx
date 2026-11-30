@@ -36,7 +36,7 @@ export interface ProgressProps {
     style?: Record<string, any>;
     class?: string;
     id?: string;
-    'aria-label'?: string;
+    'aria-label'?: MaybeTracked<string>;
     'aria-labelledby'?: string;
     /** 显式覆盖 aria-valuetext；不传时若 `format` 返回字符串/数字会自动同步。 */
     'aria-valuetext'?: string;
@@ -129,7 +129,7 @@ export function Progress({
                 aria-valuemax={100}
                 aria-valuenow={ariaValueNow.value}
                 aria-valuetext={ariaValueText.value}
-                aria-label={ariaLabel}
+                aria-label={resolveProp(ariaLabel)}
                 aria-labelledby={ariaLabelledBy}
             >
                 <div class="lotus-progress-track" style={orbitStroke ? { backgroundColor: orbitStroke } : {}} aria-hidden={true}>
@@ -156,7 +156,7 @@ export function Progress({
                 aria-valuemax={100}
                 aria-valuenow={ariaValueNow.value}
                 aria-valuetext={ariaValueText.value}
-                aria-label={ariaLabel}
+                aria-label={resolveProp(ariaLabel)}
                 aria-labelledby={ariaLabelledBy}
             >
                 <svg class="lotus-progress-circle-ring" height={resolvedWidth} width={resolvedWidth} aria-hidden={true}>

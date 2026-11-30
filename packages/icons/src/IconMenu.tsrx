@@ -12,7 +12,7 @@ export function IconMenu(props: { class?: IconMaybeTracked<string>; style?: Icon
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <g fill="currentColor" opacity=".99"><path d="M2 19.5A1.5 1.5 0 0 1 3.5 18h17a1.5 1.5 0 0 1 0 3h-17A1.5 1.5 0 0 1 2 19.5M2 12a1.5 1.5 0 0 1 1.5-1.5h17a1.5 1.5 0 0 1 0 3h-17A1.5 1.5 0 0 1 2 12M2 4.5A1.5 1.5 0 0 1 3.5 3h17a1.5 1.5 0 0 1 0 3h-17A1.5 1.5 0 0 1 2 4.5"/></g>

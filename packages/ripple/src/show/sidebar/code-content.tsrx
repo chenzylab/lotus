@@ -3,7 +3,7 @@ import { resolveCodeItemViewer, type CodeItem } from '@lotus/foundation/show/sid
 import { Collapse } from '../collapse/index.tsrx';
 import { CollapsePanel } from '../collapse/panel.tsrx';
 import { CodeHighlight } from '../code-highlight/index.tsrx';
-import { JsonViewer } from '../json-viewer/index.tsrx';
+import { JsonViewer, type JsonViewerProps } from '../json-viewer/index.tsrx';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
 export type { CodeItem };
@@ -20,7 +20,7 @@ export interface CodeContentProps {
 export interface CodeItemViewProps {
     item: MaybeTracked<CodeItem>;
     /** 透传给 JsonViewer 的额外配置（如 Sidebar 详情视图的 height: '100%'），优先级低于 item.jsonViewerProps。 */
-    jsonViewerProps?: Record<string, any>;
+    jsonViewerProps?: Partial<JsonViewerProps>;
 }
 
 /**

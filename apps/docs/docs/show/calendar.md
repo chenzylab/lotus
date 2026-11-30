@@ -37,6 +37,14 @@ import { Calendar } from '@lotus/ripple';
 
 任意区间视图，通过 `range: [Date, Date]` 指定起止日期（含端点），渲染跨越对应天数的时间网格——是 day/week 的泛化版本，三者共用同一套逐日列渲染逻辑，只是天数和起点不同。
 
+事件只传一个时间端点时，会在已有端点当天补全：缺 `end` 默认从 `start` 增加一小时，越过日界时截到当天 `23:59:59.999`；缺 `start` 默认从 `end` 减少一小时，越到前一天时截到当天 `00:00:00.000`。两个端点均显式提供时保留原区间，支持跨日事件。
+
+以下示例初始的“日末事件”只传 `2026-01-01 23:30` 的 start，“日初事件”只传同日 `00:30` 的 end，不会自动出现在相邻日期；“显式跨日对照”则仍会拆到两天。可切换显式补齐/自动补全，并查看日初、日末的实际位置。
+
+```tsrx demo
+../../src/demos/show/calendar/day-boundary.tsrx
+```
+
 ## API 参考
 
 | 属性 | 说明 | 类型 | 默认值 |
@@ -64,7 +72,7 @@ import { Calendar } from '@lotus/ripple';
 | onClose | 月视图"+N 更多"弹出的事件详情卡片关闭时的回调 | `(event: MouseEvent) => void` | - |
 | onMoreClick | 月视图某天事件数超过可见行数、点击"+N 更多"时的回调 | `(event: MouseEvent, date: Date, remaining: number) => void` | - |
 
-`CalendarEvent` 结构：`{ key, start, end, allDay?, children? }`。
+`CalendarEvent` 结构：`{ key, start?, end?, allDay?, children?, ... }`。仅一个端点缺失时按上述同日规则补全，不修改输入对象或 Date；两个端点均缺失仍沿用 lotus 既有的“当前时刻起一小时”回退，不等同于上游忽略该事件的行为。
 
 ### 月视图 itemLimit（事件超出可见行数自动聚合）
 

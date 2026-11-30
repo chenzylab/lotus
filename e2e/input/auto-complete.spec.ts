@@ -129,8 +129,8 @@ test.describe('AutoComplete', () => {
     const panel = page.locator('.lotus-auto-complete-panel');
     const root = page.locator('.lotus-auto-complete').filter({ has: input });
     const rootBox = await root.boundingBox();
-    const panelBox = await panel.boundingBox();
-    expect(panelBox!.width).toBeCloseTo(rootBox!.width, 0);
+    // Popover 默认入场动画包含 scale；保留原精度，等待实际宽度稳定。
+    await expect.poll(async () => (await panel.boundingBox())?.width ?? 0).toBeCloseTo(rootBox!.width, 0);
 
     await panel.locator('.lotus-auto-complete-option').first().click();
     await expect(input).toHaveValue('已选：北京');

@@ -1,4 +1,4 @@
-import { track, untrack, effect, type Tracked } from 'ripple';
+import { track, untrack, effect } from 'ripple';
 import { formatFileSize,
     UploadFoundation,
     isImageFile,
@@ -245,41 +245,32 @@ function xhrUpload(args: CustomRequestArgs, locale: import('@lotus/locale').Loca
     xhr.send(formData);
 }
 
-interface FileCardProps {
-    /** 必须传 `Tracked<FileItem>` 容器本身而非解出的静态对象——`FileCard` 是
-     * `@for` 循环渲染的长期挂载实例（keyed by `item.uid`），上传进度/状态
-     * 变化时父组件用新的 `item` 对象替换旧的（不可变更新模式），若这里传
-     * 普通 `FileItem` 值，已挂载的 `FileCard` 实例收不到后续进度/状态更新
-     * （同 `feedback_ripple_tracked_prop_must_pass_container` 记录的通用
-     * 陷阱：TreeSelect/Select/Cascader 的 checked 状态与此同源）。 */
-    item: Tracked<FileItem>;
-    index: number;
-    listType: ListType;
-    showRetry: boolean;
-    showReplace: boolean;
-    showTooltip: boolean;
-    showPicInfo: boolean;
+export interface UploadFileCardProps {
+    item: MaybeTracked<FileItem>;
+    index?: MaybeTracked<number>;
+    listType?: MaybeTracked<ListType>;
+    showRetry?: MaybeTracked<boolean>;
+    showReplace?: MaybeTracked<boolean>;
+    showTooltip?: MaybeTracked<boolean>;
+    showPicInfo?: MaybeTracked<boolean>;
     picWidth?: string | number;
     picHeight?: string | number;
-    itemStyle?: Record<string, any>;
-    hotSpotLocation: 'start' | 'end';
-    disabled: MaybeTracked<boolean>;
-    renderFileItem?: (props: RenderFileItemProps) => any;
-    previewFile?: (props: RenderFileItemProps) => any;
-    /** picture 类型下替换缩略图区域（对齐 Semi renderThumbnail）。 */
-    renderThumbnail?: (props: RenderFileItemProps) => any;
-    /** picture 类型下替换预览图标（success 状态且非 replace 模式时展示，对齐 Semi renderPicPreviewIcon）。 */
-    renderPicPreviewIcon?: (props: RenderFileItemProps) => any;
-    /** picture 类型下替换关闭按钮（对齐 Semi renderPicClose）。 */
-    renderPicClose?: (props: RenderPicCloseProps) => any;
-    /** picture 类型下替换角标信息，默认展示 index+1 编号（对齐 Semi renderPicInfo）。 */
-    renderPicInfo?: (props: RenderFileItemProps) => any;
-    /** list 类型下替换默认的移除按钮操作区（对齐 Semi renderFileOperation）。 */
-    renderFileOperation?: (props: RenderFileItemProps) => any;
-    onRemove: (item: FileItem) => void;
-    onRetryClick: (item: FileItem) => void;
-    onReplaceClick: (item: FileItem) => void;
-    onPreviewClick: (item: FileItem) => void;
+    style?: Record<string, any>;
+    class?: string;
+    hotSpotLocation?: 'start' | 'end';
+    disabled?: MaybeTracked<boolean>;
+    renderFileItem?: UploadProps['renderFileItem'];
+    previewFile?: UploadProps['previewFile'];
+    renderThumbnail?: UploadProps['renderThumbnail'];
+    renderPicPreviewIcon?: UploadProps['renderPicPreviewIcon'];
+    renderPicClose?: UploadProps['renderPicClose'];
+    renderPicInfo?: UploadProps['renderPicInfo'];
+    renderFileOperation?: UploadProps['renderFileOperation'];
+    onRemove?: (item: FileItem) => void;
+    onRetry?: (item: FileItem) => void;
+    onReplace?: (item: FileItem) => void;
+    onPreviewClick?: (item: FileItem) => void;
+    role?: 'group' | 'listitem';
 }
 
 function toRenderFileItemProps(item: FileItem, index: number, handlers: {
@@ -310,65 +301,99 @@ function statusLabel(status: FileItem['status'], locale: import('@lotus/locale')
     return locale.Upload.statusWaiting;
 }
 
-function FileCard({
-    item, index, listType, showRetry, showReplace, showTooltip, showPicInfo, picWidth, picHeight, itemStyle,
-    hotSpotLocation, disabled, renderFileItem, previewFile, renderThumbnail, renderPicPreviewIcon, renderPicClose,
-    renderPicInfo, renderFileOperation, onRemove, onRetryClick, onReplaceClick, onPreviewClick,
-}: FileCardProps) @{
+export function UploadFileCard({
+    item: itemProp, index: indexProp = 0, listType: listTypeProp = 'list',
+    showRetry: retryProp = false, showReplace: replaceProp = false,
+    showTooltip: tooltipProp = true, showPicInfo: infoProp = false,
+    picWidth, picHeight, style: itemStyle, class: className,
+    hotSpotLocation = 'end', disabled: disabledProp = false,
+    renderFileItem, previewFile, renderThumbnail, renderPicPreviewIcon, renderPicClose,
+    renderPicInfo, renderFileOperation, onRemove, onRetry, onReplace, onPreviewClick,
+    role = 'group',
+}: UploadFileCardProps) @{
+    const item = track(() => resolveProp(itemProp));
+    const index = track(() => resolveProp(indexProp));
+    const listType = track(() => resolveProp(listTypeProp));
+    const showRetry = track(() => !!resolveProp(retryProp));
+    const showReplace = track(() => !!resolveProp(replaceProp));
+    const showTooltip = track(() => !!resolveProp(tooltipProp));
+    const showPicInfo = track(() => !!resolveProp(infoProp));
+    const disabled = track(() => !!resolveProp(disabledProp));
+    const previewUrl = track('');
+    const imageFailed = track(false);
+    const sourceFile = track(() => isImageFile(item.value) ? item.value.fileInstance : undefined);
+    const sourceUrl = track(() => item.value.url);
+    effect(() => {
+        const file = sourceFile.value;
+        const url = sourceUrl.value;
+        const local = !url && file ? URL.createObjectURL(file) : '';
+        previewUrl.value = url || local;
+        imageFailed.value = false;
+        return () => { if (local) URL.revokeObjectURL(local); };
+    });
+    function remove() { if (!disabled.value) onRemove?.(item.value); }
+    function retry() { if (!disabled.value) onRetry?.(item.value); }
+    function replace() { if (!disabled.value) onReplace?.(item.value); }
+    function preview() { if (!disabled.value) onPreviewClick?.(item.value); }
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
 
-    const renderProps = track<RenderFileItemProps>(() => toRenderFileItemProps(item.value, index, {
-        onRemove: () => onRemove(item.value),
-        onRetry: () => onRetryClick(item.value),
-        onReplace: () => onReplaceClick(item.value),
-        onPreviewClick: () => onPreviewClick(item.value),
+    const renderProps = track<RenderFileItemProps>(() => toRenderFileItemProps(item.value, index.value, {
+        onRemove: remove,
+        onRetry: retry,
+        onReplace: replace,
+        onPreviewClick: preview,
     }));
 
     <>
-    @if (renderFileItem) {
-        <div class="lotus-upload-file-card-custom" role="listitem" style={itemStyle}>
+    @if (listType.value === 'none') {
+        <span hidden />
+    } @else if (renderFileItem) {
+        <div class={['lotus-upload-file-card-custom', className ?? ''].join(' ')} role={role} style={itemStyle}>
             <span style="display:contents">{renderFileItem(renderProps.value)}</span>
         </div>
     } @else {
     <div
-        class={['lotus-upload-file-card', `lotus-upload-file-card-${listType}`, `lotus-upload-file-card-${item.value.status}`].join(' ')}
-        role="listitem"
+        class={['lotus-upload-file-card', `lotus-upload-file-card-${listType.value}`, `lotus-upload-file-card-${item.value.status}`, className ?? ''].join(' ')}
+        role={role}
         style={{ ...(picWidth !== undefined ? { width: typeof picWidth === 'number' ? `${picWidth}px` : picWidth } : {}), ...itemStyle }}
     >
-        <div
+        <button
+            type="button"
+            disabled={disabled.value}
+            aria-label={item.value.name}
             class="lotus-upload-file-thumbnail"
             style={picHeight !== undefined ? { height: typeof picHeight === 'number' ? `${picHeight}px` : picHeight } : undefined}
-            title={showTooltip ? item.value.name : undefined}
-            onClick={() => onPreviewClick(item.value)}
+            title={showTooltip.value ? item.value.name : undefined}
+            onClick={preview}
         >
             <>
             @if (renderThumbnail) {
                 <span style="display:contents">{renderThumbnail(renderProps.value)}</span>
             } @else if (previewFile) {
                 <span class="lotus-upload-preview-slot" style="display:contents">{previewFile(renderProps.value)}</span>
-            } @else if (isImageFile(item.value) && item.value.fileInstance) {
+            } @else if (isImageFile(item.value) && previewUrl.value && !imageFailed.value) {
                 <img
                     class="lotus-upload-file-thumbnail-img"
-                    src={URL.createObjectURL(item.value.fileInstance)}
+                    src={previewUrl.value}
                     alt={item.value.name}
-                    onError={(e: Event) => { (e.target as HTMLImageElement).style.display = 'none'; }}
+                    onError={() => { imageFailed.value = true; }}
                 />
             } @else if (item.value.status === 'uploadFail' || item.value.status === 'validateFail') {
                 <IconUploadError />
             } @else {
                 <IconFile />
             }
-            @if (listType === 'picture' && renderPicPreviewIcon && item.value.status === 'success' && !showReplace) {
+            @if (listType.value === 'picture' && renderPicPreviewIcon && item.value.status === 'success' && !showReplace.value) {
                 <span class="lotus-upload-picture-preview-icon" style="display:contents">{renderPicPreviewIcon(renderProps.value)}</span>
             }
             </>
-        </div>
+        </button>
         <div class="lotus-upload-file-info">
-            <div class="lotus-upload-file-name" title={showTooltip ? item.value.name : undefined}>{item.value.name}</div>
-            @if (listType === 'picture' && showPicInfo && renderPicInfo) {
+            <div class="lotus-upload-file-name" title={showTooltip.value ? item.value.name : undefined}>{item.value.name}</div>
+            @if (listType.value === 'picture' && showPicInfo.value && renderPicInfo) {
                 <span style="display:contents">{renderPicInfo(renderProps.value)}</span>
-            } @else if (listType !== 'picture' || showPicInfo) {
+            } @else if (listType.value !== 'picture' || showPicInfo.value) {
                 <div class="lotus-upload-file-meta">
                     <span class="lotus-upload-file-size">{formatFileSize(item.value.size)}</span>
                     @if (item.value.status === 'uploadFail' || item.value.status === 'validateFail') {
@@ -379,38 +404,38 @@ function FileCard({
             @if (item.value.status === 'uploading') {
                 <Progress
                     percent={track(() => item.value.percent)}
-                    type={listType === 'picture' ? 'circle' : 'line'}
+                    type={listType.value === 'picture' ? 'circle' : 'line'}
                     size="small"
-                    aria-label={locale.value.Upload.progress(item.value.name)}
+                    aria-label={track(() => locale.value.Upload.progress(item.value.name))}
                 />
             }
         </div>
         <div class={['lotus-upload-file-actions', `lotus-upload-file-actions-${hotSpotLocation}`].join(' ')}>
-            @if (showRetry && item.value.status === 'uploadFail') {
+            @if (showRetry.value && item.value.status === 'uploadFail') {
                 <IconButton
                     icon={<IconRefresh />}
                     theme="borderless"
                     type="tertiary"
                     size="small"
                     disabled={disabled}
-                    aria-label={locale.value.Upload.retry(item.value.name)}
-                    onClick={() => onRetryClick(item.value)}
+                    aria-label={track(() => locale.value.Upload.retry(item.value.name))}
+                    onClick={retry}
                 />
             }
-            @if (showReplace) {
+            @if (showReplace.value) {
                 <IconButton
                     icon={<IconUpload />}
                     theme="borderless"
                     type="tertiary"
                     size="small"
                     disabled={disabled}
-                    aria-label={locale.value.Upload.replace(item.value.name)}
-                    onClick={() => onReplaceClick(item.value)}
+                    aria-label={track(() => locale.value.Upload.replace(item.value.name))}
+                    onClick={replace}
                 />
             }
-            @if (listType === 'picture' && renderPicClose) {
-                <span style="display:contents">{renderPicClose({ className: 'lotus-upload-file-close-custom', remove: () => onRemove(item.value) })}</span>
-            } @else if (listType !== 'picture' && renderFileOperation) {
+            @if (listType.value === 'picture' && renderPicClose) {
+                <span style="display:contents">{renderPicClose({ className: 'lotus-upload-file-close-custom', remove })}</span>
+            } @else if (listType.value !== 'picture' && renderFileOperation) {
                 <span style="display:contents">{renderFileOperation(renderProps.value)}</span>
             } @else {
                 <IconButton
@@ -419,8 +444,8 @@ function FileCard({
                     type="tertiary"
                     size="small"
                     disabled={disabled}
-                    aria-label={locale.value.Upload.remove(item.value.name)}
-                    onClick={() => onRemove(item.value)}
+                    aria-label={track(() => locale.value.Upload.remove(item.value.name))}
+                    onClick={remove}
                 />
             }
         </div>
@@ -431,31 +456,40 @@ function FileCard({
         .lotus-upload-file-card {
             display: flex;
             align-items: center;
-            gap: 8px;
-            padding: 8px;
+            gap: var(--lotus-spacing-tight);
+            padding: var(--lotus-spacing-tight);
             border: 1px solid var(--lotus-color-border);
-            border-radius: var(--lotus-border-radius-small, 4px);
+            border-radius: var(--lotus-border-radius-small);
             background: var(--lotus-color-bg-1);
         }
 
         .lotus-upload-file-card-uploadFail,
         .lotus-upload-file-card-validateFail {
-            border-color: var(--lotus-color-danger, #d94711);
+            border-color: var(--lotus-color-danger);
         }
 
         .lotus-upload-file-thumbnail {
-            width: 32px;
-            height: 32px;
+            padding: 0;
+            border: 0;
+            cursor: pointer;
+            font: inherit;
+            width: var(--lotus-height-control-default);
+            height: var(--lotus-height-control-default);
             flex-shrink: 0;
             display: flex;
             align-items: center;
             justify-content: center;
             overflow: hidden;
-            border-radius: var(--lotus-border-radius-small, 4px);
+            border-radius: var(--lotus-border-radius-small);
             background: var(--lotus-color-fill-0);
             color: var(--lotus-color-text-2);
         }
 
+        .lotus-upload-file-thumbnail:focus-visible {
+            outline: 2px solid var(--lotus-color-primary);
+            outline-offset: 2px;
+        }
+        .lotus-upload-file-thumbnail:disabled { cursor: not-allowed; }
         .lotus-upload-file-thumbnail-img {
             width: 100%;
             height: 100%;
@@ -477,19 +511,19 @@ function FileCard({
 
         .lotus-upload-file-meta {
             display: flex;
-            gap: 8px;
-            font-size: var(--lotus-font-caption-size);
+            gap: var(--lotus-spacing-tight);
+            font-size: var(--lotus-font-label-size);
             color: var(--lotus-color-text-2);
         }
 
         .lotus-upload-file-error-msg {
-            color: var(--lotus-color-danger, #d94711);
+            color: var(--lotus-color-danger);
         }
 
         .lotus-upload-file-actions {
             display: flex;
             align-items: center;
-            gap: 2px;
+            gap: var(--lotus-spacing-super-tight);
             flex-shrink: 0;
         }
 
@@ -503,12 +537,12 @@ function FileCard({
 
         .lotus-upload-file-card-picture {
             flex-direction: column;
-            width: 96px;
+            width: calc(var(--lotus-spacing-loose) * 4);
         }
 
         .lotus-upload-file-card-picture .lotus-upload-file-thumbnail {
             width: 100%;
-            height: 64px;
+            height: calc(var(--lotus-height-control-default) * 2);
         }
     </style>
     </>
@@ -1104,9 +1138,10 @@ export function Upload({
                 </div>
                 <div class={['lotus-upload-file-list', `lotus-upload-file-list-${listType}`].join(' ')} role="list" aria-label={locale.value.Upload.fileListLabel}>
                     @for (const item of state.value.fileList; index fi; key item.uid) {
-                        <FileCard
+                        <UploadFileCard
+                            role="listitem"
                             item={track(() => item)}
-                            index={fi}
+                            index={track(() => fi)}
                             listType={listType}
                             showRetry={showRetry}
                             showReplace={showReplace}
@@ -1114,7 +1149,7 @@ export function Upload({
                             showPicInfo={showPicInfo}
                             picWidth={picWidth}
                             picHeight={picHeight}
-                            itemStyle={itemStyle}
+                            style={itemStyle}
                             hotSpotLocation={hotSpotLocation}
                             disabled={disabled}
                             renderFileItem={renderFileItem}
@@ -1125,8 +1160,8 @@ export function Upload({
                             renderPicInfo={renderPicInfo}
                             renderFileOperation={renderFileOperation}
                             onRemove={handleRemove}
-                            onRetryClick={handleRetryClick}
-                            onReplaceClick={handleReplaceClick}
+                            onRetry={handleRetryClick}
+                            onReplace={handleReplaceClick}
                             onPreviewClick={handlePreviewClick}
                         />
                     }
@@ -1182,7 +1217,7 @@ export function Upload({
             }
 
             .lotus-upload-prompt {
-                font-size: var(--lotus-font-caption-size);
+                font-size: var(--lotus-font-label-size);
                 color: var(--lotus-color-text-2);
             }
 
@@ -1192,7 +1227,7 @@ export function Upload({
             }
 
             .lotus-upload-validate-message {
-                font-size: var(--lotus-font-caption-size);
+                font-size: var(--lotus-font-label-size);
                 color: var(--lotus-color-danger, #d94711);
             }
 
@@ -1203,7 +1238,7 @@ export function Upload({
             }
 
             .lotus-upload-file-list-title {
-                font-size: var(--lotus-font-caption-size);
+                font-size: var(--lotus-font-label-size);
                 color: var(--lotus-color-text-2);
             }
 
@@ -1264,7 +1299,7 @@ export function Upload({
             }
 
             .lotus-upload-drag-sub-text {
-                font-size: var(--lotus-font-caption-size);
+                font-size: var(--lotus-font-label-size);
                 color: var(--lotus-color-text-2);
             }
 

@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect } from 'ripple';
 import {
     TimePickerFoundation,
@@ -45,7 +46,7 @@ export interface TimePickerProps {
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
     placeholder?: string;
-    size?: TimePickerSize;
+    size?: MaybeTracked<TimePickerSize>;
     validateStatus?: MaybeTracked<TimePickerValidateStatus>;
     disabled?: MaybeTracked<boolean>;
     borderless?: boolean;
@@ -316,9 +317,9 @@ export function TimePicker({
     defaultOpen = false,
     onOpenChange,
     placeholder,
-    size = 'default',
+    size: sizeProp,
     validateStatus = 'default',
-    disabled: disabledProp = false,
+    disabled: disabledProp,
     borderless = false,
     showClear = true,
     position = 'bottomLeft',
@@ -343,8 +344,8 @@ export function TimePicker({
     focusOnOpen = false,
     motion = true,
     preventScroll,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     clearIcon,
     inputReadOnly = false,
     insetLabel,
@@ -362,7 +363,7 @@ export function TimePicker({
 }: TimePickerProps) @{
     const value = track(() => resolveProp(valueProp));
     const open = track(() => resolveProp(openProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     function panelHeaderAt(index: 0 | 1): any {
         return Array.isArray(panelHeader) ? panelHeader[index] : panelHeader;
     }

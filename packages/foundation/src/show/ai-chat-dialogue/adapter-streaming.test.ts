@@ -103,6 +103,23 @@ describe('streamingResponseToMessage', () => {
     expect((s2.message?.content as any[])[0].content[0].text).toBe('AB');
   });
 
+  it('流式追加与完成响应均保留 annotations 的完整字段', () => {
+    const annotation = { type: 'url_citation', title: '来源', url: 'https://example.com', logo: '/logo.svg', detail: '资料摘要' };
+    const first = streamingResponseToMessage([
+      { type: 'response.output_item.added', sequence_number: 0, output_index: 0, item: { type: 'message' } },
+      { type: 'response.output_text.delta', sequence_number: 1, output_index: 0, content_index: 0, delta: '答案' },
+    ])!;
+    const second = streamingResponseToMessage([
+      { type: 'response.output_text.annotation.added', sequence_number: 2, output_index: 0, content_index: 0, annotation_index: 0, annotation },
+    ], first.nextState)!;
+    expect((second.message?.content as any[])[0].content[0].annotations).toEqual([annotation]);
+    expect((first.message?.content as any[])[0].content[0].annotations).toBeUndefined();
+    const done = streamingResponseToMessage([
+      { type: 'response.completed', response: { status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text: '答案', annotations: [annotation] }] }] } },
+    ])!;
+    expect((done.message?.content as any[])[0].content[0].annotations).toEqual([annotation]);
+  });
+
   it('reasoning delta 累积到 summary', () => {
     const res = streamingResponseToMessage([
       { type: 'response.output_item.added', sequence_number: 0, output_index: 0, item: { type: 'reasoning' } },

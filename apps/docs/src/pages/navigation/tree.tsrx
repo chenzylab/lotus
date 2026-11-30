@@ -8,6 +8,12 @@ import { LazyTreeDemo } from '../../demos/navigation/tree/lazy.tsrx';
 import { AdvancedTreeDemo } from '../../demos/navigation/tree/advanced.tsrx';
 import { DragTreeDemo } from '../../demos/navigation/tree/drag.tsrx';
 import { KeyMapsTreeDemo } from '../../demos/navigation/tree/key-maps.tsrx';
+import { TreeDoubleClickDemo } from '../../demos/navigation/tree/double-click.tsrx';
+import { TreeFullLabelIconDemo } from '../../demos/navigation/tree/full-label-icon.tsrx';
+import { TreeFullLabelDragDemo } from '../../demos/navigation/tree/full-label-drag.tsrx';
+import { TreeFullLabelExpandDemo } from '../../demos/navigation/tree/full-label-expand.tsrx';
+import { TreeSelectionEventsDemo } from '../../demos/navigation/tree/selection-events.tsrx';
+import { TreeIconsDemo } from '../../demos/navigation/tree/icons.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -25,7 +31,13 @@ const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/navigation/tree/lazy.tsrx': LazyTreeDemo,
     '../../src/demos/navigation/tree/advanced.tsrx': AdvancedTreeDemo,
     '../../src/demos/navigation/tree/drag.tsrx': DragTreeDemo,
+    '../../src/demos/navigation/tree/full-label-drag.tsrx': TreeFullLabelDragDemo,
+    '../../src/demos/navigation/tree/full-label-icon.tsrx': TreeFullLabelIconDemo,
     '../../src/demos/navigation/tree/key-maps.tsrx': KeyMapsTreeDemo,
+    '../../src/demos/navigation/tree/icons.tsrx': TreeIconsDemo,
+    '../../src/demos/navigation/tree/selection-events.tsrx': TreeSelectionEventsDemo,
+    '../../src/demos/navigation/tree/full-label-expand.tsrx': TreeFullLabelExpandDemo,
+    '../../src/demos/navigation/tree/double-click.tsrx': TreeDoubleClickDemo,
 };
 
 export function TreeDocPage() @{

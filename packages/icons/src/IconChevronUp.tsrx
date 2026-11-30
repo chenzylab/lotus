@@ -12,7 +12,7 @@ export function IconChevronUp(props: { class?: IconMaybeTracked<string>; style?:
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M19.637 16.437a1.5 1.5 0 0 1-2.121 0l-5.657-5.657-5.657 5.657a1.5 1.5 0 1 1-2.121-2.121l6.717-6.718a1.5 1.5 0 0 1 2.121 0l6.718 6.718a1.5 1.5 0 0 1 0 2.12" clip-rule="evenodd"/>

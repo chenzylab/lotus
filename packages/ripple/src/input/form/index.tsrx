@@ -195,7 +195,7 @@ export function Form({
         .lotus-form {
             display: flex;
             flex-direction: column;
-            gap: var(--lotus-spacing-default);
+            gap: var(--lotus-spacing-base);
         }
 
         .lotus-form-horizontal {
@@ -204,3 +204,13 @@ export function Form({
     </style>
     </>
 }
+
+export * from './fields.tsrx';
+export { FormLabel } from './label.tsrx';
+export type { FormLabelProps } from './label.tsrx';
+export { FormSection } from './section.tsrx';
+export type { FormSectionProps } from './section.tsrx';
+export { FormErrorMessage } from './error-message.tsrx';
+export type { FormErrorMessageProps } from './error-message.tsrx';
+export { FormInputGroup } from './input-group.tsrx';
+export type { FormInputGroupProps } from './input-group.tsrx';

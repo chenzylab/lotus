@@ -12,7 +12,7 @@ export function IconSmallTriangleLeft(props: { class?: IconMaybeTracked<string>;
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M16.318 6.956v10.132a.5.5 0 0 1-.778.416l-7.598-5.066a.5.5 0 0 1 0-.832L15.54 6.54a.5.5 0 0 1 .778.416"/>

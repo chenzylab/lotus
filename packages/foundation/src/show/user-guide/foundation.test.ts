@@ -57,7 +57,7 @@ describe('resolveSpotlightPadding', () => {
     expect(resolveSpotlightPadding(undefined, undefined)).toBe(5);
   });
 
-  it('修正 Semi 的 || 吞掉 0 的 bug：step 级显式传 0 时必须生效为 0，不回退', () => {
+  it('step 级显式传 0 时必须生效为 0，不回退', () => {
     expect(resolveSpotlightPadding({ spotlightPadding: 0 }, 20)).toBe(0);
   });
 
@@ -129,7 +129,7 @@ describe('computeNext / computePrev（状态机边界钳制）', () => {
     expect(computePrev(2)).toEqual({ current: 1, finished: false });
   });
 
-  it('修正 Semi 的边界 bug：current=0 时继续 prev 钳制在 0，不产生 -1', () => {
+  it('current=0 时继续 prev 钳制在 0，不产生 -1', () => {
     expect(computePrev(0)).toEqual({ current: 0, finished: false });
   });
 });

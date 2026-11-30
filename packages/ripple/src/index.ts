@@ -65,6 +65,9 @@ export {
     type TypographyCopyableConfig,
     type EllipsisConfig,
 } from './basic/typography/shared.tsrx';
+export { SplitButtonGroup, type SplitButtonGroupProps } from './basic/split-button-group/index.tsrx';
+export { FloatButtonGroup, type FloatButtonGroupProps, type FloatButtonGroupItem } from './basic/float-button-group/index.tsrx';
+export { InputGroup, type InputGroupProps, type InputGroupLabelProps, type InputGroupSize } from './input/input-group/index.tsrx';
 export { Switch, type SwitchProps } from './input/switch/index.tsrx';
 export { Checkbox, type CheckboxProps, type CheckboxApi } from './input/checkbox/index.tsrx';
 export {
@@ -182,6 +185,10 @@ export {
 } from './input/transfer/index.tsrx';
 export {
     Upload,
+    UploadFileCard,
+    type UploadFileCardProps,
+    type RenderFileItemProps,
+    type RenderPicCloseProps,
     type UploadProps,
     type UploadHeaders,
     type CustomRequestArgs,
@@ -321,6 +328,7 @@ export {
     type ModalProps,
     type ModalSize,
 } from './show/modal/index.tsrx';
+export type { ModalConfirmProps, ModalConfirmResult, ModalConfirmType } from './show/modal/index.tsrx';
 export {
     SideSheet,
     type SideSheetProps,
@@ -440,6 +448,8 @@ export {
     CodeContent as SidebarCodeContent,
     type CodeContentProps as SidebarCodeContentProps,
     type CodeItem as SidebarCodeItem,
+    SidebarCodeItemView,
+    type SidebarCodeItemViewProps,
     Annotation as SidebarAnnotation,
     type AnnotationProps as SidebarAnnotationProps,
     type AnnotationGroup as SidebarAnnotationGroup,
@@ -460,7 +470,22 @@ export {
     type AiChatDialogueApi,
     type AiChatMessage,
     type AiContentItem,
+    type AiReasoningContentItem,
     type AiMessageStatus,
+    AiChatReasoningBlock,
+    type AiChatReasoningBlockProps,
+    AiChatStep,
+    type AiChatStepProps,
+    type AiChatStepItem,
+    type AiChatStepAction,
+    AiChatAnnotation,
+    type AiChatAnnotationProps,
+    type AiAnnotation,
+    type AiTextContentItem,
+    type AiCustomContentItem,
+    type AiDialogueContentRenderer,
+    type AiDialogueContentRendererMap,
+    type AiAnnotationClickHandler,
     type DialogueRoleConfig,
     nextAiMessageId,
     normalizeAiContent,
@@ -483,6 +508,15 @@ export {
     type AiInputSuggestion,
     type AiInputSkill,
     type AiInputConfigureValue,
+    AiChatInputConfigureSelect,
+    type AiChatInputConfigureSelectProps,
+    AiChatInputConfigureButton,
+    type AiChatInputConfigureButtonProps,
+    AiChatInputConfigureRadioButton,
+    type AiChatInputConfigureRadioButtonProps,
+    AiChatInputConfigureMcp,
+    type AiChatInputConfigureMcpProps,
+    type AiChatInputMcpOption,
     inputToMessage,
     inputToChatCompletion,
     resolveCanSend as aiInputResolveCanSend,
@@ -529,6 +563,8 @@ export {
 } from './show/table/index.tsrx';
 export {
     Tabs,
+    TabsTabButton,
+    type TabsTabButtonProps,
     TabPane,
     type TabsProps,
     type TabPaneProps,
@@ -554,6 +590,8 @@ export {
     type PaginationProps,
     type PaginationSize,
 } from './navigation/pagination/index.tsrx';
+export { Feedback } from './feedback/feedback/index.tsrx';
+export type { FeedbackProps, BasicFeedbackProps, FeedbackModalProps, FeedbackSideSheetProps, FeedbackValue, FeedbackEmojiResult } from './feedback/feedback/index.tsrx';
 export {
     Popconfirm,
     type PopconfirmProps,
@@ -572,14 +610,22 @@ export {
 export {
     Tree,
     type TreeProps,
+    type TreeExpandIconProps,
+    type TreeExpandAction,
+    type TreeRenderFullLabelProps,
+    type TreeDragEventInfo,
     type TreeNodeData,
     type FilterTreeNode,
 } from './navigation/tree/index.tsrx';
-export {
-    Toast,
-    type ToastOptions,
-    type ToastType,
-    type ToastItem,
+export { Toast, ToastFactory } from './feedback/toast/index.tsrx';
+export type {
+    ToastApi,
+    ToastConfig,
+    ToastGlobalConfig,
+    ToastOptions,
+    ToastType,
+    ToastItem,
+    ToastTheme,
 } from './feedback/toast/index.tsrx';
 export {
     Notification,
@@ -660,3 +706,53 @@ export { zhCN, enUS, locales, type LocaleShape, type LocaleCode } from '@lotus/l
 
 // 受控/数据/状态类 prop 的通用约定：组件同时接受普通值与 track 容器（见 _shared/maybe-tracked.ts）
 export { resolveProp, isTracked, type MaybeTracked } from './_shared/maybe-tracked.js';
+
+export {
+    FormInput,
+    type FormInputProps,
+    FormTextArea,
+    type FormTextAreaProps,
+    FormInputNumber,
+    type FormInputNumberProps,
+    FormSelect,
+    type FormSelectProps,
+    FormCheckbox,
+    type FormCheckboxProps,
+    FormCheckboxGroup,
+    type FormCheckboxGroupProps,
+    FormRadio,
+    type FormRadioProps,
+    FormRadioGroup,
+    type FormRadioGroupProps,
+    FormDatePicker,
+    type FormDatePickerProps,
+    FormTimePicker,
+    type FormTimePickerProps,
+    FormSwitch,
+    type FormSwitchProps,
+    FormSlider,
+    type FormSliderProps,
+    FormTreeSelect,
+    type FormTreeSelectProps,
+    FormCascader,
+    type FormCascaderProps,
+    FormRating,
+    type FormRatingProps,
+    FormAutoComplete,
+    type FormAutoCompleteProps,
+    FormUpload,
+    type FormUploadProps,
+    FormTagInput,
+    type FormTagInputProps,
+    FormPinCode,
+    type FormPinCodeProps,
+    FormLabel,
+    type FormLabelProps,
+    FormSection,
+    type FormSectionProps,
+    FormErrorMessage,
+    type FormErrorMessageProps,
+    FormInputGroup,
+    type FormInputGroupProps,
+    type FormFieldProps,
+} from './input/form/index.tsrx';

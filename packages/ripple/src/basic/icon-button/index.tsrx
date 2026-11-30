@@ -25,7 +25,7 @@ export interface IconButtonProps {
     noHorizontalPadding?: boolean | IconButtonHorizontalPaddingSide | IconButtonHorizontalPaddingSide[];
     contentClassName?: string;
     onClick?: (event: MouseEvent) => void;
-    'aria-label'?: string;
+    'aria-label'?: MaybeTracked<string>;
     style?: Record<string, any>;
     class?: string;
 }
@@ -112,7 +112,7 @@ export function IconButton({
             class={classes.value}
             style={resolvedStyle.value}
             disabled={isDisabled.value}
-            aria-label={ariaLabel}
+            aria-label={resolveProp(ariaLabel)}
             aria-busy={isLoading.value}
             onClick={(event: MouseEvent) => foundation.handleClick(() => onClick?.(event))}
         >

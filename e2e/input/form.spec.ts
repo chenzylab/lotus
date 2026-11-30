@@ -55,7 +55,7 @@ test.describe('Form', () => {
     await page.goto('/');
     const usernameInput = page.getByLabel('用户名', { exact: true });
     const ageInput = page.getByPlaceholder('请输入年龄');
-    const resetButton = page.getByRole('button', { name: '重置' });
+    const resetButton = page.getByRole('button', { name: '重置', exact: true });
 
     const agreeCheckboxLabel = page.locator('.lotus-checkbox').filter({ hasText: '我同意用户协议' });
     const agreeCheckboxInput = agreeCheckboxLabel.locator('input[type="checkbox"]');

@@ -86,6 +86,16 @@ test.describe('Sidebar', () => {
     expect(after).toBeGreaterThan(before);
   });
 
+  test('外部样式关闭过渡时仍可关闭并卸载面板', async ({ page }) => {
+    await page.goto('/');
+    await page.addStyleTag({ content: '.lotus-sidebar-container { transition: none !important; }' });
+    await page.locator('button', { hasText: '打开主视图' }).click();
+    const container = page.locator('.lotus-sidebar-container');
+    await expect(container).toHaveClass(/lotus-sidebar-container-visible/);
+    await page.keyboard.press('Escape');
+    await expect(container).toHaveCount(0);
+  });
+
   test('关闭后退场动画结束即卸载面板（回归：transitionend 曾挂在不做过渡的内层，面板永不卸载）', async ({ page }) => {
     await page.goto('/');
     await page.locator('button', { hasText: '打开主视图' }).click();

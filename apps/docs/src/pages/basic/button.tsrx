@@ -1,3 +1,4 @@
+import { SplitButtonGroupDemo } from '../../demos/basic/button/split-group.tsrx';
 import { trackAsync } from 'ripple';
 import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
@@ -22,6 +23,7 @@ module server {
 import { loadDoc } from server;
 
 const DEMO_COMPONENTS: Record<string, any> = {
+    '../../src/demos/basic/button/split-group.tsrx': SplitButtonGroupDemo,
     '../../src/demos/basic/button/type.tsrx': ButtonTypeDemo,
     '../../src/demos/basic/button/theme.tsrx': ButtonThemeDemo,
     '../../src/demos/basic/button/size.tsrx': ButtonSizeDemo,

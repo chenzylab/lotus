@@ -4,6 +4,7 @@ const enUS: LocaleShape = {
   code: 'en-US',
   dir: 'ltr',
   Form: {
+    optional: ' (optional)',
     requiredError: 'This field is required',
     patternError: 'Invalid format',
     minError: (min) => `Must be no less than ${min}`,
@@ -25,6 +26,18 @@ const enUS: LocaleShape = {
   Select: {
     clear: 'Clear',
     emptyText: 'No matching results',
+  },
+  AutoComplete: {
+    optionListLabel: 'Suggestions',
+  },
+  Feedback: {
+    placeholder: 'Provide additional feedback',
+    optionalPlaceholder: 'Provide additional feedback (optional)',
+    submit: 'Submit',
+    cancel: 'Cancel',
+    dissatisfied: 'Dissatisfied',
+    neutral: 'Neutral',
+    satisfied: 'Satisfied',
   },
   Modal: {
     okText: 'OK',
@@ -355,6 +368,10 @@ const enUS: LocaleShape = {
     save: 'Save',
     thinking: 'Thinking…',
     thoughtCompleted: 'Thought completed',
+    annotationText: 'pieces of information',
+    stepInProgress: 'In progress',
+    stepCompleted: 'Completed',
+    stepLabel: 'Task step',
   },
   AiToolCall: {
     inProgress: 'In progress…',

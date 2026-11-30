@@ -47,9 +47,9 @@ export interface RatingProps {
     id?: string;
     'aria-label'?: string;
     'aria-labelledby'?: string;
-    'aria-describedby'?: string;
-    'aria-errormessage'?: string;
-    'aria-invalid'?: boolean;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
     'aria-required'?: boolean;
     style?: Record<string, any>;
     class?: string;
@@ -217,9 +217,9 @@ export function Rating({
             role="radiogroup"
             aria-label={ariaLabel}
             aria-labelledby={ariaLabelledBy}
-            aria-describedby={ariaDescribedBy}
-            aria-errormessage={ariaErrorMessage}
-            aria-invalid={ariaInvalid}
+            aria-describedby={resolveProp(ariaDescribedBy)}
+            aria-errormessage={resolveProp(ariaErrorMessage)}
+            aria-invalid={resolveProp(ariaInvalid)}
             aria-required={ariaRequired}
             tabIndex={disabled.value ? -1 : (tabIndex ?? 0)}
             ref={(node: HTMLElement) => { rootNode = node; }}

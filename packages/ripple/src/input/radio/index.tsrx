@@ -1,5 +1,6 @@
 import { track, untrack, effect } from 'ripple';
 import { RadioFoundation, type RadioState } from '@lotus/foundation/input/radio';
+import { uniqueId } from '../../_shared/unique-id.js';
 import { RadioContext } from './radio-context.js';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
@@ -46,8 +47,6 @@ export interface RadioProps {
     class?: string;
 }
 
-let radioIdCounter = 0;
-
 export function Radio({
     children,
     checked: checkedProp,
@@ -76,8 +75,8 @@ export function Radio({
     const disabled = track(() => !!resolveProp(disabledProp));
     const contextTracked = RadioContext.get();
     let radioEl: HTMLInputElement | null = null;
-    const resolvedExtraId = extraId ?? (extra != null ? `lotus-radio-extra-${++radioIdCounter}` : undefined);
-    const resolvedAddonId = addonId ?? ((children != null || extra != null) ? `lotus-radio-addon-${++radioIdCounter}` : undefined);
+    const resolvedExtraId = extraId ?? (extra != null ? uniqueId('lotus-radio-extra') : undefined);
+    const resolvedAddonId = addonId ?? ((children != null || extra != null) ? uniqueId('lotus-radio-addon') : undefined);
 
     getRadioApi?.({
         focus: (options) => radioEl?.focus(options),
@@ -165,7 +164,6 @@ export function Radio({
         <label
             class={classes.value}
             style={style}
-            role={inGroup.value ? 'listitem' : undefined}
             onClick={(event: MouseEvent) => { event.preventDefault(); handleClick(); }}
             onMouseEnter={(event: MouseEvent) => onMouseEnter?.(event)}
             onMouseLeave={(event: MouseEvent) => onMouseLeave?.(event)}

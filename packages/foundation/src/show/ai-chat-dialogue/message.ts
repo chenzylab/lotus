@@ -9,10 +9,43 @@ export type AiMessageStatus = 'queued' | 'in_progress' | 'incomplete' | 'complet
 
 export type AiMessageRole = 'user' | 'assistant' | 'system' | (string & {});
 
+/** 聚合资料保留业务自定义字段；文件引用由正文聚合入口过滤。 */
+export interface AiAnnotation {
+  type?: string;
+  title?: string;
+  logo?: string;
+  url?: string;
+  detail?: string;
+  start_index?: number;
+  end_index?: number;
+  [key: string]: unknown;
+}
+
+export interface AiChatStepAction {
+  status?: string;
+  summary?: string;
+  description?: string;
+  icon?: unknown;
+}
+
+export interface AiChatStepItem {
+  type?: string;
+  status?: string;
+  summary?: string;
+  actions?: AiChatStepAction[];
+}
+
+/** 自定义块由 renderDialogueContentItem 按 type 接管，未注册时不渲染。 */
+export interface AiCustomContentItem {
+  type: string;
+  [key: string]: unknown;
+}
+
 /** 文本内容块（用户输入 / 模型输出文本均可用）。 */
 export interface AiTextContentItem {
   type: 'input_text' | 'output_text' | 'text';
   text: string;
+  annotations?: AiAnnotation[];
 }
 
 /** 图片内容块。 */
@@ -60,7 +93,7 @@ export interface AiMCPContentItem {
 }
 
 /** 引用/来源标注块。 */
-export interface AiAnnotationContentItem {
+export interface AiAnnotationContentItem extends AiAnnotation {
   type: 'annotation' | 'url_citation';
   url?: string;
   title?: string;
@@ -82,7 +115,8 @@ export type AiContentItem =
   | AiReasoningContentItem
   | AiToolCallContentItem
   | AiMCPContentItem
-  | AiAnnotationContentItem;
+  | AiAnnotationContentItem
+  | AiCustomContentItem;
 
 export interface AiChatMessage {
   id: string;
@@ -119,11 +153,15 @@ export function normalizeAiContent(content: AiChatMessage['content']): AiContent
 export function extractPlainText(content: AiChatMessage['content']): string {
   return normalizeAiContent(content)
     .map((item) => {
-      if (item.type === 'message') return extractPlainText(item.content);
-      if (item.type === 'text' || item.type === 'input_text' || item.type === 'output_text') return item.text;
+      if (isMessageItem(item)) return extractPlainText(item.content);
+      if (isTextItem(item)) return item.text;
       return '';
     })
     .join('');
+}
+
+export function isTextItem(item: AiContentItem): item is AiTextContentItem {
+  return (item.type === 'text' || item.type === 'input_text' || item.type === 'output_text') && typeof item.text === 'string';
 }
 
 export function isMessageItem(item: AiContentItem): item is AiMessageContentItem {

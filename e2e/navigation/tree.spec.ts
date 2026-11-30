@@ -22,7 +22,7 @@ test.describe('Tree', () => {
     ]);
   });
 
-  test('单选 Tree：点击节点选中，再次点击取消选中', async ({ page }) => {
+  test('单选 Tree：点击节点选中，再次点击保留选中', async ({ page }) => {
     await page.goto('/');
     const tree = page.locator('[aria-label="单选 Tree"]');
     await tree.locator('.lotus-tree-switcher').nth(1).click();
@@ -32,7 +32,7 @@ test.describe('Tree', () => {
     await expect(zhangsan).toHaveClass(/lotus-tree-node-selected/);
 
     await zhangsan.locator('.lotus-tree-node-content').click();
-    await expect(zhangsan).not.toHaveClass(/lotus-tree-node-selected/);
+    await expect(zhangsan).toHaveClass(/lotus-tree-node-selected/);
   });
 
   test('树形 ARIA 语义：根容器 role=tree，节点 role=treeitem/aria-level/aria-expanded/aria-selected 正确反映状态（回归防护：此前完全没有树形 ARIA 标记）', async ({ page }) => {

@@ -2,19 +2,25 @@
  * 浮层定位算法：纯函数式计算触发元素与浮层之间的相对位置，不依赖任何第三方定位库
  * （对齐 AGENTS.md「基础能力自研」条款）。设计参考 Semi TooltipFoundation.calcPosStyle
  * 的思路——用 `position: fixed` + `left/top` + `translate()` 百分比平移，不需要提前
- * 知道浮层自身尺寸即可精确对齐触发元素的十二个基准点；重新设计实现，不搬运代码。
+ * 知道浮层自身尺寸即可精确对齐触发元素的基准点；重新设计实现，不搬运代码。
  *
- * 简化范围：只支持 12 种基础 position（不含 Semi 的 4 种 `xxxOver` 边缘变体），
- * `autoAdjustOverflow` 主轴用「原方向空间不足且对侧空间足够则整体翻转」，
- * 交叉轴溢出时在居中/起始/末尾三种对齐里换一个放得下的（不做 Semi 的半空间像素级吸附），足够覆盖 Tooltip/Popover/
- * Breadcrumb 等场景的实际需要。
+ * 支持 12 种侧边位置与 4 种 Over 覆盖式角对齐。基础位置的主轴空间不足且对侧放得下时
+ * 翻转，交叉轴从居中/起始/末尾中选择可用对齐；Over 两轴独立翻转角点。
+ * 两侧都放不下时保留原方向，不做半空间像素级吸附。
  */
 
-export type FloatingPosition =
+type OverPosition = 'leftTopOver' | 'rightTopOver' | 'leftBottomOver' | 'rightBottomOver';
+type SidePosition =
   | 'top' | 'topLeft' | 'topRight'
   | 'bottom' | 'bottomLeft' | 'bottomRight'
   | 'left' | 'leftTop' | 'leftBottom'
   | 'right' | 'rightTop' | 'rightBottom';
+
+export type FloatingPosition = SidePosition | OverPosition;
+
+function isOverPosition(position: FloatingPosition): position is OverPosition {
+  return position.endsWith('Over');
+}
 
 export interface FloatingRect {
   top: number;
@@ -65,10 +71,18 @@ function calcAnchor(position: FloatingPosition, trigger: FloatingRect, spacing: 
       return { left: trigger.right + spacing, top: trigger.top, transform: 'translate(0, 0)' };
     case 'rightBottom':
       return { left: trigger.right + spacing, top: trigger.bottom, transform: 'translate(0, -100%)' };
+    case 'leftTopOver':
+      return { left: trigger.left - spacing, top: trigger.top - spacing, transform: 'translate(0, 0)' };
+    case 'rightTopOver':
+      return { left: trigger.right + spacing, top: trigger.top - spacing, transform: 'translate(-100%, 0)' };
+    case 'leftBottomOver':
+      return { left: trigger.left - spacing, top: trigger.bottom + spacing, transform: 'translate(0, -100%)' };
+    case 'rightBottomOver':
+      return { left: trigger.right + spacing, top: trigger.bottom + spacing, transform: 'translate(-100%, -100%)' };
   }
 }
 
-const OPPOSITE: Record<FloatingPosition, FloatingPosition> = {
+const OPPOSITE: Record<SidePosition, SidePosition> = {
   top: 'bottom', topLeft: 'bottomLeft', topRight: 'bottomRight',
   bottom: 'top', bottomLeft: 'topLeft', bottomRight: 'topRight',
   left: 'right', leftTop: 'rightTop', leftBottom: 'rightBottom',
@@ -93,7 +107,7 @@ function wouldOverflow(position: FloatingPosition, trigger: FloatingRect, floati
   return isLeft ? trigger.left - spacing - floatingSize.width < 0 : trigger.right + spacing + floatingSize.width > viewportWidth;
 }
 
-const CROSS_VARIANTS: Record<FloatingPosition, FloatingPosition[]> = {
+const CROSS_VARIANTS: Record<SidePosition, SidePosition[]> = {
   top: ['top', 'topLeft', 'topRight'], topLeft: ['topLeft', 'top', 'topRight'], topRight: ['topRight', 'top', 'topLeft'],
   bottom: ['bottom', 'bottomLeft', 'bottomRight'], bottomLeft: ['bottomLeft', 'bottom', 'bottomRight'], bottomRight: ['bottomRight', 'bottom', 'bottomLeft'],
   left: ['left', 'leftTop', 'leftBottom'], leftTop: ['leftTop', 'left', 'leftBottom'], leftBottom: ['leftBottom', 'left', 'leftTop'],
@@ -116,7 +130,7 @@ function crossRange(position: FloatingPosition, trigger: FloatingRect, size: { w
  * 交叉轴溢出时换对齐方式（对齐 Semi：bottom 贴左边缘溢出时变 bottomLeft，贴右边缘变 bottomRight）。
  * 原对齐方式放得下就不动；都放不下时保留原方向。
  */
-function adjustCrossAxis(position: FloatingPosition, trigger: FloatingRect, size: { width: number; height: number }, viewportWidth: number, viewportHeight: number): FloatingPosition {
+function adjustCrossAxis(position: SidePosition, trigger: FloatingRect, size: { width: number; height: number }, viewportWidth: number, viewportHeight: number): SidePosition {
   if (size.width <= 0 && size.height <= 0) return position;
   const limit = isVerticalAxis(position) ? viewportWidth : viewportHeight;
   for (const candidate of CROSS_VARIANTS[position]) {
@@ -124,6 +138,20 @@ function adjustCrossAxis(position: FloatingPosition, trigger: FloatingRect, size
     if (start >= 0 && end <= limit) return candidate;
   }
   return position;
+}
+
+/** Over 以浮层角点覆盖目标，水平/垂直分别选择能完整放下的对应角点。 */
+function adjustOverPosition(position: OverPosition, trigger: FloatingRect, size: { width: number; height: number }, spacing: number, viewportWidth: number, viewportHeight: number): OverPosition {
+  let left = position.startsWith('left');
+  let top = position.includes('Top');
+  const x = (alignLeft: boolean) => alignLeft ? trigger.left - spacing : trigger.right + spacing - size.width;
+  const y = (alignTop: boolean) => alignTop ? trigger.top - spacing : trigger.bottom + spacing - size.height;
+  const fits = (start: number, length: number, limit: number) => start >= 0 && start + length <= limit;
+  if (size.width > 0 && !fits(x(left), size.width, viewportWidth) && fits(x(!left), size.width, viewportWidth)) left = !left;
+  if (size.height > 0 && !fits(y(top), size.height, viewportHeight) && fits(y(!top), size.height, viewportHeight)) top = !top;
+  return left
+    ? top ? 'leftTopOver' : 'leftBottomOver'
+    : top ? 'rightTopOver' : 'rightBottomOver';
 }
 
 export interface CalcFloatingStyleOptions {
@@ -205,13 +233,16 @@ export function calcFloatingStyle(options: CalcFloatingStyleOptions): FloatingSt
     };
     const vw = viewportWidth - m.marginLeft - m.marginRight;
     const vh = viewportHeight - m.marginTop - m.marginBottom;
-    const overflowsOriginal = wouldOverflow(position, rect, floatingSize, spacing, vw, vh);
-    if (overflowsOriginal) {
-      const opposite = OPPOSITE[position];
-      const overflowsOpposite = wouldOverflow(opposite, rect, floatingSize, spacing, vw, vh);
-      if (!overflowsOpposite) finalPosition = opposite;
+    if (isOverPosition(position)) {
+      finalPosition = adjustOverPosition(position, rect, floatingSize, spacing, vw, vh);
+    } else {
+      let sidePosition = position;
+      if (wouldOverflow(position, rect, floatingSize, spacing, vw, vh)) {
+        const opposite = OPPOSITE[position];
+        if (!wouldOverflow(opposite, rect, floatingSize, spacing, vw, vh)) sidePosition = opposite;
+      }
+      finalPosition = adjustCrossAxis(sidePosition, rect, floatingSize, vw, vh);
     }
-    finalPosition = adjustCrossAxis(finalPosition, rect, floatingSize, vw, vh);
   }
 
   const anchor = calcAnchor(finalPosition, triggerRect, spacing);

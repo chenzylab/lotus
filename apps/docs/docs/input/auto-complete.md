@@ -35,6 +35,12 @@ import { AutoComplete } from '@lotus/ripple';
 ../../src/demos/input/auto-complete/advanced.tsrx
 ```
 
+通过 data 对象的 `class`、`style` 可定制候选项外壳；`renderItem` 只替换内部内容，保留禁用、选择与键盘处理。候选数据替换后会按当前输入重新匹配高亮项；`defaultActiveFirstOption` 开启时，无匹配则定位首个可用项，关闭时不自动激活首项。下面可在面板打开时更新、缩短、重排或禁用候选，并验证异步结果与长列表键盘滚动。
+
+```tsrx demo
+../../src/demos/input/auto-complete/option-config.tsrx
+```
+
 ## API 参考
 
 | 属性 | 说明 | 类型 | 默认值 |
@@ -83,13 +89,17 @@ import { AutoComplete } from '@lotus/ripple';
 | onSelect | 选中某个候选项时的回调，`onSelectWithObject` 为 true 时传候选项全量对象，否则仅传 `value` | `(option) => void` | - |
 | onSelectWithObject | `onSelect` 回调传候选项全量对象还是仅 `value` | boolean | `false` |
 
-`AutoCompleteDataItem` 结构：`string \| number \| { value: string \| number; label?: any; disabled?: boolean }`。
+`AutoCompleteDataItem` 结构：`string | number | { value: string | number; label?: any; disabled?: boolean; class?: string; style?: Record<string, any>; [key: string]: any }`。
+
+`class/style` 应用到真实选项根节点，与内置 focused/disabled 类共存；替换 Tracked `data` 后支持更新及移除。回调与 `renderItem` 接收归一化候选项，自定义字段和原始对象引用保存在 `option.raw`。`maxHeight` 约束实际滚动列表；键盘高亮项自动滚入列表可视区，Enter 仍选择对应项。成功选择按现有 `onSelect → onChange` 顺序通知，随后触发一次 `onDropdownVisibleChange(false)`；搜索从关闭态打开时通知 `true`。
+
+本批不增加声明式 `AutoComplete.Option`、整项 `renderOptionItem` 或任意单项事件透传；整页示例、小节和 API 尚未全量对齐 Semi。
 
 > 明确不做：`onChangeWithObject`——已核对 Semi 源码确认这是 Semi 自己的 dead prop（propTypes 声明了但 Foundation 从未消费），不作为已验证能力照搬。
 
 ## Accessibility
 
-- 候选列表携带 `role="listbox"`，每项携带 `role="option"`、`aria-selected`（是否为当前高亮项）、`aria-disabled`。
+- 候选列表携带 `role="listbox"`，使用独立的本地化名称：有 `aria-label` 时附加 `AutoComplete.optionListLabel`，否则使用该词条（中文“候选建议”、英文“Suggestions”）；随 ConfigProvider 的 locale 动态更新，不直接复用输入框的 `aria-labelledby`。滚动列表可获得键盘焦点并继续使用方向键、Enter、Esc 和 Tab。每项携带 `role="option"`、`aria-selected`（是否为当前高亮项）、`aria-disabled`。
 - 输入框本身当前未携带 `role="combobox"`/`aria-expanded`/`aria-controls` 这类组合框关联属性，如实记录为当前限制。
 - `triggerRender` 完全自定义渲染时，无障碍语义需调用方自行保证。
 

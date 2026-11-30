@@ -12,7 +12,7 @@ export function IconDivide(props: { class?: IconMaybeTracked<string>; style?: Ic
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M14.5 5.5a2.5 2.5 0 1 1-5 0 2.5 2.5 0 0 1 5 0M2 12a1.5 1.5 0 0 1 1.5-1.5h17a1.5 1.5 0 0 1 0 3h-17A1.5 1.5 0 0 1 2 12M12 21a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5"/>

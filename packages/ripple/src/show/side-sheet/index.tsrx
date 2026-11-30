@@ -251,7 +251,7 @@ export function SideSheet({
                 >
                     @if (title !== undefined) {
                         <div class="lotus-side-sheet-header" style={headerStyle} role="heading" aria-level={1}>
-                            <div class="lotus-side-sheet-title" id={`${dialogId}-title`}>{title}</div>
+                            <div class="lotus-side-sheet-title" id={`${dialogId}-title`}>{resolveProp(title)}</div>
                         </div>
                     }
                     @if (closable) {
@@ -265,7 +265,7 @@ export function SideSheet({
                     </div>
 
                     @if (footer !== undefined) {
-                        <div class="lotus-side-sheet-footer">{footer}</div>
+                        <div class="lotus-side-sheet-footer">{resolveProp(footer)}</div>
                     }
                 </div>
             </Portal>

@@ -1,7 +1,14 @@
 import { Foundation, type Adapter } from '../../base/adapter.js';
 
 export type AutoCompleteValue = string | number;
-export type AutoCompleteDataItem = AutoCompleteValue | { value: AutoCompleteValue; label?: any; disabled?: boolean; [key: string]: any };
+export type AutoCompleteDataItem = AutoCompleteValue | {
+  value: AutoCompleteValue;
+  label?: any;
+  disabled?: boolean;
+  class?: string;
+  style?: Record<string, any>;
+  [key: string]: any;
+};
 
 export interface AutoCompleteOptionItem {
   value: AutoCompleteValue;
@@ -127,6 +134,17 @@ export class AutoCompleteFoundation extends Foundation<AutoCompleteState> {
     } else {
       this.setState({ focusIndex });
     }
+  }
+
+  /** 候选数据更新后重新匹配当前输入，避免沿用旧列表的越界或禁用项索引。 */
+  handleDataChange(
+    options: AutoCompleteOptionItem[],
+    defaultActiveFirstOption: boolean,
+    renderSelectedItem?: (option: AutoCompleteOptionItem) => string,
+  ): void {
+    const { inputValue, visible } = this.getState();
+    if (!visible) return;
+    this.setState({ focusIndex: computeInitialFocusIndex(options, inputValue, defaultActiveFirstOption, renderSelectedItem) });
   }
 
   /** 选中候选项：受控模式下不自动回填 inputValue（交给外部通过 onChange

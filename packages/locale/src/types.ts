@@ -1,4 +1,5 @@
 export interface FormLocale {
+  optional: string;
   requiredError: string;
   patternError: string;
   minError: (min: number) => string;
@@ -21,10 +22,24 @@ export interface TextAreaLocale {
   clear: string;
 }
 
+export interface AutoCompleteLocale {
+  optionListLabel: string;
+}
+
 export interface SelectLocale {
   clear: string;
   /** filter 开启后搜索无匹配结果时的占位文案。 */
   emptyText: string;
+}
+
+export interface FeedbackLocale {
+  placeholder: string;
+  optionalPlaceholder: string;
+  submit: string;
+  cancel: string;
+  dissatisfied: string;
+  neutral: string;
+  satisfied: string;
 }
 
 export interface ModalLocale {
@@ -369,6 +384,10 @@ export interface AiChatDialogueLocale {
   save: string;
   thinking: string;
   thoughtCompleted: string;
+  annotationText: string;
+  stepInProgress: string;
+  stepCompleted: string;
+  stepLabel: string;
 }
 
 export interface AiToolCallLocale {
@@ -454,6 +473,8 @@ export interface LocaleShape {
   InputNumber: InputNumberLocale;
   TextArea: TextAreaLocale;
   Select: SelectLocale;
+  AutoComplete: AutoCompleteLocale;
+  Feedback: FeedbackLocale;
   Modal: ModalLocale;
   Calendar: CalendarLocale;
   UserGuide: UserGuideLocale;

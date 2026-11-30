@@ -12,7 +12,7 @@ export function IconBriefcaseStroked(props: { class?: IconMaybeTracked<string>; 
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M15 1a2 2 0 0 1 2 2v3h4a2 2 0 0 1 2 2v12a2 2 0 0 1-1.796 1.99L21 22H3l-.204-.01A2 2 0 0 1 1 20V8a2 2 0 0 1 2-2h4V3a2 2 0 0 1 2-2zM3 20h18v-7h-6v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-2H3zm0-9h18V8H3zm6.5-8a.5.5 0 0 0-.5.5V6h6V3.5a.5.5 0 0 0-.5-.5z"/>

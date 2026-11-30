@@ -12,7 +12,7 @@ export function IconSemiLogo(props: { class?: IconMaybeTracked<string>; style?: 
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M10.62 17.5a8.25 8.25 0 0 1 0-16.5zm2.75-11a8.25 8.25 0 1 1 0 16.5z" clip-rule="evenodd"/>

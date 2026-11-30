@@ -21,6 +21,8 @@ import { Popover } from '@lotus/ripple';
 
 ### 弹出位置
 
+支持四个覆盖式角对齐 `leftTopOver`、`rightTopOver`、`leftBottomOver`、`rightBottomOver`。spacing 同时作用于两轴，溢出时按视口及 margin 独立翻转；Over 不渲染小三角，showArrow 在这四个方向下不生效。三组件对照示例见 [Tooltip 的位置示例](/show/tooltip#位置)。默认 spacing 仍按 showArrow 解析，需要固定覆盖间距时显式传入 spacing。浮层可见期间跟随窗口 resize 与触发器所在祖先的 scroll，按动画帧合并重新定位；关闭（包括 keepDOM）及卸载后停止跟随。可运行的嵌套滚动示例同见 Tooltip 的位置小节。
+
 ```tsrx demo
 ../../src/demos/show/popover/position.tsrx
 ```
@@ -83,11 +85,11 @@ import { Popover } from '@lotus/ripple';
 | motion | 展开/收起是否带 fade+scale 过渡动画 | boolean | `true` |
 | mouseEnterDelay | 鼠标移入后延迟显示时间(ms) | number | 50 |
 | mouseLeaveDelay | 鼠标移出后延迟消失时间(ms) | number | 50 |
-| position | 方向，共 12 个值 | string | "bottom" |
+| position | 方向，共 16 个值，含四个覆盖式 Over 角对齐 | `FloatingPosition` | "bottom" |
 | rePosKey | 更新该值可手动触发浮层重新定位 | string \| number | - |
 | returnFocusOnClose | 关闭后焦点是否回到触发元素（仅 `trigger` 为 `hover`/`focus`/`click` 时生效） | boolean | `true` |
 | spacing | 弹出层与 children 元素的距离(px) | number | 未传时按 `showArrow ? 10 : 4` 解析 |
-| showArrow | 是否显示小三角 | boolean | false |
+| showArrow | 是否显示小三角；Over 位置不生效 | boolean | false |
 | stopPropagation | 是否阻止弹出层上的点击事件冒泡 | boolean | `false` |
 | style | 弹出层的内联样式 | object | - |
 | trigger | 触发方式，可选 hover、focus、click、custom、contextMenu。click 时点击触发元素只打开，点外部关闭 | string | "hover" |
@@ -97,7 +99,7 @@ import { Popover } from '@lotus/ripple';
 | onEscKeyDown | 在 trigger 或弹出层按 Esc 键时调用（不受 `closeOnEsc` 影响，即使不关闭也会触发） | `(event: KeyboardEvent) => void` | - |
 | onVisibleChange | 弹出层展示/隐藏时触发的回调 | `(visible: boolean) => void` | - |
 
-> 注意事项：内容角色（role）会根据 `trigger` 动态判定——`trigger` 为 `click`/`custom` 时渲染 `role="dialog"`，其余情况渲染 `role="tooltip"`，对齐 Semi 的 a11y 语义。`content` 不支持函数式 `({ initialFocusRef }) => ReactNode` 写法（无 `initialFocusRef` 焦点初始化机制）；`margin`（object 类型的溢出冗余值）暂未实现，均属已知简化，非文档遗漏。
+> 注意事项：内容角色（role）会根据 `trigger` 动态判定——`trigger` 为 `click`/`custom` 时渲染 `role="dialog"`，其余情况渲染 `role="tooltip"`，对齐 Semi 的 a11y 语义。`content` 不支持函数式 `({ initialFocusRef }) => ReactNode` 写法（无 `initialFocusRef` 焦点初始化机制）。`margin` 支持数值或四边对象，只影响溢出判断。
 >
 > `motion` 数值对齐 Semi tooltip/popover 动画规格：100ms、`cubic-bezier(0.215, 0.61, 0.355, 1)`、opacity 0↔1、scale 0.8↔1。关闭时（`keepDOM=false`）DOM 不会立即卸载，而是先带 `lotus-popover-leave` class 播完离场动画（100ms）再卸载，避免视觉突变；`motion=false` 时立即卸载，无过渡。
 

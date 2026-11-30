@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect, type Tracked } from 'ripple';
 import {
     SelectFoundation,
@@ -64,7 +65,7 @@ export interface SelectProps {
     multiple?: boolean;
     disabled?: MaybeTracked<boolean>;
     placeholder?: any;
-    size?: SelectSize;
+    size?: MaybeTracked<SelectSize>;
     validateStatus?: MaybeTracked<SelectValidateStatus>;
     borderless?: boolean;
     showClear?: boolean;
@@ -100,9 +101,9 @@ export interface SelectProps {
     searchPlaceholder?: string;
     'aria-label'?: string;
     'aria-labelledby'?: string;
-    'aria-describedby'?: string;
-    'aria-errormessage'?: string;
-    'aria-invalid'?: boolean;
+    'aria-describedby'?: MaybeTracked<string | undefined>;
+    'aria-errormessage'?: MaybeTracked<string | undefined>;
+    'aria-invalid'?: MaybeTracked<string | boolean | undefined>;
     'aria-required'?: boolean;
     id?: string;
     /** 挂载后是否自动聚焦（对齐 Semi autoFocus），disabled 时不生效。 */
@@ -285,9 +286,9 @@ export function Select({
     value: valueProp,
     defaultValue,
     multiple = false,
-    disabled: disabledProp = false,
+    disabled: disabledProp,
     placeholder,
-    size = 'default',
+    size: sizeProp,
     validateStatus: validateStatusProp = 'default',
     borderless = false,
     showClear = false,
@@ -350,8 +351,8 @@ export function Select({
     onExceed,
     onClear,
     onSearch,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     onDropdownVisibleChange,
     onMouseEnter,
     onMouseLeave,
@@ -361,7 +362,7 @@ export function Select({
 }: SelectProps) @{
     const optionList = track(() => resolveProp(optionListProp));
     const value = track(() => resolveProp(valueProp));
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     const validateStatus = track(() => resolveProp(validateStatusProp));
     const loading = track(() => !!resolveProp(loadingProp));
     const localeTracked = LocaleContext.get();
@@ -708,7 +709,7 @@ export function Select({
     const classes = track<string>(() =>
         [
             'lotus-select',
-            `lotus-select-size-${size}`,
+            `lotus-select-size-${size.value}`,
             `lotus-select-status-${validateStatus.value}`,
             borderless ? 'lotus-select-borderless' : '',
             disabled.value ? 'lotus-select-disabled' : '',
@@ -854,9 +855,9 @@ export function Select({
                     aria-haspopup="listbox"
                     aria-label={ariaLabel}
                     aria-labelledby={insetLabelId ?? ariaLabelledby}
-                    aria-describedby={ariaDescribedby}
-                    aria-errormessage={ariaErrormessage}
-                    aria-invalid={ariaInvalid}
+                    aria-describedby={resolveProp(ariaDescribedby)}
+                    aria-errormessage={resolveProp(ariaErrormessage)}
+                    aria-invalid={resolveProp(ariaInvalid)}
                     aria-required={ariaRequired}
                     aria-disabled={disabled.value}
                     aria-activedescendant={isOpen.value && activeIndex.value >= 0 ? optionDomId(activeIndex.value) : undefined}

@@ -104,7 +104,7 @@ import { Checkbox, CheckboxGroup } from '@lotus/ripple';
 | getCheckboxApi | 交出命令式 API（focus/blur） | `(api: CheckboxApi) => void` | - |
 | id | 最外层 label 的原生 id | string | - |
 | indeterminate | 半选中态（纯视觉，不影响 checked 实际值） | boolean | false |
-| role | 覆盖最外层 label 默认的无障碍角色，在 CheckboxGroup 内默认为 "listitem"，单独使用时默认不设置 | string | - |
+| role | 设置最外层 label 的无障碍角色；默认不设置，保留原生标签关联 | string | - |
 | style | 内联样式 | object | - |
 | tabIndex | 最外层 label 的 tabIndex，配合自定义 role 把 Checkbox 包装成其它交互语义时使用；设置后可通过 Enter 键触发切换 | number | - |
 | type | 卡片样式变体，单独使用时生效；在 CheckboxGroup 内使用时由 Group 的 type 接管，此 prop 被忽略 | `'default'` \| `'card'` \| `'pureCard'` | `'default'` |
@@ -148,7 +148,8 @@ import { Checkbox, CheckboxGroup } from '@lotus/ripple';
 
 ### ARIA
 
-- `CheckboxGroup` 内每个 `Checkbox` 携带 `role="listitem"`。
+- `CheckboxGroup` 使用 `role="group"`；选项保留原生 label 和 checkbox 语义。
+- 原生 checkbox 聚焦后按 Space 可切换选择；自定义 tabIndex 的外层容器支持 Enter。
 - 可通过 `aria-label` 描述选项/选项组用途。
 - 原生隐藏的 `<input type="checkbox">` 承接键盘操作与屏幕阅读器语义，视觉呈现由自定义的勾选框元素接管。
 

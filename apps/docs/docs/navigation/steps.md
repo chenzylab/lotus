@@ -51,6 +51,16 @@ import { Steps } from '@lotus/ripple';
 ../../src/demos/navigation/steps/nav.tsrx
 ```
 
+### onChange 回调
+
+lotus 使用 `items` 表达单步配置。鼠标点击先调用该项 `onClick(event)`，再切换当前步并调用组级 `onChange(stepNumber)`；stepNumber 是 initial 加数组下标。再次操作当前项仍通知单项回调，但不重复触发组级 onChange。受控模式由调用方回写 current，非受控模式内部切换。
+
+```tsrx demo
+../../src/demos/navigation/steps/item-interaction.tsrx
+```
+
+三种类型均支持 Tab 聚焦与 Enter 激活：先调用单项 onKeyDown，再切步，不调用鼠标 onClick。lotus 额外支持 Space，并阻止页面滚动；键盘事件来自步骤内的其他交互元素时不触发切步。disabled 项退出 Tab 顺序，忽略鼠标及键盘操作。替换传入的 Tracked items 数组可更新标题、禁用态、样式和回调。
+
 ## API 参考
 
 | 属性 | 说明 | 类型 | 默认值 |
@@ -61,20 +71,37 @@ import { Steps } from '@lotus/ripple';
 | defaultCurrent | 非受控模式下的默认步骤序号 | number | `0` |
 | direction | 排列方向（`type="nav"` 时不生效） | `horizontal` \| `vertical` | `horizontal` |
 | hasLine | 是否显示步骤间的连接线（`type="nav"` 时不生效） | boolean | `true` |
-| initial | 起始步骤序号（影响步骤编号显示，不影响 `current`） | number | `0` |
-| items | 步骤项数组 | `StepItemInput[]` | 必填 |
+| initial | 起始步骤序号；当前项和回调均以 initial 加数组下标计算 | number | `0` |
+| items | 步骤项数组；响应式更新时传入 Tracked 容器 | `MaybeTracked<StepItemInput[]>` | 必填 |
 | size | 尺寸 | `default` \| `small` | `default` |
 | status | 当前步骤的状态（`type="nav"` 时不生效，nav 不使用 status 概念） | `wait` \| `process` \| `finish` \| `error` \| `warning` | `process` |
 | style | 自定义样式 | object | - |
-| type | 视觉类型 | `basic` \| `fill` \| `nav` | `basic` |
+| type | 视觉类型 | `basic` \| `fill` \| `nav` | `fill` |
 | onChange | 步骤变化时的回调 | `(current: number) => void` | - |
 
-`StepItemInput` 结构：`{ title?, description?, icon?, status?, disabled? }`——单个步骤项的 `status` 会覆盖组件级 `status` 对该步骤的自动计算。`type="nav"` 时只使用 `title` 字段，`description`/`icon`/`status` 均被忽略（对齐 Semi NavStep 本身不支持这些字段）。
+### Steps.Step
+
+lotus 对应入口为 `items: StepItemInput[]`，不提供 React 的声明式子组件语法。单项配置如下；`class` 对应 Semi 的 className。单项 status 覆盖自动计算，nav 只展示 title，忽略 description/icon/status；根节点配置和事件在三种类型均生效。
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| aria-label | 容器 aria-label | string | - |
+| class | 类名 | string | - |
+| description | 步骤的详情描述，可选 | any | - |
+| disabled | 禁用单项交互并退出 Tab 顺序 | boolean | false |
+| icon | 自定义步骤图标 | any | - |
+| role | 容器 role | string | button |
+| status | 指定状态；未指定时按 current 自动计算 | StepStatus | 自动计算 |
+| style | 样式 | object | - |
+| title | 标题 | any | - |
+| onClick | 点击回调 | `(event: MouseEvent) => void` | - |
+| onKeyDown | Enter / Space 激活回调 | `(event: KeyboardEvent) => void` | - |
 
 ## Accessibility
 
-- 各步骤项当前依赖视觉图标（圆点/勾选/叹号/序号）区分状态，无原生语义角色；建议配合有意义的 `title`/`description` 文案，不要仅靠颜色传达状态。
-- `type="nav"` 的每个步骤项携带 `role="button"`、`tabIndex`、`aria-current="step"`，支持键盘 Tab 聚焦与 Enter 触发。
+- 三种类型的单项默认 role=button，可通过单项 role 和 aria-label 自定义。只有当前项带 `aria-current="step"`；disabled 项带 `aria-disabled="true"`，且 tabIndex=-1。
+- 支持 Tab 聚焦、Enter / Space 激活与可见焦点轮廓。配合有意义的 title/description，不要仅靠颜色传达状态。
+- 本批补齐单步契约；整页与 Semi 的其他小节、示例组合及 API 差距尚未全量验收。
 
 ## 设计变量
 

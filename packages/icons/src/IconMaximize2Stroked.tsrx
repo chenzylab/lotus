@@ -12,7 +12,7 @@ export function IconMaximize2Stroked(props: { class?: IconMaybeTracked<string>; 
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M4 4h17v16H4zM2 3v18a1 1 0 0 0 1 1h19a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1H3a1 1 0 0 0-1 1" clip-rule="evenodd"/>

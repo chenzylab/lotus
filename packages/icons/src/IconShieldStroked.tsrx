@@ -12,7 +12,7 @@ export function IconShieldStroked(props: { class?: IconMaybeTracked<string>; sty
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path stroke="currentColor" stroke-linejoin="round" stroke-width="2" d="M3 4.128 12.001 2.5 21 4.128v5.389A13.16 13.16 0 0 1 12.001 22 13.16 13.16 0 0 1 3 9.514z"/><path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11.975 7.475v8M7.975 11.475h8"/>

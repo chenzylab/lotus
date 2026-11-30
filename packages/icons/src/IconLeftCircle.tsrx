@@ -12,7 +12,7 @@ export function IconLeftCircle(props: { class?: IconMaybeTracked<string>; style?
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M12 1c6.075 0 11 4.925 11 11s-4.925 11-11 11S1 18.075 1 12 5.925 1 12 1m2.097 6.293a1 1 0 0 0-1.415 0l-3.889 3.889c-.39.39-.39 1.024 0 1.415l3.889 3.888a1.001 1.001 0 0 0 1.415-1.414l-3.183-3.182 3.183-3.182a1 1 0 0 0 0-1.414"/>

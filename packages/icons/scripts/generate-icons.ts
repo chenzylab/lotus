@@ -1,7 +1,7 @@
 /**
  * 从 svgs/ 目录读取原始 SVG（对齐 semi-icons 的 src/svgs，MIT 协议下可直接搬运视觉资产，
  * 详见 .claude/skills/semi-porting/SKILL.md），用 svgo 清洗后逐个生成独立的 tsrx 图标组件。
- * 本包对应 Semi 官方的 @douyinfe/semi-icons（523 个正式图标），实验性图标另见
+ * 本包对应 Semi 官方的 @douyinfe/semi-icons，实验性图标另见
  * @lotus/icons-lab（对应 semi-icons-lab 84 个）——拆成两个独立包是为了与 Semi 官方
  * 包结构保持一致，同时避免两批图标合并到同一目录时因同名文件
  * （calendar/image/list/radio/spin/upload）互相覆盖。
@@ -131,7 +131,7 @@ export function ${componentName}(props: { class?: IconMaybeTracked<string>; styl
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         ${parsed.innerJsx}

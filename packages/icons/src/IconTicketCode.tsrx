@@ -12,7 +12,7 @@ export function IconTicketCode(props: { class?: IconMaybeTracked<string>; style?
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" d="M21 4a2 2 0 0 1 2 2v3.8a1 1 0 0 1-.71.957c-.738.223-1.108.764-1.108 1.243s.37 1.02 1.107 1.243A1 1 0 0 1 23 14.2V18a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2v-3.8a1 1 0 0 1 .71-.957c.738-.223 1.108-.764 1.108-1.243 0-.475-.364-1.012-1.09-1.238A1 1 0 0 1 1 9.8V6a2 2 0 0 1 2-2zM8 9a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0v-4a1 1 0 0 0-1-1m4 0a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0v-4a1 1 0 0 0-1-1m4 0a1 1 0 0 0-1 1v4a1 1 0 1 0 2 0v-4a1 1 0 0 0-1-1"/>

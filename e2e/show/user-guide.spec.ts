@@ -89,7 +89,7 @@ test.describe('UserGuide', () => {
     await expect(dialog).toBeHidden();
   });
 
-  test('spotlightPadding=0 时高亮框与目标元素边界重合（对齐 Semi 修正 || 吞掉 0 的 bug）', async ({ page }) => {
+  test('spotlightPadding=0 时高亮框与目标元素边界重合', async ({ page }) => {
     await page.goto('/');
     await page.getByRole('button', { name: '开始引导' }).click();
     const dialog = page.getByLabel('popup UserGuide');

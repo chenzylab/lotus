@@ -121,12 +121,12 @@ export function calcCheckedKeysForUnchecked(
  * 传入 key 调用 calcCheckedKeysForChecked 累积计算，等价于"依次勾选
  * 这些节点"的最终结果。
  */
-export function calcCheckedKeys(keys: string[], entities: KeyEntities): CascadeResult {
+export function calcCheckedKeys(keys: string[], entities: KeyEntities, disabledKeys?: Set<string>): CascadeResult {
   let checkedKeys = new Set<string>();
   let halfCheckedKeys = new Set<string>();
   for (const key of keys) {
     if (!entities[key]) continue;
-    const result = calcCheckedKeysForChecked(key, entities, checkedKeys, halfCheckedKeys);
+    const result = calcCheckedKeysForChecked(key, entities, checkedKeys, halfCheckedKeys, disabledKeys);
     checkedKeys = result.checkedKeys;
     halfCheckedKeys = result.halfCheckedKeys;
   }

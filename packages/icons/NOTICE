@@ -1,0 +1,30 @@
+SVG 资产来源说明
+
+本包 svgs/ 下除 lotus_logo.svg 外的 SVG 图形资产移植自 Semi Design：
+https://github.com/DouyinFE/semi-design/tree/main/packages/semi-icons/src/svgs
+
+2026-11-17 补充的 pin.svg、pin_off.svg、pin_stroked.svg、pin_off_stroked.svg
+对应上游提交 a7833812f。图形数据遵循原始文件；组件生成脚本由 lotus 独立实现。
+下列许可适用于这些上游 SVG 图形资产，不改变 lotus 自有代码及原创资产的许可。
+
+MIT License
+
+Copyright (c) 2021 DouyinFE
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

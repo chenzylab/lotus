@@ -113,6 +113,7 @@ export const navGroups: NavGroup[] = [
     title: '反馈类',
     items: [
       { text: 'Banner 通栏提示', href: '/feedback/banner' },
+      { text: 'Feedback 用户反馈', href: '/feedback/feedback' },
       { text: 'Notification 通知', href: '/feedback/notification' },
       { text: 'Popconfirm 气泡确认框', href: '/feedback/popconfirm' },
       { text: 'Progress 进度条', href: '/feedback/progress' },

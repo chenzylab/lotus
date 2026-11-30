@@ -67,6 +67,22 @@ export function RadioGroup({
         foundation.selectValue(itemValue, isControlled, onChange);
     };
 
+    function handleKeyDown(event: KeyboardEvent) {
+        if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key)) return;
+        const group = event.currentTarget as HTMLElement;
+        const target = event.target;
+        if (!(target instanceof HTMLInputElement) || target.closest('[role="radiogroup"]') !== group) return;
+        const radios = Array.from(group.querySelectorAll<HTMLInputElement>('input[type="radio"]'))
+            .filter((radio) => !radio.disabled && radio.closest('[role="radiogroup"]') === group);
+        const index = radios.indexOf(target);
+        if (index < 0 || radios.length === 0) return;
+        event.preventDefault();
+        const direction = event.key === 'ArrowRight' || event.key === 'ArrowDown' ? 1 : -1;
+        const next = radios[(index + direction + radios.length) % radios.length]!;
+        next.focus();
+        next.click();
+    }
+
     const contextValue = track<RadioContextValue>(() => ({
         value: displayValue.value,
         disabled: disabled.value,
@@ -90,7 +106,7 @@ export function RadioGroup({
     );
 
     <>
-        <div class={classes.value} style={style} role="list" aria-label={ariaLabel}>
+        <div class={classes.value} style={style} role="radiogroup" aria-label={ariaLabel} onKeyDown={handleKeyDown}>
             @if (children != null) {
                 <>{children}</>
             } @else {

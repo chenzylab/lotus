@@ -6,6 +6,7 @@ import { FillStepsDemo } from '../../demos/navigation/steps/fill.tsrx';
 import { VerticalErrorStepsDemo } from '../../demos/navigation/steps/vertical-error.tsrx';
 import { NavStepsDemo } from '../../demos/navigation/steps/nav.tsrx';
 import { CustomIconStepsDemo } from '../../demos/navigation/steps/custom-icon.tsrx';
+import { StepItemInteractionDemo } from '../../demos/navigation/steps/item-interaction.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -22,6 +23,7 @@ const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/navigation/steps/vertical-error.tsrx': VerticalErrorStepsDemo,
     '../../src/demos/navigation/steps/nav.tsrx': NavStepsDemo,
     '../../src/demos/navigation/steps/custom-icon.tsrx': CustomIconStepsDemo,
+    '../../src/demos/navigation/steps/item-interaction.tsrx': StepItemInteractionDemo,
 };
 
 export function StepsDocPage() @{

@@ -2,6 +2,15 @@ import { describe, it, expect } from 'vitest';
 import { responseToMessage, chatCompletionToMessage } from './adapter-response.js';
 
 describe('responseToMessage', () => {
+  it('保留文本 annotations 的完整资料字段和顺序，不修改输入', () => {
+    const annotations = [
+      { type: 'url_citation', title: '资料', url: 'https://example.com', logo: '/logo.svg', detail: '说明', start_index: 0, end_index: 2 },
+      { type: 'file_citation', file_id: 'file-1' },
+    ];
+    const message = responseToMessage({ output: [{ type: 'message', content: [{ type: 'output_text', text: '答案', annotations }] }] });
+    expect(message.content).toEqual([{ type: 'output_text', text: '答案', annotations }]);
+    expect(annotations).toHaveLength(2);
+  });
   it('提取 message 类型 output 的文本内容', () => {
     const message = responseToMessage({
       id: 'r1',

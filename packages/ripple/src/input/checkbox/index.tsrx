@@ -1,6 +1,7 @@
 import { track, untrack, effect, type Tracked } from 'ripple';
 import { CheckboxFoundation, type CheckboxState } from '@lotus/foundation/input/checkbox';
 import { IconTick, IconMinus } from '@lotus/icons';
+import { uniqueId } from '../../_shared/unique-id.js';
 import { CheckboxContext } from './checkbox-context.js';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
@@ -47,8 +48,6 @@ export interface CheckboxProps {
     class?: string;
 }
 
-let checkboxIdCounter = 0;
-
 export function Checkbox({
     id,
     children,
@@ -74,8 +73,8 @@ export function Checkbox({
     const disabled = track(() => !!resolveProp(disabledProp));
     const contextTracked = CheckboxContext.get();
     let checkboxEl: HTMLInputElement | null = null;
-    const resolvedExtraId = extraId ?? (extra != null ? `lotus-checkbox-extra-${++checkboxIdCounter}` : undefined);
-    const resolvedAddonId = addonId ?? ((children != null || extra != null) ? `lotus-checkbox-addon-${++checkboxIdCounter}` : undefined);
+    const resolvedExtraId = extraId ?? (extra != null ? uniqueId('lotus-checkbox-extra') : undefined);
+    const resolvedAddonId = addonId ?? ((children != null || extra != null) ? uniqueId('lotus-checkbox-addon') : undefined);
 
     getCheckboxApi?.({
         focus: (options) => checkboxEl?.focus(options),
@@ -159,12 +158,17 @@ export function Checkbox({
             id={id}
             class={classes.value}
             style={style}
-            role={role ?? (inGroup.value ? 'listitem' : undefined)}
+            role={role}
             tabIndex={tabIndex}
             onMouseEnter={onMouseEnter}
             onMouseLeave={onMouseLeave}
             onClick={(event: MouseEvent) => { event.preventDefault(); handleClick(); }}
             onKeyDown={(event: KeyboardEvent) => {
+                if (event.key === ' ' && event.target === checkboxEl) {
+                    event.preventDefault();
+                    handleClick();
+                    return;
+                }
                 // 对齐 Semi handleEnterPress 的语义（外层容器可通过 Enter 键触发
                 // 切换），但改用 keydown 而非 Semi 原本的 keypress——keypress 是
                 // 已废弃事件，真机验证（CDP 派发的 Enter 按键）确认现代浏览器

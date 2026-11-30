@@ -1,3 +1,4 @@
+import type { AiDialogueContentRendererMap, AiAnnotationClickHandler } from './content-renderer.js';
 import { track, untrack } from 'ripple';
 import { normalizeAiContent, extractPlainText, type AiChatMessage, type AiContentItem } from '@lotus/foundation/show/ai-chat-dialogue';
 import { Avatar } from '../avatar/index.tsrx';
@@ -37,7 +38,8 @@ export interface DialogueBoxProps {
     onReference: (message: AiChatMessage) => void;
     onFileClick?: (item: AiContentItem) => void;
     onImageClick?: (item: AiContentItem) => void;
-    onAnnotationClick?: (item: AiContentItem) => void;
+    onAnnotationClick?: AiAnnotationClickHandler;
+    renderDialogueContentItem?: AiDialogueContentRendererMap;
     disabledFileItemClick?: boolean;
 }
 
@@ -78,6 +80,7 @@ export function DialogueBox({
     onFileClick,
     onImageClick,
     onAnnotationClick,
+    renderDialogueContentItem,
     disabledFileItemClick = false,
 }: DialogueBoxProps) @{
     const message = track(() => resolveProp(messageProp));
@@ -130,6 +133,8 @@ export function DialogueBox({
                                 onFileClick={onFileClick}
                                 onImageClick={onImageClick}
                                 onAnnotationClick={onAnnotationClick}
+                                renderDialogueContentItem={renderDialogueContentItem}
+                                message={message}
                                 disabledFileItemClick={disabledFileItemClick}
                             />
                         }

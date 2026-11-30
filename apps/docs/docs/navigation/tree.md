@@ -59,6 +59,14 @@ import { Tree } from '@lotus/ripple';
 ../../src/demos/navigation/tree/drag.tsrx
 ```
 
+`draggable` 与 `renderFullLabel` 可组合使用：库在自定义内容外提供一个稳定的块级拖拽宿主，自动接入六个拖拽事件，调用方无需手工绑定。悬停位置按宿主的真实矩形计算，拖拽状态类仍通过 `props.className` 传入；`autoExpandWhenDragEnter`、`hideDraggingNode` 和禁用源沿用现有处理。示例记录回调和原始节点身份，不自行重排数据。
+
+自定义内容应保持正常文档流，让宿主具有实际行高；虚拟模式仍要求内容符合 `itemSize` 的固定行高。宿主会增加一层 DOM，与 Semi 在返回根元素上注入属性的方式不同；未开启拖拽时宿主使用 `display: contents`。库尚未提供键盘拖拽排序，这次只补齐指针拖拽接线，不代表完整无障碍验收。
+
+```tsrx demo
+../../src/demos/navigation/tree/full-label-drag.tsrx
+```
+
 ### 自定义字段名映射
 
 数据源字段名不是标准的 `key`/`label`/`children` 时，用 `keyMaps` 声明映射关系，不需要预先转换数据结构。
@@ -66,6 +74,44 @@ import { Tree } from '@lotus/ripple';
 ```tsrx demo
 ../../src/demos/navigation/tree/key-maps.tsrx
 ```
+
+节点 `icon` 优先于全树 `icon`，全树图标仍可通过函数读取原始节点；两者均未提供时使用 directory 默认图标。`expandIcon` 支持渲染内容或函数，函数参数为 `{ class, expanded, onClick }`；自定义内容不会自动旋转，展开状态由函数参数反映。加载时优先显示加载图标，叶节点保留展开占位。
+
+```tsrx demo
+../../src/demos/navigation/tree/icons.tsrx
+```
+
+`renderFullLabel` 参数中的 `expandIcon` 现在是与默认行共用的完整展开控件，可直接写 `{props.expandIcon}`，包含点击接线、默认箭头方向、函数图标参数、加载图标和叶节点占位。不要再把它当作原始函数调用，也不必再包一层 `props.onExpand`。加载态会停止冒泡，不重复触发加载或行选择；显式 `isLeaf=true` 不显示展开入口，未指定 isLeaf 的异步节点加载为空后也显示占位，显式 `isLeaf=false` 则继续保留入口。
+
+```tsrx demo
+../../src/demos/navigation/tree/full-label-icon.tsrx
+```
+
+函数图标继续使用 lotus 的 `{ class, expanded, onClick }` 参数；静态内容保留自身事件处理，并通过外层控件接入展开，不复制 Semi 的 React 元素克隆。自定义整行的 ARIA 和键盘接线仍由调用方负责。单项 class/style、整页文档/API 的全量对齐仍需独立评估；整行拖拽见上方示例，没有增加 `TreeNode` 静态入口。
+
+单选重复点击已选节点会保留选中，并再次通知 `onSelect(key, true, node)`，不重复触发 `onChange`；这替换了原先再次点击取消的行为。多选勾选/取消均先通知操作节点的 `onSelect`，再通知 `onChange`，后者仍遵循级联与值归并规则。受控 `value` 暂不回写时界面保留外部值，可通过示例中的“应用候选值”检查回写结果；`onChangeWithObject` 不改变 `onSelect` 的 key/原始节点口径。
+
+```tsrx demo
+../../src/demos/navigation/tree/selection-events.tsrx
+```
+
+`renderFullLabel` 的 `onClick` 与默认行共用选择/展开处理：`expandAction="click"` 时先选择再展开，`"doubleClick"` 时由 `onDoubleClick` 展开，`false` 时只由 `onExpand` 展开。`"doubleClick"` 模式的行点击采用 500ms 静默窗口：首次立即选择，窗口内每次点击都延长等待、但不重复选择，也没有尾随通知；双击回调先于展开。因此双击多选行只勾选一次。每行独立计时，同 key 数据更新保留窗口，节点卸载后重新挂载则重新计时。默认行的键盘选择与 checkbox 独立操作仍即时执行；自定义行转发到 `props.onClick` 的键盘操作遵循同一窗口，可用 `props.onCheck` 单独接线勾选。独立开关调用 `onExpand` 会停止冒泡，避免同时触发行点击。禁用节点不能选择，但仍允许展开浏览后代。受控 `expandedKeys` 暂不回写时保留外部展开状态。
+
+```tsrx demo
+../../src/demos/navigation/tree/full-label-expand.tsrx
+```
+
+默认、虚拟与多选双击示例：
+
+```tsrx demo
+../../src/demos/navigation/tree/double-click.tsrx
+```
+
+示例使用公开的 `TreeRenderFullLabelProps`，显式提供整行 ARIA 和 Enter/Space 转发；库不会自动向自定义内容注入这些属性。自定义行在同一次挂载内保留 DOM，选择、展开及同 key 数据替换不会重置行内未受控输入或键盘焦点。
+
+`renderFullLabel` 在行挂载时调用一次，参数中的 `data`、`level`、`className`、`style`、`checkStatus` 和 `expandStatus` 通过 getter 提供最新值。在 JSX 属性/插值中直接读取，或用 `track(() => ...)` 派生；在回调 setup 中解构字段、展开对象或保存普通局部变量会得到当时的快照。示例中的 `hasChildren` 使用派生状态，更新同 key 节点后标签和事件数据仍读取最新节点。普通对象原地修改仍需通过响应式数据源通知更新。
+
+节点被过滤、随祖先收起而移除、滚出虚拟窗口或改变 key 时会卸载，不保证跨卸载保留输入。自定义内容自身的条件分支也可卸载局部 DOM，受控输入仍由外部 value 决定。自动拖拽接线、完整 `expandIcon` 控件和双击选择防抖已补齐，见上方示例；键盘拖拽与完整自定义行无障碍仍需独立验收。
 
 ## API 参考
 
@@ -87,18 +133,18 @@ import { Tree } from '@lotus/ripple';
 | draggable | 是否支持拖拽节点 | boolean | `false` |
 | emptyContent | 无数据/搜索无结果时的自定义展示内容 | any | - |
 | expandAction | 触发展开/收起的方式：`'click'` 整行可点（同时触发选中），`'doubleClick'` 双击展开，`false` 只能点展开图标 | `'click' \| 'doubleClick' \| false` | `false` |
-| expandIcon | 自定义展开图标 | any | - |
+| expandIcon | 自定义展开图标；函数接收 `{ class, expanded, onClick }`，自定义内容不自动旋转，加载态优先 | `any \| ((props: TreeExpandIconProps) => any)` | - |
 | expandedKeys | 受控的展开节点 key 数组 | string[] | - |
 | filterTreeNode | 开启搜索过滤：`true` 走内置包含匹配，函数则自定义匹配逻辑 | `boolean \| ((input: string, label: string, node: TreeNodeData) => boolean)` | - |
 | hideDraggingNode | 拖拽时是否隐藏原节点的拖拽镜像 | boolean | `false` |
-| icon | 自定义节点图标，支持函数形式接收 `(node: TreeNodeData)` | `any \| ((node) => any)` | - |
+| icon | 全树默认节点图标，支持函数形式接收 `(node: TreeNodeData)`；单项 icon 优先 | `any \| ((node) => any)` | - |
 | keyMaps | 自定义字段名映射，适配字段名不是 `key`/`label`/`value`/`children`/`disabled`/`isLeaf`/`icon` 的数据源 | `{ key?, label?, value?, disabled?, children?, isLeaf?, icon? }` | - |
 | leafOnly | 多选：value 只保留叶子节点 key，优先级高于 `autoMergeValue` | boolean | `false` |
 | loadData | 异步加载子节点，返回 `Promise<TreeNodeData[]>` | `(node: TreeNodeData) => Promise<TreeNodeData[]>` | - |
 | loadedKeys | 受控的已加载节点 key 数组，标记的节点展开不再触发 `loadData` | string[] | - |
 | multiple | 是否多选（三态级联） | boolean | `false` |
 | onChangeWithObject | `onChange` 回调传节点数据（对象/对象数组）而非 key | boolean | `false` |
-| renderFullLabel | 完全自定义整行节点渲染，替换默认的展开开关+checkbox+label 结构 | `(props) => any` | - |
+| renderFullLabel | 完全自定义整行节点渲染，替换默认的展开开关+checkbox+label 结构；onClick 遵循 expandAction | `(props: TreeRenderFullLabelProps) => any` | - |
 | renderLabel | 自定义节点文案渲染 | `(label: any, node: TreeNodeData) => any` | - |
 | searchRender | 自定义搜索框渲染，传 `false` 完全隐藏搜索框 | `boolean \| ((props) => any)` | - |
 | searchPlaceholder | 搜索框占位文字（`filterTreeNode` 开启时生效） | string | 本地化默认值 |
@@ -116,7 +162,7 @@ import { Tree } from '@lotus/ripple';
 | onExpand | 展开/收起节点时的回调 | `(expandedKeys: string[], info: { expanded: boolean; node: TreeNodeData }) => void` | - |
 | onLoad | 异步子节点加载完成后的回调 | `(loadedKeys: string[], node: TreeNodeData) => void` | - |
 | onSearch | 搜索框输入变化时的回调，第二个参数是搜索匹配节点的祖先展开 key 列表 | `(input: string, filteredExpandedKeys: string[]) => void` | - |
-| onSelect | 选中/取消选中节点时的回调（单选场景） | `(selectedKey: string \| null, selected: boolean, node: TreeNodeData) => void` | - |
+| onSelect | 单选选择及多选勾选/取消的回调，先于 onChange；单选重复选择仅通知本回调 | `(selectedKey: string, selected: boolean, node: TreeNodeData) => void` | - |
 
 `TreeNodeData` 结构：`{ key, label, value?, icon?, disabled?, isLeaf?, children? }`（传 `keyMaps` 时对应字段名可以不同）。
 

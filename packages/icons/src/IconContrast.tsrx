@@ -12,7 +12,7 @@ export function IconContrast(props: { class?: IconMaybeTracked<string>; style?: 
         height="1em"
         class={resolveIconProp(props.class)}
         style={resolveIconProp(props.style)}
-        aria-hidden={true}
+        aria-hidden="true"
         xmlns="http://www.w3.org/2000/svg"
     >
         <path fill="currentColor" fill-rule="evenodd" d="M12 23c6.075 0 11-4.925 11-11S18.075 1 12 1 1 5.925 1 12s4.925 11 11 11m8-11a8 8 0 0 1-8 8V4a8 8 0 0 1 8 8" clip-rule="evenodd"/>

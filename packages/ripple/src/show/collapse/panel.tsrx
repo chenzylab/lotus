@@ -78,6 +78,11 @@ export function CollapsePanel({
                 aria-expanded={isActive.value}
                 aria-disabled={disabled.value}
                 onClick={handleHeaderClick}
+                onKeyDown={(event: KeyboardEvent) => {
+                    if (event.target !== event.currentTarget || (event.key !== 'Enter' && event.key !== ' ')) return;
+                    event.preventDefault();
+                    if (!disabled.value && hasChildren) (event.currentTarget as HTMLElement).click();
+                }}
             >
                 @if (showArrow && expandIconPosition.value === 'left') {
                     <span class="lotus-collapse-arrow" aria-hidden="true" onClick={handleArrowClick}>

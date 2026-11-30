@@ -4,6 +4,7 @@ import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
 import { BasicToastDemo } from '../../demos/feedback/toast/basic.tsrx';
 import { StackToastDemo } from '../../demos/feedback/toast/stack.tsrx';
 import { ThemeToastDemo } from '../../demos/feedback/toast/theme.tsrx';
+import { FactoryToastDemo } from '../../demos/feedback/toast/factory.tsrx';
 
 module server {
     import { getDoc } from '../../lib/markdown';
@@ -18,6 +19,7 @@ const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/feedback/toast/basic.tsrx': BasicToastDemo,
     '../../src/demos/feedback/toast/stack.tsrx': StackToastDemo,
     '../../src/demos/feedback/toast/theme.tsrx': ThemeToastDemo,
+    '../../src/demos/feedback/toast/factory.tsrx': FactoryToastDemo,
 };
 
 export function ToastDocPage() @{
@@ -36,8 +38,9 @@ export function ToastDocPage() @{
                     @if (fragment.type === 'html') {
                         <div class="lotus-docs-markdown" innerHTML={fragment.html} />
                     } @else {
+                        const Demo = DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo;
                         <DocDemoCard highlightedSource={fragment.highlightedSource}>
-                            <{DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo} />
+                            <Demo />
                         </DocDemoCard>
                     }
                 }

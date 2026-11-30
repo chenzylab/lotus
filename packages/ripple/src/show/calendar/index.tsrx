@@ -461,6 +461,7 @@ function CalendarDaysView({
 
             .lotus-calendar-day-col {
                 position: relative;
+                height: max-content;
                 flex: 1;
                 border-inline-start: 1px solid var(--lotus-color-border);
             }

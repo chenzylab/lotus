@@ -3,6 +3,8 @@ import { DocsLayout } from '../../components/docs-layout.tsrx';
 import { DocDemoCard } from '../../components/doc-demo-card.tsrx';
 import { TooltipBasicDemo } from '../../demos/show/tooltip/basic.tsrx';
 import { TooltipPositionDemo } from '../../demos/show/tooltip/position.tsrx';
+import { OverPositionDemo } from '../../demos/show/tooltip/over.tsrx';
+import { FloatingFollowDemo } from '../../demos/show/tooltip/follow.tsrx';
 import { TooltipTriggerDemo } from '../../demos/show/tooltip/trigger.tsrx';
 import { TooltipConditionDemo } from '../../demos/show/tooltip/condition.tsrx';
 import { TooltipCustomDemo } from '../../demos/show/tooltip/custom.tsrx';
@@ -20,6 +22,8 @@ import { loadDoc } from server;
 const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/show/tooltip/basic.tsrx': TooltipBasicDemo,
     '../../src/demos/show/tooltip/position.tsrx': TooltipPositionDemo,
+    '../../src/demos/show/tooltip/over.tsrx': OverPositionDemo,
+    '../../src/demos/show/tooltip/follow.tsrx': FloatingFollowDemo,
     '../../src/demos/show/tooltip/trigger.tsrx': TooltipTriggerDemo,
     '../../src/demos/show/tooltip/condition.tsrx': TooltipConditionDemo,
     '../../src/demos/show/tooltip/custom.tsrx': TooltipCustomDemo,
@@ -46,8 +50,9 @@ export function TooltipDocPage() @{
                     @if (fragment.type === 'html') {
                         <div class="lotus-docs-markdown" innerHTML={fragment.html} />
                     } @else {
+                        const Demo = DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo;
                         <DocDemoCard highlightedSource={fragment.highlightedSource}>
-                            <{DEMO_COMPONENTS[fragment.demo.relativePath] ?? MissingDemo} />
+                            <Demo />
                         </DocDemoCard>
                     }
                 }

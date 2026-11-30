@@ -4,6 +4,7 @@ const zhCN: LocaleShape = {
   code: 'zh-CN',
   dir: 'ltr',
   Form: {
+    optional: '（可选）',
     requiredError: '该字段不能为空',
     patternError: '格式不正确',
     minError: (min) => `不能小于 ${min}`,
@@ -25,6 +26,18 @@ const zhCN: LocaleShape = {
   Select: {
     clear: '清除',
     emptyText: '暂无匹配结果',
+  },
+  AutoComplete: {
+    optionListLabel: '候选建议',
+  },
+  Feedback: {
+    placeholder: '请提供更多反馈',
+    optionalPlaceholder: '请提供更多反馈（选填）',
+    submit: '提交',
+    cancel: '取消',
+    dissatisfied: '不满意',
+    neutral: '一般',
+    satisfied: '满意',
   },
   Modal: {
     okText: '确定',
@@ -342,6 +355,10 @@ const zhCN: LocaleShape = {
     save: '保存',
     thinking: '思考中…',
     thoughtCompleted: '已完成思考',
+    annotationText: '篇资料',
+    stepInProgress: '进行中',
+    stepCompleted: '已完成',
+    stepLabel: '任务步骤',
   },
   AiToolCall: {
     inProgress: '调用中…',

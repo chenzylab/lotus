@@ -7,7 +7,7 @@
 >
 > **修正记录**：初版清单误数为 76 个且漏收 Chart（图表）、IconButton，AI 分类下的 AIButton/AIIcon/AITag/AIFloatButton 经源码核实（`packages/semi-ui` 无对应独立目录）**不是独立组件**，而是 Button/Icon/Tag/FloatButton 的 AI 主题视觉变体（`theme`/`type` prop 层面的差异），已并入对应基础组件，不单列 DoD 条目，但会在对应组件的 SPEC 验收标准里要求支持该变体。Chart（Semi DV）经核实 Semi 官方没有独立组件源码（"Semi DV"是闭源 SaaS 平台生成的 VChart 主题包），lotus 走"包一层 VChart + 移植其主题层实现方式"路线，已交付并纳入 Phase 3 排期（见该 Phase 条目），不再是「待裁定」。
 >
-> **最终口径：实际统计各 Phase 清单条目共 84 个纳入 DoD 排期的自研组件/条目**（Phase 1: 16、Phase 2: 15、Phase 3: 24（含 Chart）、Phase 4: 14、Phase 5: 12、Phase 6: 3；含 IconButton、Locale 这类非纯视觉条目）+ 4 项并入基础组件的 AI 主题变体要求（AIButton/AIIcon/AITag/AIFloatButton，不单列 DoD）。此数字大于源码目录数（85）是因为 IconButton 单列、Chart 无对应源码目录仍单列，小于「85 源码目录 + 4 官网 AI 变体名目 + 1 Chart」是因为 AI 变体不重复计数、`trigger`/`resizeObserver` 等内部基础设施不计入面向用户的组件清单。Phase 2 原清单误列的 Feedback（Result 结果页）经核实是 Ant Design 组件、Semi Design 无对标，已从清单移除。
+> **原阶段口径：实际统计各 Phase 清单条目共 84 个纳入 DoD 排期的自研组件/条目**（Phase 1: 16、Phase 2: 15、Phase 3: 24（含 Chart）、Phase 4: 14、Phase 5: 12、Phase 6: 3；含 IconButton、Locale 这类非纯视觉条目）+ 4 项并入基础组件的 AI 主题变体要求（AIButton/AIIcon/AITag/AIFloatButton，不单列 DoD）。该数字按交付条目去重，与源码目录数口径不同：IconButton、Chart 单列，AI 变体不重复计数，`trigger`/`resizeObserver` 等内部基础设施不计入面向用户的组件清单。2026-11-17 对照 Semi 2.105.0 源码纠正：此前将 Feedback 误认作 Result 并排除，实际 Semi Feedback 是用户反馈采集组件，现已补齐；FloatButtonGroup、SplitButtonGroup、InputGroup 等公开组合组件也已在原阶段口径之外完成补齐。原 84 项完成不代表当前 Semi 公开组件全部覆盖，新增缺口见下方「Semi 2.105 覆盖补齐」。
 >
 > 本文件是唯一进度看板：每个组件完成 DoD（见 AGENTS.md 第 3 节）后在此打勾，不要另建进度文档。
 
@@ -17,14 +17,14 @@
 
 - [x] Button 按钮（含 AI 主题变体，对应官网 AIButton）
 - [x] IconButton 图标按钮（源码 `semi-ui/iconButton`，无独立文档页，随 Button 一并交付；复用 ButtonFoundation，未做多色 icon fill 增强。Semi 比对补记：`semi-ui/iconButton/index.tsx` 完整包装 `<Button>`（`return <Button {...otherProps}>`），支持 `children` 文本 + `iconPosition` + `noHorizontalPadding` + `contentClassName` 全部真实生效——此前误判这几个 prop 对 lotus"恒定正方形架构"无意义而不补，实际是判断依据有误（把"lotus 当前默认设计没有这个维度"等同于"Semi 该 prop 是死 prop"）；已补齐 `children`/`iconPosition`/`noHorizontalPadding`/`contentClassName`：无 `children` 时保持恒定正方形纯图标按钮，传入 `children` 后切换为与 Button 相同的横向撑开布局，`aria-label` 同步改为仅无 `children` 时必填）
-- [x] Icon 图标（含 AI 主题变体，对应官网 AIIcon；`@lotus/icons` 524 个 = Semi `semi-icons` 一手来源正式图标 523 个 + lotus 自有 `lotus_logo.svg` 1 个，`@lotus/icons-lab` 独立成包，84 个与一手来源 `semi-icons-lab` 完全对齐——此前"524 个正式+lab"这句表述容易误读成"524 已含 lab"，核实澄清：lab 图标不在这 524 之内，是单独一个包）
+- [x] Icon 图标（含 AI 主题变体，对应官网 AIIcon；2026-11-17 同步四个 Pin 后，`@lotus/icons` 共 528 个 = Semi `semi-icons` 正式图标 527 个 + lotus 自有 `lotus_logo.svg` 1 个；`@lotus/icons-lab` 独立成包，84 个实验性图标不包含在这 528 个内）
 - [x] Typography 字体排印
 - [x] Divider 分割线
 - [x] Space 间距
 - [x] Grid 栅格
 - [x] Layout 布局
 - [x] FloatButton 悬浮按钮（含 AI 主题变体，对应官网 AIFloatButton；badge 支持待 Badge 组件就绪后补齐）
-- [x] Resizable 可调整大小（8 方向手柄，拖拽算法在 Foundation 自研；ResizeGroup 多面板联动留作二期）
+- [x] Resizable 可调整大小（8 方向手柄，拖拽算法在 Foundation 自研；ResizeGroup / ResizeItem / ResizeHandler 多面板联动已实现并公开）
 - [x] Input 输入框
 - [x] InputNumber 数字输入框
 - [x] Checkbox 多选框
@@ -35,16 +35,16 @@
 ## Phase 2 — 导航 + 反馈 (Navigation + Feedback)
 
 - [x] Tabs 标签页
-- [x] Breadcrumb 面包屑
-- [x] Steps 步骤条（basic/fill 两种变体；nav 可点击导航式变体因与 Tabs 高度重叠本期不做）
+- [x] Breadcrumb 面包屑（2026-11-30 第十四批补齐单项 class/style、separator、noLink、onClick 和自定义内容的导航外壳；当前页与物理末项独立计算，沿用 routes 数据入口，详见下方 Semi 补齐清单）
+- [x] Steps 步骤条（basic/fill/nav 三种变体及单步 class/style、ARIA、鼠标/键盘事件齐全；2026-11-27 第十三批补齐动态 items、禁用语义及当前步通知；沿用数据接口，未提供同名声明式 Step 入口，详见下方 Semi 补齐清单）
 - [x] Pagination 分页
 - [x] Anchor 锚点
 - [x] BackTop 回到顶部
 - [x] Navigation 导航
-- [x] Tree 树形控件（完整版：展开收起 + 单选/多选三态级联 + 搜索过滤 + loadData 懒加载，用户明确要求不满足于 Phase 2 基础版）
+- [x] Tree 树形控件（展开收起、单选/多选三态级联、搜索过滤与 loadData 懒加载；2026-11-30 第十六批补齐默认节点 expandIcon、单项 icon 优先级及同 key 节点图标/名称更新。第十七批补齐单选保留选中、多选 onSelect、受控暂停回写及严格禁用同步；Tree 81/81，定向语句覆盖率 86.59%，已超过 85% 门槛。第十八批补齐 renderFullLabel 点击展开接线，第十九批修复同次挂载内自定义行更新丢失焦点/输入的问题，第二十批补齐自定义行自动拖拽宿主与生命周期接线，第二十一批补齐完整 expandIcon 控件、加载保护与异步空叶判定，第二十二批补齐 doubleClick 模式逐行 500ms 选择防抖。专项验收见下方记录，不据历史勾选宣称全部 DoD 已达标）
 - [x] Banner 通栏
 - [x] Notification 通知（6 个 position 分组渲染；结构对齐 ToastListFoundation，unshift 插入队列头部）
-- [x] Toast 轻提示（stack 折叠视觉已实现；ToastFactory 多实例高阶能力简化为单例模块，已在验收标准里注明是主动简化）
+- [x] Toast 轻提示（stack 折叠视觉已实现；2026-11-22 补齐 ToastFactory.create 多实例，配置、同 ID 消息、容器、计时器与销毁独立；保留单实例多容器扩展，完整契约及验证见 Semi 2.105 对齐 SPEC 第十批）
 - [x] Popconfirm 气泡确认框（组合复用 Popover，未重新实现浮层定位）
 - [x] Progress 进度条
 - [x] Skeleton 骨架屏
@@ -67,14 +67,14 @@
 - [x] Timeline 时间轴
 - [x] Image 图片（含 ImagePreview 多图批量预览：缩放/旋转/比例切换/拖拽平移/左右切换/预加载/懒加载）
 - [x] Carousel 走马灯（数据以 items 数组传入，非 Semi 原始的纯 JSX children——Ripple 无 React.Children.map 的必要调整）
-- [x] Modal 对话框（暂不含 Modal.info/success/error/warning/confirm/destroyAll 静态便捷方法，后续单独评估命令式挂载 API）
+- [x] Modal 对话框（2026-11-26 第十二批已补齐 info/success/warning/error/confirm/destroyAll、update/destroy、异步生命周期与公开类型；尚无 useModal/contextHolder，静态独立根不继承调用位置 Context；验收见下方 Semi 补齐清单及对应 SPEC）
 - [x] SideSheet 侧边栏（placement 四方向、size 预设、keepDOM，无 Semi 等价的静态便捷方法）
-- [x] Calendar 日历（仅 week/month 模式，不含 range/day 模式；重叠事件分组算法对齐 Semi 简化版——仅同起止时间并排，非通用区间重叠检测）
-- [x] OverflowList 自适应列表（仅 renderMode=collapse，不含 scroll 模式；ResizeObserver 驱动的两阶段渲染+线性累加折叠算法）
+- [x] Calendar 日历（week/month/range/day 模式均已实现；2026-11-23 补齐缺失单端点的同日裁剪，保留显式跨日，并修复 day/week/range 事件定位容器与 24 小时刻度高度不一致；重叠事件分组算法对齐 Semi 简化版——仅同起止时间并排，非通用区间重叠检测）
+- [x] OverflowList 自适应列表（支持 collapse 与 scroll；ResizeObserver 驱动两阶段折叠计算，IntersectionObserver 支持滚动模式）
 - [x] ScrollList 滚动列表（wheel/normal 两种模式 + cycled 循环滚动，交互完全依赖原生滚动+JS吸附判定，对齐 Semi 的"零自研拖拽层"设计）
 - [x] Highlight 高亮（三段式纯函数流水线算法：findChunks→combineChunks→fillInChunks，对齐 Semi 的重叠合并策略）
 - [x] Cropper 图片裁剪（自研坐标系：`centerPoint` 表达图片/裁切框位置，8 方向拖拽+可选 aspectRatio 锁定，滚轮以鼠标为锚点缩放，绕裁切框中心旋转；导出用 Canvas 2D `getImageData`/`putImageData` 处理越界裁切；主动新增 Semi 没有的 `onCrop` 声明式回调 + `getCropperApi` 命令式 API 并存）
-- [x] UserGuide 用户引导（popup/modal 两种模式；popup 用 SVG `<mask>` 镂空遮罩 + 复用 Tooltip/Popover 的共享定位引擎（虚拟锚点=高亮框矩形，不重复实现坐标数学）；主动修正 Semi 源码的 `||` 吞掉 `spotlightPadding: 0`、状态机负索引边界 bug；新增键盘方向键/ESC、resize 自动重定位——Semi 完全空白；不做 Semi 半成品的 `getPopupContainer`）
+- [x] UserGuide 用户引导（popup/modal 两种模式；popup 用 SVG `<mask>` 镂空遮罩 + 复用 Tooltip/Popover 的共享定位引擎（虚拟锚点=高亮框矩形，不重复实现坐标数学）；支持 `spotlightPadding: 0`、状态机负索引边界保护、键盘方向键/ESC、resize 自动重定位；2026-11-17 已补齐新版 scroll/resize 跟随、getPopupContainer、步骤遮罩及配置行为，支持动态 steps/global mask，与 Modal/SideSheet 共享滚动锁，实际修复 SVG 镂空区域吞点击；详见下方 Semi 2.105 补齐清单及对应 SPEC）
 - [x] Chart 图表（柱状/折线/面积/饼图/漏斗/雷达 6 种类型；调研先确认了一个与既有记录不符的重要事实并已更正——Semi 官方所谓"Semi DV"**没有独立组件源码可移植**：`~/i/semi-design` 的 `packages/semi-ui` 里完全没有 Chart 组件目录，文档页 `content/show/chart/index.md` 的真实内容是"图表主题定制服务"说明——设计师在一个闭源 SaaS 配置平台（DSM）上配色，一键发布成独立 npm 主题包（真实检查过 `@visactor/vchart-semi-theme`），业务代码直接用 `@visactor/vchart` 原生 spec API，Semi 团队没有写过任何图表渲染逻辑；因此本组件走"包一层 VChart（MIT，`^2.1.6`）+ 移植其官方主题包的实现方式"路线，不是从 Semi 源码移植。图表类型范围以文档明确描述的 5 种（柱状/折线/面积/饼图/漏斗）+ 反查 `@visactor/vchart-semi-theme` 真实发布产物额外内置的雷达图（文档未提及但主题包 `esm/common/series/radar.js` 确实存在）合计 6 种为准，用户明确要求全部覆盖不分期。Foundation 层是纯函数（`resolveChartSpec` 只做 `type`/`data`/`spec` 字段组装，不重新发明 VChart 的 spec 概念），与 Lottie/CodeHighlight 同一惯例——VChart 与 lottie-web 同属"自行管理实例生命周期"的第三方库，`.tsrx` 渲染层的挂载/更新/销毁三段式结构直接照抄 Lottie 模式（容器 ref + effect + 命令式实例通过 `getChartInstance` 回调交出）。主题层（`show/chart/theme.ts`）继承 `@visactor/vchart-theme-utils` 导出的 `VChartExtendThemeHelper` 抽象基类——这正是 Semi 官方主题包自己的实现方式，非 lotus 自创接入点；`packages/tokens` 新增 20 色图表分类色板 `chartDataColor`（`--lotus-color-data-0..19`，取值来源于 `@visactor/vchart-semi-theme` 的 `common/data-scheme.js`，亮暗模式共用同一份值——分类色板追求跨系列可区分度这一客观属性，不需要跟随背景明暗调整），其余约 28 个语义槽位（背景/文字/坐标轴/图例/tooltip 等）逐项对照 Semi 的 `paletteTokenMap` 迁移到 lotus 对应的 CSS 变量名，仅 3 个 slot 因 lotus 没有独立灰阶 scale/纯白常量而改用语义最接近的既有 token 代替（文字色阶/border 顶替灰阶三级、`bg-0` 顶替纯白，均在源码注明是刻意等价映射而非遗漏）。真机验证（ego-browser，canvas 像素采样而非视觉截图——环境的 CDP 截图对 canvas 内容失效，改用 `getImageData`/`toDataURL` 直接读取渲染结果验证）过程中发现并修复两个真实 bug：(1) VChart 构造参数 `options.theme` 一旦传值会被永久固化，导致后续 `setCurrentThemeSync` 切换主题的调用完全不生效（画面卡在挂载时的旧主题）——这是读 VChart 源码 `_updateCurrentTheme` 内部 `mergeTheme` 优先级顺序才定位到的，TS 类型签名完全体现不出这个陷阱，修复为构造时不传 `theme`、构造完成后立即显式调用一次 `setCurrentThemeSync` 应用初始主题（踩坑 #99）；(2) VChart 内部 `ResizeObserver` 自动量测容器尺寸在 CSS Grid `1fr` 轨道下会形成"canvas 撑大容器→触发观察者→canvas 被设置得更宽"的正反馈循环，在挂载和主题切换触发的重渲染两个独立时间点各复现一次，根因是 `1fr` 轨道默认 `min-width:auto` 而非案例最初以为的 Chart 组件自身样式问题，最终修复是 playground demo 把 `gridTemplateColumns` 从 `repeat(3, 1fr)` 改为 `repeat(3, minmax(0, 1fr))`，不是在 Chart 组件内部加防御 CSS（两次问题的具体排查方法与通用教训均记入 `specs/cross-cutting/foundation-adapter-pattern.md` 踩坑 #99 及紧邻其后的 CSS Grid 踩坑）。e2e 覆盖 `e2e/show/chart.spec.ts`，4 用例 20/20（`--repeat-each=5`）全过，含 canvas 非空壳验证、暗色主题切换像素级回归防护、多分类颜色互异验证）
 
 ## Phase 4 — 复杂数据录入与展示 (Data Entry 高阶 + Table)
@@ -84,7 +84,7 @@
 - [x] Select 选择器（提前于 Phase 1 随核心表单一并交付。全面验收审计后补充：新增 `virtualize?: { height?, itemSize }` 配置对象 prop，开启后复用 `base/virtual-list.ts`（Transfer 组件已验证的同一份纯算法）做固定行高虚拟滚动——审计发现此前 Select/Cascader/TreeSelect 完全没有声明虚拟化能力、且 Table 声明的 `virtualized` prop 从未真正消费是个死 prop，Phase 4 spec 要求这四个组件复用同一虚拟化实现的验收标准此前从未满足；本次先落地 Select，选项渲染抽出 `SelectOptionItem` 子组件供虚拟化/非虚拟化两条路径共用；e2e 覆盖 `e2e/input/select.spec.ts` 新增 1 用例验证 1 万条选项只渲染可见区间+滚动动态切换+点击选中，9/9 全过；Cascader/TreeSelect/Table 三者虚拟化改造复杂度明显更高（多列联动/树形动态展开/固定列+树形+行选择等既有特性共存），留作后续任务分别处理）
 - [x] Cascader 级联选择（单个 Popover + 内部横向 flex 多列面板，对齐 Semi 架构不做多浮层依次定位；多选三态级联直接复用 Tree 的 check-cascade 算法，Semi 源码本身也是同一份算法；`autoMergeValue`/`leafOnly`/`checkRelation` 选中态折叠层为 Cascader 特有；搜索用路径打平匹配，模型与 Tree 的"展开祖先链"不同；支持 loadData 异步懒加载。全面验收审计后补充：新增 `virtualize?: { height?, itemSize }` prop，每一列各自独立虚拟滚动（不是整个面板一次性虚拟化）——因为 Cascader 是多列联动、每列选项数量可能都很大，用 `colIndex -> scrollTop` 的映射维护各列独立滚动位置，复用 `base/virtual-list.ts` 同一份纯算法；单个级联项渲染抽出 `CascaderColumnItem` 子组件供虚拟化/非虚拟化两条路径共用；e2e 覆盖新增 1 用例验证单列 1000 个子节点只渲染可见区间+滚动动态切换+点击选中，15/15 全过）
 - [x] TreeSelect 树形选择（"Select 式触发器外壳 + Tree 渲染逻辑内联进浮层"，算法层 100% 复用 Tree 的 tree-data/check-cascade/expand/search 四个纯函数模块零改动，不重新实现；不直接嵌入整个 Tree 组件避免双重搜索框/状态同步问题；新增 `checkRelation='unRelated'` 独立勾选分支与 `maxTagCount` 多选标签折叠——lotus 目前唯一支持标签折叠的选择器类组件。全面验收审计后补充：新增 `virtualize?: { height?, itemSize }` prop，`flatNodes` 天然是展开路径上可见节点的扁平数组、固定行高，直接复用 `base/virtual-list.ts` 做单区间虚拟滚动（不需要像 Cascader 那样按列拆分）；单个节点渲染抽出 `TreeSelectNodeItem` 子组件供虚拟化/非虚拟化两条路径共用。**过程中发现并修复一个影响 Select/Cascader/TreeSelect 三者的真实 CSS 作用域 bug**：tsrx 的 scoped CSS 只对组件自身模板直接渲染的节点生效，不会传导进被调用的子组件——`SelectOptionItem`/`CascaderColumnItem`/`TreeSelectNodeItem` 三个子组件渲染出的元素上完全没有被打上主组件的 scoped hash class，导致这三个组件里所有留在主组件 `<style>` 块里、描述子组件视觉的 CSS 规则实际从未生效（TreeSelect 表现为节点高度从声明的 `min-height:32px` 塌陷到内容自然高度 22px，虚拟化列表的固定行高包裹层与实际内容高度不一致，导致点击命中位置偏移、`aria-expanded` 无法正确切换，10/10 必现；Select/Cascader 因为没有测试断言依赖这些视觉细节而未被发现，但 padding/hover 背景色/颜色等样式同样完全不生效）。根因经调研 Ripple 编译器源码（`@tsrx/ripple` 的 `create_style_class_map`/`apply_css_definition_metadata`，`collect_css_prunable_elements` 只收集 `node_children(component)` 范围内的元素）确认为既定设计，不是编译器 bug；修复方式对齐 Ripple 官方仓库 `website-new/src/components/sidebar.tsrx` 的标准范式——`Sidebar`/`SidebarGroup`/`SidebarItem` 每个组件各自拥有独立 `<style>` 块。给三个子组件各自补上独立 `<style>` 块（内容从主组件 `<style>` 块搬移，不重复定义）后，TreeSelect 的 virtualize e2e 用例 `--repeat-each=10 --workers=1` 10/10 稳定通过，`e2e/input` 全量 188/188 通过）
-- [x] AutoComplete 自动补全（增强型 Input 而非选择器：允许自由文本，无内置候选项过滤/匹配算法，`data` 展示什么完全由消费方在 `onSearch` 回调里自行决定；复用 Cascader 已验证的 Popover(trigger="custom") + document mousedown 双 contains 判断浮层开关模式，但触发器点击语义改为"仅关闭态点击才打开，已打开时点击输入框内部不关闭"——因为触发器本身是可编辑文本框，不能像 Cascader/TreeSelect 那样无条件 toggle；键盘导航含循环回绕、跳过 disabled 项）
+- [x] AutoComplete 自动补全（允许自由文本，无内置候选过滤，`data` 由消费方在 `onSearch` 中生成；输入框仅在关闭态点击时打开。2026-11-30 第十五批补齐 data 单项 class/style、动态候选焦点重算、长列表及重开已选项滚动、选择关闭通知、中英文列表名称与键盘入口；沿用数据接口，完整验收及保留边界见下方 Semi 补齐清单）
 - [x] DatePicker 日期选择器（参考同源项目 chenzy.design 的 Semi 对齐实现移植，date-fns 驱动，是 lotus Foundation 层第一次引入外部依赖；覆盖全部 7 种 type：date/dateRange/dateTime/dateTimeRange/month/monthRange/year；date/dateRange 走日历网格，month/monthRange/year 走独立的 ScrollList/ScrollItem 年月滚轮，dateTime 系列复用 TimePicker 拆出的 TimeColumns 时间列；range 选择状态机、双面板防撞月导航、disabledDate、presets 快捷选项、needConfirm+Footer 确认流程、点导航标题 drill-down 到年月滚轮再跳回日历网格均已实现；insetInput 面板内输入框未接入 UI 层（Foundation 方法已就绪，留作后续迭代）；timeZone 时区转换未实现（Semi 该特性依赖 date-fns-tz + IANA 偏移表，收益/成本比低，明确排除在外））
 - [x] TimePicker 时间选择器（为支撑 DatePicker 的 dateTime 系列而先行拆出：触发器复用 Input 可键入时间串，面板复用 ScrollList/ScrollItem 滚动列；type='time' 单选/type='timeRange' 范围选择共用同一个可编辑输入框，按 rangeSeparator 拆两端；12 小时制 AM/PM 列、disabledHours/Minutes/Seconds、hideDisabledOptions、按已选值联动的 disabledTime 全部对齐 Semi；浮层开关复用 AutoComplete 已验证的"仅关闭态点击才打开"模式）
 - [x] Slider 滑动输入条（单值/range 双滑块共用同一组件，`range` prop 切换，对齐 Semi 的设计；拖拽状态机移植自 Semi semi-foundation/slider/foundation.ts 的像素↔数值换算算法，range 模式两手柄允许贴住不允许穿越——越界时两值一起收缩到静止那一端的当前值；键盘方向键/PageUp/PageDown/Home/End 完整实现，range 下 Home/End 对贴住对侧手柄而非跳全局边界；marks 刻度标记、tipFormatter 自定义提示、vertical 垂直方向、disabled 均已实现；rail 点击跳转按像素距离判定操作哪个手柄）
@@ -120,11 +120,58 @@
 - [x] AiChatInput AI 输入框（Semi 真实存在的组件，正式名 `AIChatInput`，与 AiChatDialogue 配对但完全独立的组件，本身不含消息列表；数据模型是独立的一套（`AiInputContent[]`：tiptap 编辑器内部节点归一化，text/skillSlot 两种形态），与 AiChatDialogue 的 `AiContentItem[]`（OpenAI Response/ChatCompletion 语义）是两套不同类型体系，通过桥接函数（`inputToMessage`/`inputToChatCompletion`）单向转换——调研确认 Semi 官方也不提供这层桥接，是 chenzy.design 生态自建、lotus 沿用的设计；编辑器是极简 tiptap 文档模型（`Document+Paragraph+Text+HardBreak`，非 StarterKit）+ 三个自定义 slot 节点（skillSlot 技能 chip/selectSlot 下拉填空/inputSlot 可编辑填空，均为纯 DOM NodeView，不依赖任何框架绑定包，inputSlot 用 `{dom, contentDOM}` 双返回值支持内部可编辑内容）；Foundation 是轻量状态机（引用/附件/建议导航/技能追踪/Configure 配置区状态），核心归一化与 HTML 生成全部下沉到纯函数（`transformDocToContents`/`getSkillSlotHTML`等）；附件上传复用已有 Upload 组件真实流程（不支持自定义 trigger 外观，采用其默认 UI）；Configure 区因 Ripple 无 HOC/Context 等价机制，改用"显式接收当前值+onChange 回调"的薄封装组件（`ConfigureSelect`/`ConfigureButton`/`ConfigureRadioButton`）替代 Semi 的 `getConfigureItem` HOC，语义等价不引入额外抽象层；`Configure.Mcp` 联动已有 `Sidebar.MCPConfigure`（共享 `MCPOption` 类型）；命令式 API（setContent/focusEditor/getEditor）通过 `getAiChatInputApi` 回调交出；真机验证阶段发现并修复两个真实 bug：`Button` 组件内部把 `disabled`/`loading` 包了一层只在挂载时求值一次的内部 state，导致 `disabled` prop 动态变为 `false` 后 `onClick` 仍被误判拦截（踩坑 #94，影响全部 Button 消费方，修复为 `Adapter.getState` 直接实时读 prop）；`SkillSlot` tiptap 节点 `value`/`label` attribute 缺少 `parseHTML`，导致手工拼接 HTML 插入的技能 chip 丢失文本内容（踩坑 #95）；e2e 覆盖 `e2e/show/ai-chat-input.spec.ts`，10 用例 50/50（`--repeat-each=5`）全过）
 - [x] AiComponent AI 组件（**核实结论：Semi 官方源码/文档中不存在名为 `AiComponent`/`AIComponent` 的独立组件**——`~/i/semi-design/content/ai/aiComponent/index.md` 是 AI 分类的文档总览页而非组件 API 文档，`packages/semi-ui` 下 76 个组件目录里没有对应实体；chenzy.design 同样只有一篇导览 markdown、没有独立组件文件，两个姊妹项目结论一致。该文档把 AI 能力拆成三块，逐条核实均已落地或不适用：AI Token（20 个渐变色变量，Phase 1 已实现于 `packages/tokens/src/static-tokens.ts` 的 `aiColor`）、AI Icon（属于图标移植范围，已完成）、AIChatInput/AIChatDialogue/Sidebar（均已完成，见上方条目）；唯一遗留的真实缺口是既有 `Button`/`Tag` 组件的 `colorful`（AI 多彩风格）prop——`FloatButton.colorful` Phase 1 已实现，`Button`/`Tag` 此前遗漏。本次补齐：`Button.colorful`（仅 `type=primary/tertiary` 生效，其余 type 静默无效果，对齐 Semi 只在这两个 type 定义 `colorful` 样式规则；solid 主题渐变背景消费 `--lotus-color-ai-general`，light/borderless 主题用 `background-clip:text` 渐变文字）、`Tag.colorful`+`Tag.gradient`（`solid`/`light`/`ghost` 三种 type 均支持，colorful 用纯色 `--lotus-color-ai-purple`，colorful+gradient 用三色渐变，light/ghost 的 gradient 均用 `background-clip:text` 做渐变文字/渐变描边文字，忽略 `color` 语义色）；两处均为纯 prop→class/CSS 映射，无 Foundation 状态机（与既有 FloatButton.colorful 同一模式）；测试并入既有文件而非新开 spec：`e2e/basic/button.spec.ts`、`e2e/show/tag.spec.ts` 新增 4 用例，65/65（`--repeat-each=5`）全过）
 
+## Semi 2.105 覆盖补齐（2026-11-17）
+
+对应规范：`specs/cross-cutting/semi-2.105-alignment.spec.md`。以下是原阶段条目之外的新增覆盖任务，不将已完成主组件直接改判为完全未实现。
+
+- [x] 四个 Pin 图标：SVG 与上游一致、生成组件/许可声明/公共导出完整；按需构建单图标 1 个函数、全量 528 个；同步修复正式图标生成器的 aria-hidden 字符串输出。
+- [x] 公共子组件第一批：AiChatReasoningBlock、AiChatInputConfigureSelect/Button/RadioButton/Mcp、SidebarCodeItemView；Props/数据类型、三个生产文档独立示例、交互及 axe 验证齐全。2026-11-17 同一次相关回归 70/70 通过，附件删除竞态另测 3/3，四处 typecheck 和两个消费方 build 通过；对比度及构建告警限制见 `cross-cutting/semi-2.105-alignment.spec.md`。
+- [x] Feedback 用户反馈采集（恢复遗漏，归属 Phase 2）：五类内容、Popup/Modal、预填与受控值、异步提交/取消、按钮覆盖、关闭生命周期和中英 locale 齐全；七类真实文档示例、八个入口及两份视觉基线。相关回归 75/75，最终样式专项 9/9，Foundation 1909/1909、locale 4/4、五处类型检查、两个生产构建和源码 Lint 通过；水合后生产交互及 200% 页面 CSS zoom 已实测，原生浏览器缩放/对比度限制见对应 SPEC。
+- [x] FloatButtonGroup 悬浮按钮组（归属 Phase 1）：数据项、动态角标/禁用、链接、单项及组回调、取消冒泡、原生按钮键盘操作和公共类型齐全。
+- [x] SplitButtonGroup 分裂按钮组（归属 Phase 1）：支持 Dropdown 包装、动态增删和 RTL 首尾圆角，保留按钮间细缝。
+- [x] InputGroup 输入组合（归属 Phase 1）：九类输入控件 Context 继承响应式尺寸/禁用态，子项禁用/焦点回调显式覆盖，完整标签协议与 Form.optional 中英语言 token；使用 fieldset/legend 语义和独立组合类名。三项本批相关回归 236/236、最终源码定向回归 24/24、语言包单测 4/4、五处类型检查、两个生产构建及源码 Lint 通过；三页生产示例水合已实测，缩放与对比度限制详见对应 SPEC。
+- [x] AI 对话 Step 任务步骤组件（归属 Phase 6）：公开 AiChatStep/Props/Step/Action 数据，独立折叠、动态状态与数组替换重置、键盘/ARIA、减少动画偏好、计划自定义内容渲染及真实文档示例完整；不是导航 Steps。
+- [x] AI 对话 Annotation 聚合引用摘要（归属 Phase 6）：公开 AiChatAnnotation/Props/数据、响应式头像溢出与计数、完整数组回调、文本自动聚合与文件过滤、非流式/流式资料保留、推理内自定义组合、中英 locale 和文档齐全。与 Step 同批相关回归 58/58、最终专项 6/6（含生产文档集成）、Sidebar 关闭专项 10/10、Foundation 1911/1911、locale 4/4、五处类型检查、两个生产构建及 Lint 通过；两份视觉基线和暗色对比度专项通过，水合/缩放及全页对比度限制详见对应 SPEC。
+- [x] UploadFileCard / TabsTabButton：独立 Props、样式、公开类型、响应式数据及可访问名称、键盘操作、图片失败回退与对象 URL 释放完整；上游 Tabs 实际入口为 Tabs.TabItem。两页真实文档及两份基线齐全；最终关联 63/63、生产专项 3/3、Foundation 定向 91/91、三处类型检查、两个生产构建和源码 Lint 通过；缩放、对比度及构建告警边界见对应 SPEC。
+- [x] Form 字段绑定控件与 Section / Label / ErrorMessage / InputGroup 组合套件：19 类字段包装及 Props、四个辅助组件、值/禁用/校验回流、组合错误聚合与清理、标签配置和中英可选提示齐全；三组真实示例与首次视觉基线已查看。修复 DatePicker 失焦吞点击、TreeSelect 受控通知旧值及七类控件响应式 ARIA。最终相关回归 188/188、生产交互 4/4、Form Foundation 42/42、三处类型检查、两个生产构建及源码 Lint 通过；对比度、CSS zoom 与既有构建告警边界见对应 SPEC。
+- [x] UserGuide：补齐 capture scroll/resize 跟随、组件/全局容器与平移原点补偿、共享滚动锁、popup/modal 步骤遮罩、动态 steps/global mask、步骤类名，以及主题/按钮配置优先级；修复 SVG 镂空区域吞点击和嵌套滚动区裁剪目标。两组真实示例、完整 API 与首次视觉基线齐全。相关回归 61/61、生产交互 6/6、Foundation 与共享锁 33/33、三处类型检查、两个生产构建及源码 Lint 通过；容器缩放/旋转、Over 定位和对比度边界见对应 SPEC。
+
+- [x] 共享浮层四个 Over 位置（2026-11-22）：16 值公共类型、四角锚点、独立轴翻转、margin/spacing 与动画原点齐全；Tooltip/Popover/UserGuide 明确不渲染 Over 箭头，真实三组件示例及 API 同步。新旧定位 51/51（语句覆盖率 96%）、关联回归 81/81、生产交互 15/15、三处类型检查、Foundation 与两个消费方构建及源码 Lint 通过；视觉基线、亮暗截图已查看。算法、文档全量对齐与 a11y 保留边界见对应 SPEC 第八批。
+
+- [x] Tooltip / Popover 定位跟随（2026-11-22）：可见期间跟随窗口 resize、相关祖先/页面 scroll，同帧合并测量，隐藏（含 keepDOM）/卸载移除监听与取消待执行帧；普通/Over 四个真实示例齐全。最终关联回归 90/90、生产交互 8/8、三处类型检查、两个消费方生产构建、源码 Lint 通过；默认视觉基线及生产亮暗截图已查看，保留边界见对应 SPEC 第九批。
+
+- [x] ToastFactory 多实例（2026-11-22）：公开工厂/API/配置类型，默认 Toast 和新实例的配置、消息 ID、计时器与销毁互相隔离；共享/不同容器、回调重开、100 次销毁重建及真实示例完整。关联回归 29/29、生产交互 9/9、原队列单测 15/15、三处类型检查、两个消费方构建与源码 Lint 通过；视觉、Context 及 a11y 边界见对应 SPEC 第十批。
+
+- [x] Calendar 缺失端点同日补全（2026-11-23）：只缺 start/end 时默认减/加实际一小时，越日截到已有端点当天；显式跨日保留，输入不变。同步修复 day/week/range 定位列高度，真实示例支持动态端点切换与日初/日末滚动。单测本机及纽约时区各 51/51，语句覆盖率 97.01%，关联回归 30/30、生产交互 3/3、三处类型检查、Foundation 与两个消费方构建及源码 Lint 通过；视觉基线与生产亮暗截图已查看，回退及 a11y 边界见对应 SPEC 第十一批。
+
+- [x] Modal 命令式方法（2026-11-26）：五类创建方法及 destroyAll、公共配置/句柄/类型、浅合并更新、异步确认/取消、拒绝重试和幂等销毁齐全。稳定 Portal 宿主保留容器迁移时的输入节点和值，修复立即关闭通知、焦点归还及实际 448px 总宽。单测 24/24、新 Foundation 四项覆盖率均 100%，最终关联回归 56/56、生产交互 18/18、三处类型检查、Foundation 与两个消费方构建及源码 Lint 通过；两份相关视觉基线已查看，Context/SSR/缩放及 a11y 边界见对应 SPEC 第十二批。
+
+- [x] Steps 单步配置与交互（2026-11-27）：items 支持动态替换，单项 class/style、role/aria-label、onClick/onKeyDown、三类型 Tab/Enter/Space、禁用与当前项 ARIA 齐全；回调按绝对编号通知、当前项不重复 change，受控回写和根节点保留已验证。既有单测 9/9、最终关联回归 22/22、生产专项 15/15、三处类型检查、Foundation 与消费方构建及源码 Lint 通过；首次基线、生产亮暗外观及新增焦点轮廓对比度已实测，完整边界见对应 SPEC 第十三批。
+
+- [x] Breadcrumb 单项配置与导航外壳（2026-11-30）：routes 补齐单项 class/style、separator、noLink、onClick；renderItem 保留图标、链接、点击与当前页 ARIA，修复 activeIndex 导致分隔符错位和标签/Tooltip 动态更新。单测 20/20、定向四项覆盖率均 100%，最终关联回归 17/17、生产专项 9/9、三处类型检查、Foundation 与消费方构建及源码 Lint 通过；首次基线、生产亮暗外观已亲读，完整边界见对应 SPEC 第十四批。
+
+- [x] AutoComplete 单项样式与候选更新（2026-11-30）：data 单项 class/style、候选变化后有效焦点、长列表/重开末项滚动、选择关闭通知及中英文列表名称与键盘入口齐全。Foundation 46/46、语句/函数/行覆盖率 100%、分支 97.36%，locale 4/4，最终关联回归 29/29、生产水合专项 12/12、四处类型检查、Foundation/locale 与消费方构建及源码 Lint 通过；三张视觉基线、生产亮暗外观已亲读，完整边界见对应 SPEC 第十五批。
+
+- [x] Tree 展开与单项图标（2026-11-30）：默认节点消费 expandIcon 普通/函数形式，加载态优先、自定义图标不强制旋转、叶节点占位；单项 icon 优先于全局值/函数，keyMaps、动态节点、受控展开及虚拟路径验证齐全。最终关联 33/33、生产水合 12/12、既有单测 77/77、三处类型检查、消费方构建与源码 Lint 通过；首次基线、生产亮暗外观已亲读。覆盖率命令因语句 81.81% 低于 85% 失败，仍保留为债务；其余边界见对应 SPEC 第十六批。
+
+- [x] Tree 选择事件与受控状态（2026-11-30）：单选重复点击保留选中，多选两关系通知 onSelect→onChange，受控暂停回写、严格禁用叶子值同步和多选 ARIA 齐全。Tree 81/81、语句覆盖率 86.59% 达标，共享 Foundation 1981/1981、关联回归 63/63、生产水合 13/13、三处类型检查、Foundation/消费方构建及源码 Lint 通过。亮暗生产外观已亲读，整行自定义等边界见对应 SPEC 第十七批。
+
+- [x] Tree 自定义行点击展开接线专项（2026-11-30）：renderFullLabel 与默认行共用点击处理，三种 expandAction、独立开关、叶节点、禁用、受控与虚拟路径已验证；关联 74/74，生产 11 通过/1 跳过，既有 Tree 单测 81/81、三处类型检查、消费方构建和源码 Lint 通过。生产亮暗外观已亲读，完整证据见对应 SPEC 第十八批。
+- [x] Tree 自定义行稳定渲染（2026-11-30 第十九批）：固定组件边界和响应式 getter 保留同次挂载内的行 DOM、键盘焦点与未受控输入；普通/虚拟连续操作、外部展开、同 key 数据更新及多选状态通过。关联 78/78，最终生产水合 15/15、无跳过，既有 Tree 单测 81/81、三处类型检查、消费方构建和源码 Lint 通过。原焦点 fixme 已恢复，亮/暗/窄屏外观已亲读；响应式读取约定、卸载边界及其余未验收项见对应 SPEC 第十九批，不宣称完整 a11y DoD。
+
+- [x] Tree 自定义行自动拖拽接线（2026-11-30 第二十批）：稳定布局宿主复用默认行六个拖拽处理器，普通/虚拟真实鼠标、三个落点区间、悬停展开、隐藏镜像、禁用源、最新回调数据、自身后代限制与结束清理通过。关联 93/93，最终生产水合 13/13，既有 Tree 单测 81/81、三处类型检查、消费方构建和源码 Lint 通过；两张首次视觉基线与生产亮暗外观已亲读。公开 TreeDragEventInfo，DOM 宿主/固定行高及键盘拖拽/a11y 等边界见对应 SPEC 第二十批。
+
+- [x] Tree 自定义行完整展开控件（2026-11-30 第二十一批）：renderFullLabel.expandIcon 与默认行共用完整控件，覆盖默认/静态/函数图标、普通/虚拟、受控外部更新、加载保护及叶占位；异步空节点与显式 isLeaf=false 分别处理。关联 108/108、生产水合 14/14 无跳过，既有 Tree 单测 81/81、三处类型检查、消费方构建和源码 Lint 通过；首次视觉基线和生产亮暗外观已亲读。静态内部事件策略、自定义行 ARIA/键盘及其余边界见对应 SPEC 第二十一批。
+
+- [x] Tree 双击选择防抖（2026-11-30 第二十二批）：doubleClick 模式逐行 500ms 静默窗口，首次立即选择，无尾随通知；默认/自定义/虚拟、窗口延长、同 key 最新对象、key 更换、多选与键盘分路已验证。最终关联 123/123、生产水合 29/29 无跳过，既有 Tree 单测 81/81、三处类型检查、消费方构建及源码 Lint 通过；首次基线与生产亮暗外观已亲读。首轮视觉裁剪差异已通过独立 demo 挂载修复，旧快照未更新；完整证据与自定义键盘/a11y 边界见对应 SPEC 第二十二批。
+
+Steps.Step 与 Breadcrumb.Item 的单项能力分别通过 items/routes 在第十三、十四批补齐，未新增同名声明式入口。AutoComplete 第十五批已核对上游 data→Option 消费链并补齐本批样式/焦点/滚动能力，不添加不被父组件消费的 Option children 入口；整项 renderOptionItem 和任意单项事件透传仍保留边界。Tree 第十六批已核对上游数据式节点消费，补齐展开/单项图标；第十七批进一步补齐选择事件与受控状态，第十八批补齐整行点击展开接线，第十九批修复同次挂载内自定义行焦点/输入丢失，第二十批补齐自定义行自动拖拽接线，第二十一批补齐完整 expandIcon 控件和异步空叶判定，第二十二批补齐 doubleClick 模式选择防抖；键盘拖拽等差异仍需独立处理，不因缺少 TreeNode 同名入口按组件整体缺失计数。`Table.Column` 与现有数据式入口的具体行为差异仍单独评估。ToastFactory 多实例差距已于第十批补齐；React useToast/contextHolder 仍未提供，不能将工厂隔离视作 Context 消费能力。
+
 ## 图标资产移植（随 Phase 1 启动，独立于组件 DoD 流程）
 
-- **来源**：`~/i/semi-design/packages/semi-icons`（523 个正式图标，MIT License）+ `~/i/semi-design/packages/semi-icons-lab`（84 个实验性图标）。
+- **来源**：`~/i/semi-design/packages/semi-icons`（527 个正式图标，Semi 2.105 基准，MIT License）+ `~/i/semi-design/packages/semi-icons-lab`（84 个实验性图标）。
 - **移植方式**：SVG 源文件（`src/svgs/*.svg`）是纯图形资产，不含框架代码，符合 `semi-porting` skill「可直接搬运」类别。生成流程（`svgo` 清洗 SVG → 模板生成组件）思路可参考 Semi 的 `scripts/build-svg.js`，但生成目标模板改为 lotus 自己的 tsrx 组件模板（Semi 生成 React `.tsx`，lotus 需生成 `.tsrx`），脚本本身用 lotus 风格重写，不直接跑 Semi 的 build 脚本。
-- **产出**：`packages/icons` 下 523+84 个图标各自导出一个 tsrx 组件，支持按需引入（单独 import 不拖累其他图标打包体积，验收标准见 Phase 1 SPEC）。
+- **产出**：`packages/icons` 下 528 个正式图标组件（含 1 个 lotus 自有图标），`packages/icons-lab` 下 84 个实验性图标组件，各自具名导出，支持按需引入（单独 import 不拖累其他图标打包体积，验收标准见 Phase 1 SPEC）。
 - **验收**：图标视觉（`viewBox`/path 数据）与 Semi 原图标一致（可直接复用图形数据），组件命名/API 用 lotus 规范（如 `<IconPulse />` 而非套壳保留 `convertIcon` 这类 Semi 内部实现细节）。
 - 详细执行清单见 `specs/phases/phase-1-basic-form.spec.md` 的 Icon 相关验收项，以及 `.claude/skills/semi-porting/SKILL.md`。
 

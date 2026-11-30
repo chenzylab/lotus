@@ -1,3 +1,4 @@
+import { useInputGroup } from '../input-group/input-group-context.js';
 import { track, untrack, effect, type Tracked } from 'ripple';
 import { InputFoundation, type InputState } from '@lotus/foundation/input/input';
 
@@ -32,7 +33,7 @@ export interface InputProps {
      * 编辑但不改变禁用态的视觉/交互（区别于 disabled，鼠标点击/聚焦仍可用，
      * 常用于阻止移动端软键盘弹出等场景）。 */
     readOnly?: boolean;
-    size?: InputSize;
+    size?: MaybeTracked<InputSize>;
     mode?: InputMode;
     validateStatus?: MaybeTracked<InputValidateStatus>;
     borderless?: boolean;
@@ -76,9 +77,9 @@ export function Input({
     id,
     value,
     defaultValue = '',
-    disabled: disabledProp = false,
+    disabled: disabledProp,
     readOnly = false,
-    size = 'default',
+    size: sizeProp,
     mode = 'text',
     validateStatus: validateStatusProp = 'default',
     borderless = false,
@@ -105,8 +106,8 @@ export function Input({
     class: className,
     onChange,
     onClear,
-    onFocus,
-    onBlur,
+    onFocus: onFocusProp,
+    onBlur: onBlurProp,
     onKeyDown,
     onKeyUp,
     onKeyPress,
@@ -115,7 +116,7 @@ export function Input({
     onCompositionEnd,
     onCompositionUpdate,
 }: InputProps) @{
-    const disabled = track(() => !!resolveProp(disabledProp));
+    const { size, disabled, onFocus, onBlur } = useInputGroup(sizeProp, disabledProp, onFocusProp, onBlurProp);
     const validateStatus = track(() => resolveProp(validateStatusProp));
     const localeTracked = LocaleContext.get();
     const locale = track(() => localeTracked?.value ?? zhCN);
@@ -203,7 +204,7 @@ export function Input({
     const classes = track<string>(() =>
         [
             'lotus-input-wrapper',
-            `lotus-input-size-${size}`,
+            `lotus-input-size-${size.value}`,
             `lotus-input-status-${validateStatus.value}`,
             borderless ? 'lotus-input-borderless' : '',
             disabled.value ? 'lotus-input-disabled' : '',
@@ -236,6 +237,7 @@ export function Input({
                     value={displayValue.value}
                     placeholder={placeholder}
                     disabled={disabled.value}
+                    aria-disabled={disabled.value ? 'true' : 'false'}
                     aria-describedby={resolveProp(ariaDescribedBy)}
                     aria-errormessage={resolveProp(ariaErrorMessage)}
                     aria-invalid={resolvedAriaInvalid.value}

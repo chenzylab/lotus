@@ -45,6 +45,30 @@ import { Form, Field } from '@lotus/ripple';
 ../../src/demos/input/form/array-field.tsrx
 ```
 
+### 直接绑定控件
+
+`FormInput` 等字段控件复用 `Field` 的值、校验和布局，无需手写 `Comp`。原控件的 `onChange` 保留全部参数，执行后将值写入表单；`value`、`checked`、`fileList` 由表单统一管理，初值使用 `initValues` 或 `initValue`。
+
+```tsrx demo
+../../src/demos/input/form/bound-fields.tsrx
+```
+
+### 日期、浮层与文件字段
+
+日期、时间即使启用 `onChangeWithDateFirst` 交换回调参数，表单仍保存实际日期值。文件字段接管 `fileList`，示例关闭自动上传以便本地试用。
+
+```tsrx demo
+../../src/demos/input/form/complex-fields.tsrx
+```
+
+### 标签、分区与组合字段
+
+`FormSection` 只分区，不改变字段路径。`FormInputGroup` 汇总已挂载后代字段的错误，保留普通子内容；字段卸载后清理对应错误。它与 Semi 只筛选直接字段子节点的方式不同。
+
+```tsrx demo
+../../src/demos/input/form/helpers.tsrx
+```
+
 ## API 参考
 
 ### Form
@@ -76,9 +100,11 @@ import { Form, Field } from '@lotus/ripple';
 | extraTextPosition | extraText 的展示位置 | `'middle' \| 'bottom'` | "bottom" |
 | field | 字段名，对应 `formState.values` 中的 key，支持 `contacts[0]` 这类路径记法（配合 ArrayField） | string | 必填 |
 | helpText | 无错误信息时展示的提示内容 | any | - |
-| initValue | 字段初始值，仅挂载时消费一次，优先级高于 Form 的 initValues | any | - |
+| initValue | 仅挂载时消费一次；当前路径尚无值时作为初值，Form.initValues 已有值优先 | any | - |
 | keepState | 字段卸载后是否保留其值/校验态，供重新挂载时复用 | boolean | false |
-| label | label 文案，不传时默认与 field 同名 | string | - |
+| label | label 文案或配置对象，不传时默认与 field 同名 | `string \| FormLabelProps` | - |
+| id | 控件 id，用于关联标签、帮助和错误容器 | string | field |
+| disabled | 覆盖组或表单禁用状态 | `MaybeTracked<boolean>` | - |
 | labelPosition | 覆盖 Form 级配置 | string | - |
 | labelWidth | 覆盖 Form 级配置 | string \| number | - |
 | noErrorMessage | 不自动展示错误信息 | boolean | false |
@@ -139,7 +165,83 @@ import { Form, Field } from '@lotus/ripple';
 | submitForm() | 手动触发提交（含全量校验） |
 | validate(fields?) | 手动触发校验，不传参数时校验全部字段 |
 
-> 注意事项：lotus 不做 Semi 的 `withField` HOC 那种 `Form.Input`/`Form.Select` 挂载写法（Ripple 无 children 反射能力，无法运行时挂载子组件），改用 `Field` + `Comp` 显式桥接。onChange 签名不做归一化（Input 是 `(value, event)`，Select 是 `(value)`），调用方显式桥接。尚未实现 `Form.Section`/`Form.InputGroup` 布局组件、异步远程校验去重、静默校验。
+### 字段控件
+
+全部使用根入口具名导出，对应的类型名为组件名加 `Props`，例如 `FormInputProps`。支持 `Field` 的所有字段配置，省去 `Comp`；原控件的 `class` / `style` 保留用于控件，外层字段布局改用 `fieldClassName` / `fieldStyle`。`field` 必填，`id` 未指定时自动生成。原控件的 `value` / `checked` / `fileList` 及其默认值属性由表单接管，不开放重复控制。
+
+| 导出 | 原控件 | 接管属性 | 未初始化时传给控件的值 |
+| --- | --- | --- | --- |
+| FormInput | Input | value | `''` |
+| FormTextArea | TextArea | value | `''` |
+| FormInputNumber | InputNumber | value | undefined |
+| FormSelect | Select | value | undefined |
+| FormCheckbox | Checkbox | checked | false |
+| FormCheckboxGroup | CheckboxGroup | value | [] |
+| FormRadio | Radio | checked | false |
+| FormRadioGroup | RadioGroup | value | undefined |
+| FormDatePicker | DatePicker | value | null |
+| FormTimePicker | TimePicker | value | null |
+| FormSwitch | Switch | checked | false |
+| FormSlider | Slider | value | min（默认 0）；range 时为 `[min, min]` |
+| FormTreeSelect | TreeSelect | value | undefined |
+| FormCascader | Cascader | value | undefined |
+| FormRating | Rating | value | 0 |
+| FormAutoComplete | AutoComplete | value | `''` |
+| FormUpload | Upload | fileList | [] |
+| FormTagInput | TagInput | value | [] |
+| FormPinCode | PinCode | value | `''` |
+
+`SelectOption` / `SelectOptGroup` 继续从既有独立入口导入。控件的其它公开属性保持原契约，字段同名属性以本页为准。原 `onChange` 先执行，正常返回后更新字段；回调抛出时不写入本次值。日期和时间包装识别参数交换设置，业务回调仍收到原参数。默认在焦点离开整个控件时触发 blur 校验，控件内部切换焦点不重复校验。
+
+### FormLabel
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| text | 标签内容，指定后优先于 children | `MaybeTracked<any>` | - |
+| children | 未指定 text 时的内容 | any | - |
+| extra | 补充说明 | `MaybeTracked<any>` | - |
+| name | 关联控件的 id，对应 label 的 for | string | `''` |
+| id | 标签元素 id | string | - |
+| align | 文字对齐，按书写方向映射 start/end | `'left' \| 'right'` | left |
+| width | 标签宽度，数字为 px | string \| number | - |
+| required | 显示必填星号 | `MaybeTracked<boolean>` | false |
+| optional | 显示语言包中的可选提示 | `MaybeTracked<boolean>` | false |
+| disabled | 禁用颜色 | `MaybeTracked<boolean>` | false |
+| class / style | 类名与内联样式 | string / object | - |
+
+### FormErrorMessage
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| error | 错误内容，优先于 helpText；数组过滤空值后用逗号连接 | `MaybeTracked<any>` | - |
+| helpText | 无错误时显示的帮助内容 | `MaybeTracked<any>` | - |
+| validateStatus | 手动状态，error 配合空字符串 error 时隐藏帮助内容 | `MaybeTracked<string>` | - |
+| showValidateIcon | 显示错误或警告图标 | `MaybeTracked<boolean>` | false |
+| isInInputGroup | 组合字段内使用错误图标 | boolean | false |
+| errorMessageId | 错误容器 id | string | - |
+| helpTextId | 帮助容器 id | string | - |
+| class / style | 类名与内联样式 | string / object | - |
+
+布尔值、数值和无内容不渲染；错误容器使用 `role="alert"`，帮助容器不播报为错误。
+
+### FormSection
+
+| 属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| text | 分区标题 | `MaybeTracked<any>` | - |
+| children | 分区内容，不增加字段路径前缀 | any | - |
+| class / style | 类名与内联样式 | string / object | - |
+
+### FormInputGroup
+
+继承 `InputGroupProps`，包括对象形式的 `label`、`labelPosition`、`size`、`disabled`、`onFocus`、`onBlur`、`class`、`style` 和 `children`。未显式指定时从 Form 继承禁用和标签位置。后代字段隐藏各自标签与错误，合并错误显示在组底部，字段错误 ARIA 关联该区域。
+
+| 新增属性 | 说明 | 类型 | 默认值 |
+| --- | --- | --- | --- |
+| extraText | 组合字段补充说明 | `MaybeTracked<any>` | - |
+| extraTextPosition | middle 位于组合控件之前，bottom 位于控件之后、错误之前 | `'middle' \| 'bottom'` | bottom |
+
+与 Semi 的差异：lotus 使用 `FormInput` 等具名入口，保留默认 blur 校验和空字符串；不追加表单 values 到业务 `onChange` 参数，也不提供 React HOC/hooks。组合组通过 Context 收集实际挂载的后代字段，保留普通内容。异步远程校验去重、静默校验仍未实现。
 
 ## Accessibility
 
@@ -151,6 +253,6 @@ import { Form, Field } from '@lotus/ripple';
 
 ## 设计变量
 
-- `--lotus-spacing-default` / `--lotus-spacing-tight`（Field 间距）
+- `--lotus-spacing-base` / `--lotus-spacing-tight`（Field 间距）
 - `--lotus-color-danger`（错误信息文字色）
 - `--lotus-color-text-1` / `--lotus-color-text-2`（label/提示文字色）
