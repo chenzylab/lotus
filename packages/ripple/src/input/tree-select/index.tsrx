@@ -11,9 +11,9 @@ import {
     normalizeCheckedKeysToValue,
     foldTags,
     getNodeKey,
-    getNodeLabel,
     getNodeDisabled,
     getNodeChildren,
+    getNodeIsLeaf,
     type TreeSelectState,
     type TreeSelectCheckRelation,
     type TreeNodeData,
@@ -28,6 +28,7 @@ import { IconChevronDown, IconChevronRight, IconClear, IconLoading, IconSearch }
 import { zhCN } from '@lotus/locale';
 import { LocaleContext } from '../../other/config-provider/locale-context.js';
 import { Popover } from '../../show/popover/index.tsrx';
+import { Highlight } from '../../show/highlight/index.tsrx';
 import { Checkbox } from '../checkbox/index.tsrx';
 import { resolveProp, type MaybeTracked } from '../../_shared/maybe-tracked.js';
 
@@ -65,13 +66,16 @@ export interface TreeSelectProps {
     autoExpandParent?: boolean;
     onExpand?: (expandedKeys: string[], info: { expanded: boolean; node: TreeNodeData }) => void;
     filterTreeNode?: FilterTreeNode;
+    /** 搜索字段；默认 label 使用 keyMaps.label 映射，其它字段优先。过滤回调第二参仍为字符串。 */
+    treeNodeFilterProp?: string;
     showFilteredOnly?: boolean;
     searchPlaceholder?: any;
     onSearch?: (input: string) => void;
     loadData?: (node: TreeNodeData) => Promise<TreeNodeData[]>;
     onLoad?: (loadedKeys: string[], node: TreeNodeData) => void;
     onLoadError?: (node: TreeNodeData, error: unknown) => void;
-    renderLabel?: (label: any, node: TreeNodeData) => any;
+    /** 接管普通标签；label/原始节点/搜索原文变化时重建标签内容，参数为当前快照。 */
+    renderLabel?: (label: any, node: TreeNodeData, searchWord: string) => any;
     /** 大数据量场景下开启固定行高虚拟滚动（对齐 Select/Cascader 已验证的实现
      * 模式，复用同一份 `base/virtual-list.ts` 纯算法）——`flatNodes` 已经是
      * "展开路径上可见节点"的扁平数组，天然固定行高（不因层级/展开状态变化），
@@ -100,7 +104,7 @@ export interface TreeSelectProps {
     /** 多选标签自定义渲染（对齐 Semi renderSelectedItem），接收
      * `(node, { index, onClose })`，onClose 需调用方自行绑定到移除触发点。 */
     renderSelectedItem?: (node: TreeNodeData, meta: { index: number; onClose: () => void }) => any;
-    /** 挂载后是否自动聚焦搜索框（对齐 Semi searchAutoFocus，仅 filterTreeNode 开启时有意义）。 */
+    /** filterTreeNode 开启时自动聚焦搜索框；trigger 模式初始化打开面板，dropdown 模式在打开后聚焦。 */
     searchAutoFocus?: boolean;
     /** 搜索框内容非空时是否展示清除按钮（对齐 Semi showSearchClear，默认 true）。 */
     showSearchClear?: boolean;
@@ -124,15 +128,19 @@ export interface TreeSelectProps {
     /** 点击触发展开/收起的方式（对齐 Semi expandAction），'click' 整行可点，
      * 'doubleClick' 双击展开，false 只能点展开图标。 */
     expandAction?: 'click' | 'doubleClick' | false;
-    /** 自定义展开图标，支持函数形式接收 (onClick, className, expanded)（对齐 Semi expandIcon）。 */
+    /** 自定义展开图标；函数每个存活控件挂载时调用一次，expanded 为 getter，需在 JSX/派生值中读取。
+     * 静态内容由外层控件接管点击；函数绑定传入 onClick 时会停止冒泡，避免重复展开。 */
     expandIcon?: any | ((props: { onClick: (e: MouseEvent) => void; className: string; expanded: boolean }) => any);
-    /** 自定义搜索框渲染，传 false 完全隐藏搜索框（对齐 Semi searchRender）。 */
+    /** 自定义搜索框；false 隐藏 dropdown/单选 trigger 搜索框，多选 trigger 沿用内置输入。
+     * 单选 trigger 回调每次挂载执行一次，value 为 getter；onChange 沿用 Event 契约。 */
     searchRender?: boolean | ((inputProps: { value: string; placeholder: any; onChange: (event: Event) => void }) => any);
     /** 搜索框位置（对齐 Semi searchPosition），'trigger' 允许直接在触发器上输入过滤。 */
     searchPosition?: 'dropdown' | 'trigger';
-    /** 比 renderLabel 更完整的自定义渲染，替换整行内容（对齐 Semi renderFullLabel）。 */
-    renderFullLabel?: (props: { level: number; className: string; onExpand: (e: MouseEvent) => void; onClick: (e: MouseEvent) => void; expandIcon: any; checkStatus: { checked: boolean; halfChecked: boolean }; data: TreeNodeData; onCheck?: (e: MouseEvent) => void }) => any;
-    /** treeData 里自定义 label 字段名（对齐 Semi treeNodeLabelProp），不传默认取 `label`。 */
+    /** 替换整行内容；每个存活行挂载时调用一次。level/className/data/checkStatus/filtered/searchWord
+     * 通过 getter 更新，需在 JSX/派生值内读取，避免 setup 解构成静态快照。
+     * filtered 只表示节点自身命中；searchWord 为当前搜索原文，空搜索时为 ''。 */
+    renderFullLabel?: (props: { level: number; className: string; onExpand: (e: MouseEvent) => void; onClick: (e: MouseEvent) => void; onDoubleClick: (e: MouseEvent) => void; expandIcon: any; checkStatus: { checked: boolean; halfChecked: boolean }; data: TreeNodeData; filtered: boolean; searchWord: string; onCheck?: (e: MouseEvent | KeyboardEvent) => void }) => any;
+    /** 默认选中项展示字段；keyMaps.label 优先，树行始终使用映射后的 label。 */
     treeNodeLabelProp?: string;
     /** 是否开启动画（对齐 Semi motion/motionExpand，lotus 用纯 CSS transition 恒定实现，此开关仅控制是否应用该 transition）。 */
     motion?: boolean;
@@ -154,8 +162,108 @@ function toKeyArray(value: string | string[] | undefined): string[] {
     return Array.isArray(value) ? value : [value];
 }
 
+function TreeSelectSearchContent({ render, inputProps }: {
+    render: Exclude<TreeSelectProps['searchRender'], boolean | undefined>;
+    inputProps: Parameters<Exclude<TreeSelectProps['searchRender'], boolean | undefined>>[0];
+}) {
+    return render(inputProps);
+}
+
+function TreeSelectLabelContent({ render, label, data, searchWord }: {
+    render: NonNullable<TreeSelectProps['renderLabel']>;
+    label: any;
+    data: TreeNodeData;
+    searchWord: string;
+}) {
+    return render(label, data, searchWord);
+}
+
+type TreeSelectFullLabelProps = Parameters<NonNullable<TreeSelectProps['renderFullLabel']>>[0];
+
+function TreeSelectFullLabelContent({ render, labelProps }: {
+    render: NonNullable<TreeSelectProps['renderFullLabel']>;
+    labelProps: TreeSelectFullLabelProps;
+}) {
+    return render(labelProps);
+}
+
+type TreeSelectExpandIconProps = { onClick: (event: MouseEvent) => void; className: string; expanded: boolean };
+
+function TreeSelectExpandIconContent({ render, iconProps }: {
+    render: (props: TreeSelectExpandIconProps) => any;
+    iconProps: TreeSelectExpandIconProps;
+}) {
+    return render(iconProps);
+}
+
+function TreeSelectExpandControl({ node, expanded, loading, icon, onExpand }: {
+    node: Tracked<FlatTreeNode>;
+    expanded: Tracked<boolean>;
+    loading: Tracked<boolean>;
+    icon?: TreeSelectProps['expandIcon'];
+    onExpand: (event: MouseEvent) => void;
+}) @{
+    // 函数图标也只在存活控件挂载时调用；expanded 由模板读取 getter。
+    const iconProps: TreeSelectExpandIconProps = {
+        onClick: onExpand,
+        className: 'lotus-tree-select-switcher-icon',
+        get expanded() { return expanded.value; },
+    };
+    <>
+        @if (loading.value) {
+            <span class="lotus-tree-select-switcher" onClick={(event: MouseEvent) => event.stopPropagation()}>
+                <span class="lotus-tree-select-switcher-loading"><IconLoading /></span>
+            </span>
+        } @else if (!node.value.isLeaf) {
+            <span
+                class={['lotus-tree-select-switcher', !icon && expanded.value ? 'lotus-tree-select-switcher-expanded' : ''].filter(Boolean).join(' ')}
+                onClick={onExpand}
+            >
+                @if (typeof icon === 'function') {
+                    <TreeSelectExpandIconContent render={icon} iconProps={iconProps} />
+                } @else if (icon) {
+                    <span class="lotus-tree-select-switcher-icon">{icon}</span>
+                } @else {
+                    <IconChevronRight />
+                }
+            </span>
+        } @else {
+            <span class="lotus-tree-select-switcher lotus-tree-select-switcher-placeholder" onClick={(event: MouseEvent) => event.stopPropagation()} />
+        }
+        <style>
+            .lotus-tree-select-switcher {
+                display: flex;
+                align-items: center;
+                justify-content: center;
+                flex-shrink: 0;
+                width: 20px;
+                height: 20px;
+                cursor: pointer;
+                color: var(--lotus-color-text-2);
+                transition: transform 0.2s ease;
+            }
+            .lotus-tree-select-switcher-icon {
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                max-width: 100%;
+                max-height: 100%;
+                overflow: hidden;
+                white-space: nowrap;
+            }
+            .lotus-tree-select-switcher-placeholder { cursor: default; }
+            .lotus-tree-select-switcher-expanded { transform: rotate(90deg); }
+            .lotus-tree-select-switcher-loading {
+                display: flex;
+                animation: lotus-tree-select-spin 1s linear infinite;
+            }
+            @keyframes lotus-tree-select-spin { to { transform: rotate(360deg); } }
+        </style>
+    </>
+}
+
 interface TreeSelectNodeItemProps {
-    node: FlatTreeNode;
+    node: Tracked<FlatTreeNode>;
     multiple: boolean;
     /** `selected`/`checked`/`halfChecked`/`expanded`/`active` 必须传
      * `Tracked<boolean>` 容器本身而非解出的 `.value`——这几个字段依赖父组件
@@ -171,13 +279,13 @@ interface TreeSelectNodeItemProps {
     active: Tracked<boolean>;
     id?: MaybeTracked<string>;
     loading: Tracked<boolean>;
-    loadData: boolean;
+    filtered: Tracked<boolean>;
+    searchWord: Tracked<string>;
     disabled: MaybeTracked<boolean>;
-    renderLabel?: (label: any, node: TreeNodeData) => any;
-    renderFullLabel?: (props: { level: number; className: string; onExpand: (e: MouseEvent) => void; onClick: (e: MouseEvent) => void; expandIcon: any; checkStatus: { checked: boolean; halfChecked: boolean }; data: TreeNodeData; onCheck?: (e: MouseEvent) => void }) => any;
+    renderLabel?: (label: any, node: TreeNodeData, searchWord: string) => any;
+    renderFullLabel?: TreeSelectProps['renderFullLabel'];
     expandAction: 'click' | 'doubleClick' | false;
     expandIcon?: any | ((props: { onClick: (e: MouseEvent) => void; className: string; expanded: boolean }) => any);
-    treeNodeLabelProp: string;
     onToggleExpand: (key: string, data: TreeNodeData, hasChildren: boolean) => void;
     onSelectNode: (key: string, data: TreeNodeData) => void;
 }
@@ -196,95 +304,131 @@ function TreeSelectNodeItem({
     active,
     id,
     loading,
-    loadData,
+    filtered,
+    searchWord,
     disabled,
     renderLabel,
     renderFullLabel,
     expandAction,
     expandIcon,
-    treeNodeLabelProp,
     onToggleExpand,
     onSelectNode,
 }: TreeSelectNodeItemProps) @{
-    const nodeClassName = track<string>(() => ['lotus-tree-select-node', !multiple && selected.value ? 'lotus-tree-select-node-selected' : '', active.value ? 'lotus-tree-select-node-active' : '', node.disabled ? 'lotus-tree-select-node-disabled' : ''].filter(Boolean).join(' '));
+    const nodeLabelId = `lotus-tree-select-label-${Math.random().toString(36).slice(2)}`;
+    const nodeClassName = track<string>(() => ['lotus-tree-select-node', !multiple && selected.value ? 'lotus-tree-select-node-selected' : '', active.value ? 'lotus-tree-select-node-active' : '', node.value.disabled ? 'lotus-tree-select-node-disabled' : ''].filter(Boolean).join(' '));
 
     function handleExpandClick(event: MouseEvent) {
         event.stopPropagation();
-        onToggleExpand(node.key, node.data, node.hasChildren);
+        event.stopImmediatePropagation();
+        if (loading.value || node.value.isLeaf) return;
+        onToggleExpand(node.value.key, node.value.data, node.value.hasChildren);
     }
 
+    let lastSelectionClickAt: number | undefined;
+
+    /** doubleClick 首击立即选择，后续点击延长逐行 500ms 静默窗口，无尾随调用。 */
     function handleRowClick() {
-        onSelectNode(node.key, node.data);
+        if (expandAction === 'doubleClick') {
+            const now = performance.now();
+            const suppressed = lastSelectionClickAt !== undefined && now - lastSelectionClickAt < 500;
+            lastSelectionClickAt = now;
+            if (suppressed) return;
+        }
+        onSelectNode(node.value.key, node.value.data);
+    }
+
+    function handleCheck(event: MouseEvent | KeyboardEvent) {
+        if (resolveProp(disabled) || node.value.disabled) return;
+        event.stopPropagation();
+        onSelectNode(node.value.key, node.value.data);
     }
 
     /** expandAction='click' 对齐 Semi 真实语义：整行点击同时触发选中和
      * 展开（不是"只展开不选中"，调研已核实 Semi TreeNode.onClick 源码：
      * onSelect(e) 后紧接着 onExpand(e)，两者都会发生）。 */
     function handleRowClickWithExpand() {
-        onSelectNode(node.key, node.data);
-        if (node.hasChildren || loadData) onToggleExpand(node.key, node.data, node.hasChildren);
+        onSelectNode(node.value.key, node.value.data);
+        if (!node.value.isLeaf) onToggleExpand(node.value.key, node.value.data, node.value.hasChildren);
     }
 
-    /** expandAction='doubleClick' 对齐 Semi：双击只展开，不触发选中。 */
-    function handleRowDoubleClickExpand() {
-        if (!node.hasChildren && !loadData) return;
-        onToggleExpand(node.key, node.data, node.hasChildren);
+    /** 双击事件负责展开；此前的首个 click 已执行选择。 */
+    function handleDoubleClick(event: MouseEvent) {
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        if (expandAction !== 'doubleClick' || node.value.isLeaf) return;
+        onToggleExpand(node.value.key, node.value.data, node.value.hasChildren);
     }
+
+    const expandControl = <TreeSelectExpandControl node={node} expanded={expanded} loading={loading} icon={expandIcon} onExpand={handleExpandClick} />;
+
+    // 回调仅在行挂载时执行；动态字段由 JSX 读取 getter，避免状态更新替换整行。
+    const fullLabelProps: TreeSelectFullLabelProps | undefined = renderFullLabel ? {
+        get level() { return node.value.level; },
+        get className() { return nodeClassName.value; },
+        onExpand: handleExpandClick,
+        onClick: expandAction === 'click' ? handleRowClickWithExpand : handleRowClick,
+        onDoubleClick: handleDoubleClick,
+        expandIcon: expandControl,
+        checkStatus: {
+            get checked() { return checked.value; },
+            get halfChecked() { return halfChecked.value; },
+        },
+        get data() { return node.value.data; },
+        get filtered() { return filtered.value; },
+        get searchWord() { return searchWord.value; },
+        onCheck: multiple ? handleCheck : undefined,
+    } : undefined;
 
     <>
-    {renderFullLabel ? renderFullLabel({
-        level: node.level,
-        className: nodeClassName.value,
-        onExpand: handleExpandClick,
-        onClick: handleRowClick,
-        expandIcon: expandIcon ?? <IconChevronRight />,
-        checkStatus: { checked: checked.value, halfChecked: halfChecked.value },
-        data: node.data,
-        onCheck: multiple ? () => onSelectNode(node.key, node.data) : undefined,
-    }) : (
+    @if (renderFullLabel) {
+        <TreeSelectFullLabelContent render={renderFullLabel} labelProps={fullLabelProps!} />
+    } @else {
     <div
         id={resolveProp(id)}
         role="treeitem"
         aria-selected={!multiple && selected.value}
-        aria-disabled={node.disabled}
-        aria-expanded={node.hasChildren ? expanded.value : undefined}
+        aria-disabled={node.value.disabled}
+        aria-expanded={!node.value.isLeaf ? expanded.value : undefined}
         class={nodeClassName.value}
-        style={{ paddingLeft: `${node.level * 20}px` }}
-        onDblClick={expandAction === 'doubleClick' ? handleRowDoubleClickExpand : undefined}
+        style={{ paddingLeft: `${node.value.level * 20}px` }}
+        onDblClick={handleDoubleClick}
     >
-        @if (!node.isLeaf || loadData) {
-            <span
-                class={['lotus-tree-select-switcher', expanded.value ? 'lotus-tree-select-switcher-expanded' : ''].filter(Boolean).join(' ')}
-                onClick={handleExpandClick}
-            >
-                {typeof expandIcon === 'function' ? (
-                    expandIcon({ onClick: handleExpandClick, className: 'lotus-tree-select-switcher-icon', expanded: expanded.value })
-                ) : expandIcon ? (
-                    expandIcon
-                ) : loading.value ? (
-                    <span class="lotus-tree-select-switcher-loading"><IconLoading /></span>
-                ) : (
-                    <IconChevronRight />
-                )}
-            </span>
-        } @if (node.isLeaf && !loadData) {
-            <span class="lotus-tree-select-switcher lotus-tree-select-switcher-placeholder" />
-        }
+        {expandControl}
 
         @if (multiple) {
             <span class="lotus-tree-select-node-checkbox" onClick={(event: MouseEvent) => event.stopPropagation()}>
-                <Checkbox checked={checked} indeterminate={halfChecked} disabled={track(() => !!resolveProp(disabled) || !!node.disabled)} onChange={() => onSelectNode(node.key, node.data)} />
+                <Checkbox addonId={nodeLabelId} checked={checked} indeterminate={halfChecked} disabled={track(() => !!resolveProp(disabled) || !!node.value.disabled)} onChange={() => onSelectNode(node.value.key, node.value.data)} />
             </span>
         }
 
-        <span class="lotus-tree-select-node-content" onClick={expandAction === 'click' ? handleRowClickWithExpand : handleRowClick}>
-            @if (node.icon) {
-                <span class="lotus-tree-select-node-icon">{node.icon}</span>
+        <span id={nodeLabelId} class="lotus-tree-select-node-content" onClick={expandAction === 'click' ? handleRowClickWithExpand : handleRowClick}>
+            @if (node.value.icon) {
+                <span class="lotus-tree-select-node-icon">{node.value.icon}</span>
             }
-            <span class="lotus-tree-select-node-label">{renderLabel ? renderLabel((node.data as any)[treeNodeLabelProp] ?? node.label, node.data) : node.label}</span>
+            <span class="lotus-tree-select-node-label">
+                @if (renderLabel) {
+                    @for (const data of [node.value.data]; key data) {
+                        @for (const label of [node.value.label]; key label) {
+                            @for (const word of [searchWord.value]; key word) {
+                                <TreeSelectLabelContent render={renderLabel} label={label} data={data} searchWord={word} />
+                            }
+                        }
+                    }
+                } @else if (typeof node.value.label === 'string' && filtered.value && searchWord.value) {
+                    <Highlight
+                        component="span"
+                        sourceString={track(() => String(node.value.label))}
+                        searchWords={track(() => [searchWord.value])}
+                        highlightClassName="lotus-tree-select-label-highlight"
+                        highlightStyle={{ backgroundColor: 'inherit', color: 'var(--lotus-color-link)', fontWeight: 'var(--lotus-font-weight-bold)' }}
+                    />
+                } @else {
+                    <span>{node.value.label}</span>
+                }
+            </span>
         </span>
     </div>
-    )}
+    }
 
     <style>
         .lotus-tree-select-node {
@@ -311,31 +455,6 @@ function TreeSelectNodeItem({
         .lotus-tree-select-node-disabled {
             color: var(--lotus-color-disabled-text);
             cursor: not-allowed;
-        }
-
-        .lotus-tree-select-switcher {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            flex-shrink: 0;
-            width: 20px;
-            height: 20px;
-            cursor: pointer;
-            color: var(--lotus-color-text-2);
-            transition: transform 0.2s ease;
-        }
-
-        .lotus-tree-select-switcher-placeholder { cursor: default; }
-
-        .lotus-tree-select-switcher-expanded { transform: rotate(90deg); }
-
-        .lotus-tree-select-switcher-loading {
-            display: flex;
-            animation: lotus-tree-select-spin 1s linear infinite;
-        }
-
-        @keyframes lotus-tree-select-spin {
-            to { transform: rotate(360deg); }
         }
 
         .lotus-tree-select-node-checkbox {
@@ -407,6 +526,7 @@ export function TreeSelect({
     autoExpandParent = true,
     onExpand,
     filterTreeNode = false,
+    treeNodeFilterProp = 'label',
     showFilteredOnly = false,
     searchPlaceholder,
     onSearch,
@@ -511,23 +631,24 @@ export function TreeSelect({
         loadedKeys: new Set<string>(),
         loadingKeys: new Set<string>(),
     });
-    const isOpen = track<boolean>(defaultOpen);
+    const triggerSearchEnabled = !!filterTreeNode && searchPosition === 'trigger';
+    const isOpen = track<boolean>(defaultOpen || (triggerSearchEnabled && searchAutoFocus && !disabled.value));
     const rootNode = track<HTMLElement | null>(null);
     const listNode = track<HTMLElement | null>(null);
     let searchInputNode: HTMLInputElement | null = null;
 
-    // searchAutoFocus：面板每次从关闭变为打开时，聚焦搜索框（对齐 Semi
-    // searchAutoFocus，仅 filterTreeNode 开启且搜索框在面板内时有意义）。
-    // isOpen 变化这一刻，Popover content（含搜索框）还没有真正挂载到 DOM
-    // （Popover 内部由 visible prop 驱动的渲染滞后于这个 effect 的执行
-    // 时机，真机验证确认过：同步调用时 searchInputNode 仍是上一次渲染
-    // 遗留的 null），需要等到下一个宏任务再聚焦。 */
+    // 浮层挂载后再聚焦；关闭或禁用时取消尚未执行的聚焦。
     effect(() => {
-        if (!searchAutoFocus || !filterTreeNode || searchPosition !== 'dropdown') return;
-        if (!isOpen.value) return;
-        setTimeout(() => {
-            untrack(() => searchInputNode?.focus(preventScroll !== undefined ? { preventScroll } : undefined));
+        if (!filterTreeNode || disabled.value || !isOpen.value) return;
+        if (!triggerSearchEnabled && !searchAutoFocus) return;
+        const timer = setTimeout(() => {
+            untrack(() => {
+                if (!isOpen.value || disabled.value) return;
+                const input = triggerSearchEnabled ? rootNode.value?.querySelector('input') : searchInputNode;
+                input?.focus(preventScroll !== undefined ? { preventScroll } : undefined);
+            });
         }, 0);
+        return () => clearTimeout(timer);
     });
     // 键盘导航虚拟焦点（对齐 Select 已验证的 aria-activedescendant 模式）：
     // DOM 焦点留在 trigger 上，activeIndex 指向 flatNodes（已按展开状态摊平
@@ -582,10 +703,15 @@ export function TreeSelect({
         untrack(() => { state.value = { ...current, expandedKeys: next }; });
     });
 
+    function filterLabelOf(node: TreeNodeData): string {
+        const field = treeNodeFilterProp === 'label' ? keyMaps?.label ?? 'label' : treeNodeFilterProp;
+        return String(node[field] ?? '');
+    }
+
     // 直接读 state.searchInput/state.expandedKeys 建立响应式依赖（不经过
     // foundation 方法，参照 Cascader 踩坑 #74）。
     const searchResult = track(() =>
-        filterTreeNode && state.value.searchInput ? computeSearchResult(state.value.searchInput, entities.value, filterTreeNode, undefined, keyMaps) : null,
+        filterTreeNode && state.value.searchInput ? computeSearchResult(state.value.searchInput, entities.value, filterTreeNode, filterLabelOf, keyMaps) : null,
     );
 
     const flatNodes = track<FlatTreeNode[]>(() =>
@@ -594,7 +720,10 @@ export function TreeSelect({
             state.value.expandedKeys,
             showFilteredOnly && searchResult.value ? searchResult.value.filteredShownKeys : null,
             keyMaps,
-        ),
+        ).map(node => ({
+            ...node,
+            isLeaf: getNodeIsLeaf(node.data, keyMaps) ?? (!node.hasChildren && (!loadData || state.value.loadedKeys.has(node.key))),
+        })),
     );
 
     function firstEnabledNodeIndex(): number {
@@ -652,6 +781,9 @@ export function TreeSelect({
 
     function handleToggleExpand(key: string, node: TreeNodeData, hasChildren: boolean) {
         const currentState = untrack(() => state.value);
+        // 所有展开入口共享加载保护；空结果只在未显式声明非叶子时转为叶子。
+        if (currentState.loadingKeys.has(key) || getNodeIsLeaf(node, keyMaps) === true) return;
+        if (!hasChildren && (!loadData || (currentState.loadedKeys.has(key) && getNodeIsLeaf(node, keyMaps) !== false))) return;
         const wasExpanded = currentState.expandedKeys.has(key);
 
         if (!wasExpanded && loadData && !hasChildren && !currentState.loadedKeys.has(key)) {
@@ -671,8 +803,6 @@ export function TreeSelect({
                 });
             return;
         }
-
-        if (!hasChildren && !loadData) return;
 
         if (isExpandControlled) {
             const next = wasExpanded
@@ -696,28 +826,46 @@ export function TreeSelect({
         if (multiple) {
             const next = foundation.handleCheck(key, untrack(() => entities.value), checkRelation, isValueControlled, disabledKeysFor());
             notifyCheckedChange(next.checkedKeys);
+            if (triggerSearchEnabled) clearTriggerSearch();
             return;
         }
         const next = foundation.handleSelect(key, isValueControlled);
         onSelect?.(next, next !== null, node);
         onChange?.(next ?? undefined);
-        if (next !== null && clickToHide) {
-            isOpen.value = false;
-            onDropdownVisibleChange?.(false);
-        }
+        if (next !== null && clickToHide) setOpen(false);
+    }
+
+    function clearTriggerSearch() {
+        if (!triggerSearchEnabled || !untrack(() => state.value).searchInput) return;
+        foundation.handleSearch('', untrack(() => entities.value), filterTreeNode, filterLabelOf, keyMaps);
+        activeIndex.value = -1;
+    }
+
+    function setOpen(next: boolean) {
+        if (!next) clearTriggerSearch();
+        if (untrack(() => isOpen.value) === next) return;
+        isOpen.value = next;
+        onDropdownVisibleChange?.(next);
     }
 
     function handleSearchInput(event: Event) {
+        if (disabled.value) return;
         const input = (event.target as HTMLInputElement).value;
-        foundation.handleSearch(input, untrack(() => entities.value), filterTreeNode, undefined, keyMaps);
+        if (triggerSearchEnabled) {
+            setOpen(true);
+            activeIndex.value = -1;
+        }
+        foundation.handleSearch(input, untrack(() => entities.value), filterTreeNode, filterLabelOf, keyMaps);
         onSearch?.(input);
     }
 
-    function handleTriggerClick() {
+    function handleTriggerClick(event: MouseEvent) {
         if (disabled.value) return;
-        const next = !untrack(() => isOpen.value);
-        isOpen.value = next;
-        onDropdownVisibleChange?.(next);
+        if (triggerSearchEnabled && (event.target instanceof HTMLInputElement || untrack(() => state.value).searchInput)) {
+            setOpen(true);
+            return;
+        }
+        setOpen(!untrack(() => isOpen.value));
     }
 
     function scrollActiveNodeIntoView() {
@@ -734,7 +882,8 @@ export function TreeSelect({
      * 内建的 closeOnEsc 只在非受控模式下生效（`!isControlled` 短路判断），
      * 这里必须自己实现 Esc 处理（同 Select/Cascader）。 */
     function handleTriggerKeyDown(event: KeyboardEvent) {
-        if (disabled.value) return;
+        if (disabled.value || event.isComposing || event.keyCode === 229) return;
+        if (triggerSearchEnabled && event.target instanceof HTMLInputElement && (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === ' ')) return;
         const open = untrack(() => isOpen.value);
         switch (event.key) {
             case 'ArrowDown':
@@ -785,8 +934,7 @@ export function TreeSelect({
             case 'Escape': {
                 if (!open) return;
                 event.preventDefault();
-                isOpen.value = false;
-                onDropdownVisibleChange?.(false);
+                setOpen(false);
                 return;
             }
             default:
@@ -821,17 +969,20 @@ export function TreeSelect({
             if (root?.contains(event.target)) return;
             const list = untrack(() => listNode.value);
             if (list?.contains(event.target)) return;
-            isOpen.value = false;
-            onDropdownVisibleChange?.(false);
+            setOpen(false);
         };
         document.addEventListener('mousedown', handleDocumentMouseDown);
         return () => document.removeEventListener('mousedown', handleDocumentMouseDown);
     });
 
+    function selectedLabelOf(node: TreeNodeData) {
+        return node[keyMaps?.label ?? treeNodeLabelProp];
+    }
+
     const singleSelectedLabel = track<any>(() => {
         if (multiple || !state.value.selectedKey) return undefined;
         const entity = entities.value[state.value.selectedKey];
-        return entity ? getNodeLabel(entity.data, keyMaps) : undefined;
+        return entity ? selectedLabelOf(entity.data) : undefined;
     });
 
     const selectedNodesData = track<TreeNodeData[]>(() => {
@@ -857,6 +1008,12 @@ export function TreeSelect({
         if (disabled.value || !showClear) return false;
         return multiple ? selectedNodesData.value.length > 0 : !!state.value.selectedKey;
     });
+
+    const triggerSearchProps = {
+        get value() { return state.value.searchInput; },
+        placeholder: searchPlaceholder,
+        onChange: handleSearchInput,
+    };
 
     const classes = track<string>(() =>
         [
@@ -908,13 +1065,18 @@ export function TreeSelect({
                                         ref={(node: HTMLInputElement) => { searchInputNode = node; }}
                                     />
                                     {showSearchClear && state.value.searchInput ? (
-                                        <span
+                                        <button
+                                            type="button"
                                             class="lotus-tree-select-search-clear"
                                             aria-label={locale.value.Select.clear}
-                                            onClick={() => { foundation.handleSearch('', untrack(() => entities.value), filterTreeNode, undefined, keyMaps); onSearch?.(''); }}
+                                            onClick={() => {
+                                                foundation.handleSearch('', untrack(() => entities.value), filterTreeNode, filterLabelOf, keyMaps);
+                                                onSearch?.('');
+                                                if (searchInputNode) searchInputNode.focus();
+                                            }}
                                         >
                                             <IconClear />
-                                        </span>
+                                        </button>
                                     ) : undefined}
                                 </div>
                             )
@@ -935,7 +1097,7 @@ export function TreeSelect({
                                         @for (const entry of virtualVisibleNodes.value; key entry.node.key) {
                                             <div style={{ height: `${virtualize.itemSize}px` }}>
                                                 <TreeSelectNodeItem
-                                                    node={entry.node}
+                                                    node={track(() => entry.node)}
                                                     multiple={multiple}
                                                     selected={track(() => entry.node.key === state.value.selectedKey)}
                                                     checked={track(() => (checkRelation === 'unRelated' ? state.value.independentCheckedKeys : state.value.checkedKeys).has(entry.node.key))}
@@ -944,13 +1106,13 @@ export function TreeSelect({
                                                     active={track(() => entry.index === activeIndex.value)}
                                                     id={track(() => nodeDomId(entry.index))}
                                                     loading={track(() => state.value.loadingKeys.has(entry.node.key))}
-                                                    loadData={!!loadData}
+                                                    filtered={track(() => searchResult.value?.filteredKeys.has(entry.node.key) ?? false)}
+                                                    searchWord={track(() => state.value.searchInput)}
                                                     disabled={disabled}
                                                     renderLabel={renderLabel}
                                                     renderFullLabel={renderFullLabel}
                                                     expandAction={expandAction}
                                                     expandIcon={expandIcon}
-                                                    treeNodeLabelProp={treeNodeLabelProp}
                                                     onToggleExpand={handleToggleExpand}
                                                     onSelectNode={handleSelectNode}
                                                 />
@@ -963,7 +1125,7 @@ export function TreeSelect({
                             <div class="lotus-tree-select-tree" role="tree" aria-multiselectable={multiple}>
                                 @for (const node of flatNodes.value; index i; key node.key) {
                                     <TreeSelectNodeItem
-                                        node={node}
+                                        node={track(() => node)}
                                         multiple={multiple}
                                         selected={track(() => node.key === state.value.selectedKey)}
                                         checked={track(() => (checkRelation === 'unRelated' ? state.value.independentCheckedKeys : state.value.checkedKeys).has(node.key))}
@@ -972,13 +1134,13 @@ export function TreeSelect({
                                         active={track(() => i === activeIndex.value)}
                                         id={track(() => nodeDomId(i))}
                                         loading={track(() => state.value.loadingKeys.has(node.key))}
-                                        loadData={!!loadData}
+                                        filtered={track(() => searchResult.value?.filteredKeys.has(node.key) ?? false)}
+                                        searchWord={track(() => state.value.searchInput)}
                                         disabled={disabled}
                                         renderLabel={renderLabel}
                                         renderFullLabel={renderFullLabel}
                                         expandAction={expandAction}
                                         expandIcon={expandIcon}
-                                        treeNodeLabelProp={treeNodeLabelProp}
                                         onToggleExpand={handleToggleExpand}
                                         onSelectNode={handleSelectNode}
                                     />
@@ -1003,7 +1165,7 @@ export function TreeSelect({
                     aria-label={ariaLabel}
                     aria-disabled={disabled.value}
                     aria-activedescendant={isOpen.value && activeIndex.value >= 0 ? nodeDomId(activeIndex.value) : undefined}
-                    tabIndex={disabled.value ? -1 : 0}
+                    tabIndex={disabled.value || (triggerSearchEnabled && (multiple || searchRender !== false)) ? -1 : 0}
                     class="lotus-tree-select-trigger"
                     onClick={handleTriggerClick}
                     onKeyDown={handleTriggerKeyDown}
@@ -1015,7 +1177,7 @@ export function TreeSelect({
                     ) : undefined}
                     @if (multiple) {
                         <div class="lotus-tree-select-tags">
-                            @if (selectedNodesData.value.length === 0) {
+                            @if (selectedNodesData.value.length === 0 && !triggerSearchEnabled) {
                                 <span class="lotus-tree-select-placeholder">{placeholder}</span>
                             } @else {
                                 <>
@@ -1023,7 +1185,7 @@ export function TreeSelect({
                                         <span class="lotus-tree-select-tag-slot">
                                             {renderSelectedItem ? renderSelectedItem(node, { index: tagIndex, onClose: () => removeTagValue(node) }) : (
                                                 <span class="lotus-tree-select-tag">
-                                                    <span class="lotus-tree-select-tag-label">{node.label}</span>
+                                                    <span class="lotus-tree-select-tag-label">{selectedLabelOf(node)}</span>
                                                     <span class="lotus-tree-select-tag-remove" onClick={(event: MouseEvent) => handleRemoveTag(node, event)}>
                                                         <IconClear />
                                                     </span>
@@ -1039,7 +1201,7 @@ export function TreeSelect({
                                                 content={
                                                     <div class="lotus-tree-select-rest-popover">
                                                         @for (const node of tagFold.value.rest; key node.key) {
-                                                            <span class="lotus-tree-select-tag">{node.label}</span>
+                                                            <span class="lotus-tree-select-tag">{selectedLabelOf(node)}</span>
                                                         }
                                                     </div>
                                                 }
@@ -1052,7 +1214,44 @@ export function TreeSelect({
                                     ) : undefined}
                                 </>
                             }
+                            @if (triggerSearchEnabled) {
+                                <input
+                                    class="lotus-tree-select-trigger-search-input"
+                                    type="text"
+                                    aria-label={locale.value.Tree.searchPlaceholder}
+                                    aria-autocomplete="list"
+                                    aria-activedescendant={isOpen.value && activeIndex.value >= 0 ? nodeDomId(activeIndex.value) : undefined}
+                                    value={state.value.searchInput}
+                                    placeholder={isOpen.value ? searchPlaceholder ?? placeholder : singleSelectedLabel.value ?? searchPlaceholder ?? placeholder}
+                                    disabled={disabled.value}
+                                    onInput={handleSearchInput}
+                                    onKeyDown={(event: KeyboardEvent) => {
+                                        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === 'Escape') event.stopPropagation();
+                                        handleSearchKeyDown(event);
+                                    }}
+                                />
+                            }
                         </div>
+                    } @else if (triggerSearchEnabled && searchRender !== false) {
+                        @if (typeof searchRender === 'function') {
+                            <TreeSelectSearchContent render={searchRender} inputProps={triggerSearchProps} />
+                        } @else {
+                            <input
+                                    class="lotus-tree-select-trigger-search-input"
+                                    type="text"
+                                    aria-label={locale.value.Tree.searchPlaceholder}
+                                    aria-autocomplete="list"
+                                    aria-activedescendant={isOpen.value && activeIndex.value >= 0 ? nodeDomId(activeIndex.value) : undefined}
+                                    value={state.value.searchInput}
+                                    placeholder={isOpen.value ? searchPlaceholder ?? placeholder : singleSelectedLabel.value ?? searchPlaceholder ?? placeholder}
+                                    disabled={disabled.value}
+                                    onInput={handleSearchInput}
+                                    onKeyDown={(event: KeyboardEvent) => {
+                                        if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Enter' || event.key === 'Escape') event.stopPropagation();
+                                        handleSearchKeyDown(event);
+                                    }}
+                                />
+                        }
                     } @else {
                         @if (singleSelectedLabel.value !== undefined) {
                             <span class="lotus-tree-select-value">{singleSelectedLabel.value}</span>
@@ -1124,6 +1323,23 @@ export function TreeSelect({
                 min-height: var(--lotus-height-control-default);
                 padding: 4px var(--lotus-spacing-tight);
             }
+
+            .lotus-tree-select-trigger-search-input {
+                flex: 1;
+                width: 100%;
+                min-width: var(--lotus-height-control-default);
+                padding: 0;
+                border: 0;
+                outline: none;
+                background: transparent;
+                color: var(--lotus-color-text-0);
+                font: inherit;
+            }
+
+            .lotus-tree-select-trigger-search-input::placeholder { color: var(--lotus-color-text-3); }
+            .lotus-tree-select-trigger:focus-within { border-color: var(--lotus-color-primary); }
+            .lotus-tree-select-tags .lotus-tree-select-trigger-search-input { width: 0; }
+            .lotus-tree-select-trigger-search-input:disabled { cursor: not-allowed; color: var(--lotus-color-disabled-text); }
 
             .lotus-tree-select-value,
             .lotus-tree-select-placeholder {
@@ -1227,6 +1443,10 @@ export function TreeSelect({
             }
 
             .lotus-tree-select-search-clear {
+                border: 0;
+                padding: 0;
+                background: transparent;
+                font: inherit;
                 display: inline-flex;
                 align-items: center;
                 cursor: pointer;

@@ -35,6 +35,10 @@
 
 2026-11-30 Tree 第二十二批双击选择防抖：默认/自定义/虚拟行共用逐行 500ms 静默窗口，首次立即选择，后续点击延长窗口但不重复选择，无尾随调用；多选双击不再反向取消，双击回调先于展开。窗口恢复、同 key 更新、key 更换和两类键盘路径已验证，最终关联 123/123、生产水合 29/29 无跳过、既有 Tree 单测 81/81，三处类型检查、消费方构建与源码 Lint 通过。首次基线和生产亮暗外观已亲读；旧拖拽截图的 1px 裁剪差异通过独立 demo 挂载修复，未更新旧快照。完整验证、生产水合与边界见 [Semi 2.105 对齐 SPEC 第二十二批](../cross-cutting/semi-2.105-alignment.spec.md#第二十二批验收记录2026-11-30)。
 
+2026-12-01 Tree 第二十三批自定义行搜索参数：renderFullLabel 的 filtered 表示节点自身命中、searchWord 表示当前输入，普通/虚拟路径通过 Tracked 与稳定 getter 持续更新。五模式的切词/清空、同 key 更新/失去命中、存活 DOM/备注及最新节点选择已验证，最终关联 141/141、生产水合 16/16 无跳过、既有 Tree 单测 81/81，三处类型检查、消费方构建及源码 Lint 通过。两张首次基线与生产亮暗外观已亲读；源码核对关闭单项 class/style 消费链误判，未新增对应 API。响应式读取、卸载及 a11y 等边界见 [Semi 2.105 对齐 SPEC 第二十三批](../cross-cutting/semi-2.105-alignment.spec.md#第二十三批验收记录2026-12-01)，不据专项宣称 Tree 全部 DoD。
+
+2026-12-01 Tree 第二十四批自定义行独立勾选：onCheck 在允许操作时停止冒泡，避免嵌套勾选再次触发行 onClick；支持 MouseEvent | KeyboardEvent，独立勾选不展开节点、不进入或占用双击选择窗口。普通/虚拟的点击/键盘、焦点/备注、同 key 最新对象、受控回写和禁用均已验证，最终关联 159/159、生产水合 16/16 无跳过、既有 Tree 单测 81/81，三处类型检查、消费方构建及源码 Lint 通过。两张首次基线和生产亮暗外观已亲读；调用方键盘 preventDefault、完整自定义行 a11y 与 TreeSelect 独立实现的同类待办见 [Semi 2.105 对齐 SPEC 第二十四批](../cross-cutting/semi-2.105-alignment.spec.md#第二十四批验收记录2026-12-01)，不据专项宣称全部 DoD。
+
 ## 依赖 Skill
 
 `component-authoring`、`foundation-authoring`、`a11y-audit`（焦点管理、动画闪烁频率）、`perf-baseline`（Toast/Notification 高频调用场景下的内存泄漏，参照 Semi Performance 文章中 WeakRef 事件委托的思路）、`testing`

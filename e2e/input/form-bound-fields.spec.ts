@@ -165,6 +165,9 @@ test('默认外观与无障碍', async ({ page }) => {
   await expect(demo.locator('.demo-form-note-label')).toHaveCSS('font-weight', '600');
   await expect(demo.locator('.demo-form-note-label')).toHaveCSS('width', '160px');
   await expect(demo.locator('.demo-form-note-label')).toHaveCSS('text-align', 'end');
+  await demo.locator('[data-field="pin"] input').first().focus();
+  // 全页固定 BackTop 不属于表单；长元素截图调整视口时会把它截入右下角。
+  await page.addStyleTag({ content: '.lotus-back-top { visibility: hidden !important; }' });
   await expect(demo).toHaveScreenshot('form-bound-fields-default.png');
   const results = await new AxeBuilder({ page })
     .include('.demo-form-bound-fields')

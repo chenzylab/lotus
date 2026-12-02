@@ -87,7 +87,7 @@ import { Tree } from '@lotus/ripple';
 ../../src/demos/navigation/tree/full-label-icon.tsrx
 ```
 
-函数图标继续使用 lotus 的 `{ class, expanded, onClick }` 参数；静态内容保留自身事件处理，并通过外层控件接入展开，不复制 Semi 的 React 元素克隆。自定义整行的 ARIA 和键盘接线仍由调用方负责。单项 class/style、整页文档/API 的全量对齐仍需独立评估；整行拖拽见上方示例，没有增加 `TreeNode` 静态入口。
+函数图标继续使用 lotus 的 `{ class, expanded, onClick }` 参数；静态内容保留自身事件处理，并通过外层控件接入展开，不复制 Semi 的 React 元素克隆。自定义整行的 ARIA 和键盘接线仍由调用方负责。整页文档/API 的全量对齐仍需独立评估；整行拖拽见上方示例，没有增加 `TreeNode` 静态入口。
 
 单选重复点击已选节点会保留选中，并再次通知 `onSelect(key, true, node)`，不重复触发 `onChange`；这替换了原先再次点击取消的行为。多选勾选/取消均先通知操作节点的 `onSelect`，再通知 `onChange`，后者仍遵循级联与值归并规则。受控 `value` 暂不回写时界面保留外部值，可通过示例中的“应用候选值”检查回写结果；`onChangeWithObject` 不改变 `onSelect` 的 key/原始节点口径。
 
@@ -107,9 +107,23 @@ import { Tree } from '@lotus/ripple';
 ../../src/demos/navigation/tree/double-click.tsrx
 ```
 
+多选自定义行通过 `props.onCheck` 接线独立勾选控件。它接受 `MouseEvent | KeyboardEvent`，会停止可操作勾选事件的冒泡，避免同时触发整行 `onClick`；每次勾选只通知一次 `onSelect`→`onChange`，不展开节点，也不进入或占用双击模式的行选择窗口。单选模式不提供 `onCheck`。键盘转发时由调用方 `preventDefault()` 阻止原生按钮再次合成点击，禁用状态、控件名称及 `aria-checked` 同样由调用方提供。受控 `value` 暂不回写时仍保持外部勾选值。
+
+```tsrx demo
+../../src/demos/navigation/tree/full-label-check.tsrx
+```
+
 示例使用公开的 `TreeRenderFullLabelProps`，显式提供整行 ARIA 和 Enter/Space 转发；库不会自动向自定义内容注入这些属性。自定义行在同一次挂载内保留 DOM，选择、展开及同 key 数据替换不会重置行内未受控输入或键盘焦点。
 
-`renderFullLabel` 在行挂载时调用一次，参数中的 `data`、`level`、`className`、`style`、`checkStatus` 和 `expandStatus` 通过 getter 提供最新值。在 JSX 属性/插值中直接读取，或用 `track(() => ...)` 派生；在回调 setup 中解构字段、展开对象或保存普通局部变量会得到当时的快照。示例中的 `hasChildren` 使用派生状态，更新同 key 节点后标签和事件数据仍读取最新节点。普通对象原地修改仍需通过响应式数据源通知更新。
+`renderFullLabel` 在行挂载时调用一次，参数中的 `data`、`level`、`className`、`style`、`checkStatus`、`expandStatus`、`filtered` 和 `searchWord` 通过 getter 提供最新值。在 JSX 属性/插值中直接读取，或用 `track(() => ...)` 派生；在回调 setup 中解构字段、展开对象或保存普通局部变量会得到当时的快照。示例中的 `hasChildren` 使用派生状态，更新同 key 节点后标签和事件数据仍读取最新节点。普通对象原地修改仍需通过响应式数据源通知更新。
+
+`filtered` 表示节点自身命中，搜索结果里保留的祖先或后代不因此自动变为命中；`searchWord` 是当前搜索输入。清空后分别为 `false` 和空字符串，支持自定义筛选与 keyMaps。数据更新会重新计算匹配，存活的自定义行仍保留 DOM 与未受控输入。
+
+```tsrx demo
+../../src/demos/navigation/tree/full-label-search.tsrx
+```
+
+单项样式的源码核对：Semi 的数据 `className` 未参与节点行类名计算，数据 `style` 也被布局样式覆盖，lotus 不把这两个字段声明为已对齐的单项 API。需要自定义外观时，通过 `renderFullLabel` 的 JSX 在调用方显式消费数据，并保留库提供的状态类与缩进样式。
 
 节点被过滤、随祖先收起而移除、滚出虚拟窗口或改变 key 时会卸载，不保证跨卸载保留输入。自定义内容自身的条件分支也可卸载局部 DOM，受控输入仍由外部 value 决定。自动拖拽接线、完整 `expandIcon` 控件和双击选择防抖已补齐，见上方示例；键盘拖拽与完整自定义行无障碍仍需独立验收。
 

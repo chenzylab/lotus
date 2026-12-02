@@ -8,6 +8,8 @@ import { LazyTreeDemo } from '../../demos/navigation/tree/lazy.tsrx';
 import { AdvancedTreeDemo } from '../../demos/navigation/tree/advanced.tsrx';
 import { DragTreeDemo } from '../../demos/navigation/tree/drag.tsrx';
 import { KeyMapsTreeDemo } from '../../demos/navigation/tree/key-maps.tsrx';
+import { TreeFullLabelCheckDemo } from '../../demos/navigation/tree/full-label-check.tsrx';
+import { TreeFullLabelSearchDemo } from '../../demos/navigation/tree/full-label-search.tsrx';
 import { TreeDoubleClickDemo } from '../../demos/navigation/tree/double-click.tsrx';
 import { TreeFullLabelIconDemo } from '../../demos/navigation/tree/full-label-icon.tsrx';
 import { TreeFullLabelDragDemo } from '../../demos/navigation/tree/full-label-drag.tsrx';
@@ -38,6 +40,8 @@ const DEMO_COMPONENTS: Record<string, any> = {
     '../../src/demos/navigation/tree/selection-events.tsrx': TreeSelectionEventsDemo,
     '../../src/demos/navigation/tree/full-label-expand.tsrx': TreeFullLabelExpandDemo,
     '../../src/demos/navigation/tree/double-click.tsrx': TreeDoubleClickDemo,
+    '../../src/demos/navigation/tree/full-label-search.tsrx': TreeFullLabelSearchDemo,
+    '../../src/demos/navigation/tree/full-label-check.tsrx': TreeFullLabelCheckDemo,
 };
 
 export function TreeDocPage() @{

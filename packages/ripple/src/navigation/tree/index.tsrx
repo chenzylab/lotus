@@ -55,11 +55,14 @@ export interface TreeRenderFullLabelProps {
     onClick: (e: MouseEvent) => void;
     onDoubleClick: (e: MouseEvent) => void;
     onContextMenu: (e: MouseEvent) => void;
-    onCheck?: (e: MouseEvent) => void;
+    onCheck?: (e: MouseEvent | KeyboardEvent) => void;
     /** 可直接渲染的完整展开控件，包含加载/叶占位与点击接线。 */
     expandIcon: any;
     checkStatus: { checked: boolean; halfChecked: boolean };
     expandStatus: { expanded: boolean; loading: boolean };
+    /** 节点自身是否命中搜索，不含为展示结果而保留的祖先/后代。 */
+    filtered: boolean;
+    searchWord: string;
     data: TreeNodeData;
 }
 
@@ -157,6 +160,8 @@ interface TreeNodeItemProps {
     halfChecked: Tracked<boolean>;
     expanded: Tracked<boolean>;
     loading: Tracked<boolean>;
+    filtered: Tracked<boolean>;
+    searchWord: Tracked<string>;
     loadData: MaybeTracked<boolean>;
     disabled: MaybeTracked<boolean>;
     disableStrictly: boolean;
@@ -236,6 +241,8 @@ function TreeNodeItem({
     halfChecked,
     expanded,
     loading,
+    filtered,
+    searchWord,
     loadData,
     disabled,
     disableStrictly,
@@ -297,6 +304,12 @@ function TreeNodeItem({
         if (expandAction === 'click' && (node.value.hasChildren || canLoadData.value)) {
             onToggleExpand(node.value.key, node.value.data, node.value.hasChildren);
         }
+    }
+
+    function handleCheck(event: MouseEvent | KeyboardEvent) {
+        if (isDisabled.value) return;
+        event.stopPropagation();
+        onSelectNode(node.value.key, node.value.data);
     }
 
     function handleRowDoubleClickExpand() {
@@ -367,7 +380,7 @@ function TreeNodeItem({
         onClick: handleRowClick,
         onDoubleClick: handleDoubleClick,
         onContextMenu: handleContextMenu,
-        onCheck: multiple ? () => onSelectNode(node.value.key, node.value.data) : undefined,
+        onCheck: multiple ? handleCheck : undefined,
         expandIcon: <TreeExpandControl node={node} expanded={expanded} loading={loading} canLoadData={canLoadData} icon={expandIcon} onExpand={handleExpandClick} />,
         checkStatus: {
             get checked() { return checked.value; },
@@ -377,6 +390,8 @@ function TreeNodeItem({
             get expanded() { return expanded.value; },
             get loading() { return loading.value; },
         },
+        get filtered() { return filtered.value; },
+        get searchWord() { return searchWord.value; },
         get data() { return node.value.data; },
     } : undefined;
 
@@ -949,6 +964,8 @@ export function Tree({
                                         halfChecked={track(() => checkRelation === 'related' && state.value.halfCheckedKeys.has(node.key))}
                                         expanded={track(() => state.value.expandedKeys.has(node.key))}
                                         loading={track(() => state.value.loadingKeys.has(node.key))}
+                                        filtered={track(() => searchResult.value?.filteredKeys.has(node.key) ?? false)}
+                                        searchWord={track(() => state.value.searchInput)}
                                         loadData={track(() => !!loadData && getNodeIsLeaf(node.data, keyMaps) !== true && !state.value.loadedKeys.has(node.key))}
                                         disabled={disabled}
                                         disableStrictly={disableStrictly}
@@ -991,6 +1008,8 @@ export function Tree({
                         halfChecked={track(() => checkRelation === 'related' && state.value.halfCheckedKeys.has(node.key))}
                         expanded={track(() => state.value.expandedKeys.has(node.key))}
                         loading={track(() => state.value.loadingKeys.has(node.key))}
+                        filtered={track(() => searchResult.value?.filteredKeys.has(node.key) ?? false)}
+                        searchWord={track(() => state.value.searchInput)}
                         loadData={track(() => !!loadData && getNodeIsLeaf(node.data, keyMaps) !== true && !state.value.loadedKeys.has(node.key))}
                         disabled={disabled}
                         disableStrictly={disableStrictly}

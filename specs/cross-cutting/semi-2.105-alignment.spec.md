@@ -440,6 +440,203 @@
 - [x] 最终生产 SSR 水合 **29/29**（18.5 秒，无跳过）：双击交互/区域 axe 14 与原自定义行 15，包含静默窗口、最新数据、键盘、焦点/输入、禁用和受控展开，见 `/tmp/lotus-batch22-production-final.log`。生产命令排除一条 playground 尺寸视觉基线，未通过更新快照匹配不同页面；各用例 pageerror 断言为空。最终生产预览已停止。
 - [x] Markdown 引用、静态 demo 注册与 App 消费同步；本批起始 **758** 个状态路径无消失，新增 demo、测试与快照目录三项。App 相对本批修改前备份仅新增 import/挂载两行，既有视觉快照无修改。未新增小节或宣称整页 Semi 对齐；单项 class/style 消费链、键盘拖拽、完整自定义行 ARIA、全量对比度与原生 200% 缩放继续保留边界，不将双击专项视为 Tree 全部 DoD。
 
+## 第二十三批：Tree 自定义行搜索参数契约
+
+- 核查单项样式消费链：Semi renderTreeNode 虽展开 data，但 style 被后续布局样式覆盖，TreeNode 的 nodeCls 不消费数据 className；不据属性名新增所谓对齐能力。该项以源码证据关闭误判，未扩展单项样式 API。
+- 补齐 renderFullLabel 的 filtered/searchWord：filtered 仅表示节点自身命中，不含被保留的祖先/后代；searchWord 为当前输入，清空后为 false/空字符串。沿用稳定对象 getter 和 Tracked 容器，状态变化不重调整行回调。
+- 覆盖普通/仅结果/虚拟/keyMaps/自定义筛选，验证搜索词切换、清空、同 key 数据更新及存活行 DOM/输入保留；不保证过滤或虚拟卸载后的内容保留。不改 Foundation，不新增样式、Token、默认文案或依赖；完成先红后绿、关联回归、生产水合、类型、源码 Lint、构建、视觉与区域 axe。
+
+## 第二十三批验收记录（2026-12-01）
+
+- [x] 亲读 Semi TreeNode labelProps 与 Foundation getTreeNodeProps：filtered 来自 filteredKeys.has(key)，searchWord 来自当前输入；保留展示的祖先/后代不等于自身命中。同时核对 renderTreeNode 的 spread 顺序与 nodeCls，确认数据 style 被布局样式覆盖、数据 className 不参与行类名，关闭此前单项样式消费链的误判，不新增对应 API。仅参考消费语义，未搬运 React 实现。
+- [x] TreeRenderFullLabelProps 新增 filtered:boolean 与 searchWord:string；普通/虚拟两条路径传入 Tracked 容器，稳定参数对象用 getter 读取，继续保持每行挂载只调用一次 renderFullLabel。复用现有 computeSearchResult，不改 Foundation、虚拟化算法或库内样式/Token/默认文案/依赖。清空返回 false/空字符串；同 key 数据更新重新计算自身命中，存活行保留 DOM 与未受控输入。
+- [x] 新真实文档示例覆盖普通、仅结果、虚拟、keyMaps、自定义筛选五种模式。初次用例曾被示例模板的全角冒号解析错误阻断，改为单个模板字符串后再跑功能红测：目标叶的 filtered 收到 undefined，见 `/tmp/lotus-batch23-red-functional.log`，未把解析失败当作功能复现。首轮交互 **16/16**（23.8 秒）通过后补强数据失去命中的断言，最终回归包含该补强：普通/虚拟/映射/自定义保留行并转 false，仅结果模式移除全部无匹配行。
+- [x] 最终关联回归 **141/141**（3.1 分钟，无跳过、不更新快照），见 `/tmp/lotus-batch23-regression-final.log`：本批搜索 18、双击 15、完整展开控件 15、自定义拖拽 15、自定义行焦点/输入 15、选择 13、图标 13、旧 Tree 19、Transfer 17、首页 axe 1。新 default/matched 两张首次基线由仅本批 spec 的视觉命令生成，**2/2**（10.7 秒），已亲读；随后直接比对通过，旧快照无修改。区域 axe 沿用 color-contrast 例外，首页沿用既有文件头例外，未运行全库 E2E。
+- [x] 最终生产 SSR 水合专项 **16/16**（11.5 秒，无跳过），见 `/tmp/lotus-batch23-production-final.log`，包含五模式搜索、切词/清空、同 key 更新/失去命中、输入保留、最新节点选择及区域 axe；各用例 pageerror 断言为空。生产命令排除两张 playground 尺寸视觉基线，不更新快照匹配不同页面。
+- [x] 既有 Tree 单测 **81/81**（7 文件，416ms）；Foundation 未改，本批未重测覆盖率，第十七批 86.59% 为历史实测。ripple/docs/playground 三处类型检查完整 Done、无诊断，Adapter/demo/页面源码 ESLint 零告警，E2E 沿用仓库忽略配置。playground build **6.29 秒**、docs client/server **6.00/4.12 秒**通过。lottie-web 5.13.0:14422 的 eval、playground 全组件入口 4554.06 kB 的大 chunk 与 Ripple 插件耗时告警已定位并保留，未抬预算或屏蔽。
+- [x] ego-browser TaskSpace 9 在生产页 networkidle 后真实操作搜索、清空、同 key 更新/最新节点选择、移除命中，以及虚拟/keyMaps/自定义筛选与切词；实测 Enter 选择目标叶，随后 Tab 进入该行备注输入。生产亮暗截图 `/tmp/lotus-batch23-production-light.png`、`-dark.png` 及完整 custom 示例 `-custom-light.png`、`-custom-dark.png` 均已亲读，浏览器事件记录为空，空间已 finish。暗色由现有 data-theme 选择器切换，示例原生 input/button 保留浏览器默认外观，不据此宣称全量主题或对比度验收。
+- [x] Markdown 参数说明、静态 import/注册 key、公开类型、SPEC、inventory 与 Phase 同步，未新增 Markdown 小节或宣称整页 Semi 全量对齐。App 相对 `/tmp/lotus-batch23-App.tsrx.before` 仅增加 import/挂载两行。过滤/祖先收起/虚拟滚出/key 更换或自定义条件导致卸载时不保证输入保留；自定义行完整 ARIA/roving、键盘拖拽、全量对比度、原生 200% 缩放和整页 API 对齐仍保留边界，不将搜索参数专项视为 Tree 全部 DoD。
+
+## 第二十四批：Tree 自定义行独立勾选契约
+
+- 对照 Semi TreeNode.onCheck：独立勾选在可操作时停止事件冒泡，避免再次触发绑定 onClick 的整行；默认/自定义行继续共用现有选择状态机。公开 onCheck 接受 MouseEvent 或 KeyboardEvent，调用方可直接转发 Enter/Space，无需类型伪装。
+- 普通 click/false/doubleClick 与虚拟场景验证一次勾选只通知一次 onSelect→onChange、不额外展开、反向取消一次；独立勾选不经过也不占用 doubleClick 的 500ms 行选择窗口。受控暂停回写、同 key 最新数据、存活 DOM/输入/焦点及禁用节点继续遵循已有契约。
+- 用真实文档示例先跑红，再完成关联回归、生产水合、类型、源码 Lint、消费方构建、首次视觉与 ego 验证；不修改 Foundation、默认键盘路径、Token、库内默认文案或依赖。自定义行完整 ARIA/roving、键盘拖拽、对比度/缩放及整页对齐仍保留边界。
+
+## 第二十四批验收记录（2026-12-01）
+
+- [x] 亲读 Semi TreeNode.onCheck 的禁用判断、停止冒泡与 onNodeCheck 调用，以及 labelProps.onCheck 接线；lotus 原先直接调用 onSelectNode，没有事件隔离。首次带行首锚点的用例过滤未匹配（`/tmp/lotus-batch24-red.log`），修正过滤后功能红测 **1 失败/1 未运行**：单击后期望 checked=true，实际 false，见 `/tmp/lotus-batch24-red-functional.log`。不将选错用例的命令失败算作功能复现。
+- [x] TreeNodeItem 增加 handleCheck，读取当前 isDisabled，允许操作时先用标准 DOM stopPropagation 再调用既有 onSelectNode；仅多选提供 onCheck。公开类型接受 MouseEvent | KeyboardEvent，示例 Enter/Space 直接转发键盘事件，调用方 preventDefault 阻止原生按钮合成重复点击。该处理器不调用行点击、展开或 500ms 防抖；未复制 React nativeEvent 接口，不改 Foundation、默认行键盘路径、样式、Token、默认文案或运行时依赖。
+- [x] 六模式真实文档示例提供 click/false/doubleClick/virtual/controlled/disabled。首次交互与区域 axe **16/16**（27.7 秒）通过，覆盖一次勾选/取消只通知一次 onSelect→onChange、无额外展开、Enter/Space 与焦点保留、同 key 最新原始对象/DOM/备注、独立勾选绕过且不占用双击行选择窗口、受控暂停回写和应用候选、禁用控件。两张 default/checked 首次视觉基线 **2/2**（8.3 秒）生成并亲读，仅更新本批新 spec，旧快照未修改。
+- [x] Tree 既有单测 **81/81**（7 文件，500ms），Foundation 未改且未重测覆盖率；第十七批 86.59% 仍为历史实测。ripple/docs/playground 三处类型检查完整 Done、无诊断，Adapter/demo/页面源码 ESLint 零告警；E2E 沿用仓库忽略配置。playground build **10.83 秒**、docs client/server **10.19/3.75 秒**通过。lottie-web 5.13.0:14422 的 eval、playground 4559.60 kB 大 chunk 与 Ripple 插件耗时告警已定位并保留，未屏蔽或抬预算。
+- [x] ego-browser TaskSpace 13 在生产 networkidle 后真实验证父节点勾选及 Space 取消、虚拟/双击模式、同 key 最新对象与备注保留、受控候选应用和叶子勾选后的父级 mixed 状态。首次 fill 因长页自动滚动未到达目标超时，诊断目标仍在视口外、值未改变；同一空间居中后重新执行真实输入/点击通过。生产亮暗截图 `/tmp/lotus-batch24-production-light.png` 与 `-dark.png` 已亲读，浏览器事件记录为空，空间已 finish。沿用现有 data-theme 选择器，示例原生控件保留浏览器默认外观。
+
+- [x] 最终关联回归 **159/159**（3.4 分钟，无跳过、不更新快照），见 `/tmp/lotus-batch24-regression-final.log`：本批勾选 18、自定义行搜索 18、双击 15、完整展开控件 15、自定义拖拽 15、稳定自定义行 15、选择 13、图标 13、旧 Tree 19、Transfer 17、首页 axe 1。区域 axe 沿用 color-contrast 例外，首页沿用文件头既有例外，未运行全库 E2E。
+- [x] 最终生产 SSR 水合 **16/16**（11.9 秒，无跳过），见 `/tmp/lotus-batch24-production-final.log`，包括六模式交互、键盘/焦点、备注/最新对象、受控与区域 axe，各用例 pageerror 为空。生产命令排除两张 playground 尺寸视觉基线，没有更新快照匹配不同页面；本批生产预览已停止。
+- [x] Markdown、静态 demo 注册、公共事件类型、SPEC、inventory 与 Phase 同步。App 相对 `/tmp/lotus-batch24-App.tsrx.before` 仅新增 import/挂载两行，第二十三批未提交改动及起始状态路径全部保留，git diff --check 通过。沿用自定义行挂载/卸载边界；完整 ARIA/roving、键盘拖拽、全量对比度、原生 200% 缩放与整页 Semi 对齐未验收。额外核查发现 TreeSelectNodeItem 使用独立实现（`input/tree-select/index.tsrx` 的 onCheck 仍直接调用 onSelectNode，未停止冒泡），并不消费本批 Tree 处理器；同类缺口明确记录为后续独立验证/修复项，不扩大本批验收结论。
+
+## 第二十五批：TreeSelect 自定义行独立勾选契约
+
+- Semi TreeSelect 复用 TreeNode/TreeContext.onNodeCheck，勾选处理遵循停止冒泡的契约。lotus 的 TreeSelectNodeItem 为独立实现，补齐 onCheck 的 DOM 事件隔离与 MouseEvent | KeyboardEvent 类型；保留仅多选提供的入口，不增加多选 onSelect 通知或改变 Foundation。
+- 普通/虚拟、related/unRelated 与受控暂停回写验证一次勾选只通知一次 onChange、不误触发整行或面板关闭，键盘 Enter/Space 直接转发事件；同步旧 playground 中构造 MouseEvent 的消费方式。真实示例、先红后绿、关联回归、生产水合、类型/Lint/构建、视觉与 ego 验证齐全后记录结果。
+- 本批不重构自定义行的渲染边界和节点数据容器；当前回调可能随状态重新求值，不保证存活行 DOM、未受控输入或连续键盘焦点保留。点击展开接线、完整 expandIcon、搜索参数与全部 ARIA/roving 等仍独立核查，不将 Tree 的既有能力推断为 TreeSelect 已交付。
+
+## 第二十五批验收记录（2026-12-01）
+
+- [x] 对照上游 `treeSelect/index.tsx` 的 TreeNode/TreeContext 消费链及 `tree/treeNode.tsx` 的 onCheck 处理确认缺口。真实红测 `/tmp/lotus-batch25-red.log`：一次勾选预期 aria-checked=true，实际 false。TreeSelectNodeItem 新增独立处理器，在整树/节点允许操作时停止冒泡，再调用既有选择路径；公开与内部参数类型同步为 MouseEvent | KeyboardEvent。未复制 React nativeEvent 接口，未修改 Foundation 或增加多选 onSelect。
+- [x] 四模式真实文档示例已静态注册，覆盖普通/虚拟、related/unRelated、受控暂停回写、禁用与真实 Enter/Space。交互专项 12/12（21.7 秒），两张首次面板视觉基线 2/2（9.3 秒），均已亲读；旧 playground 示例从构造 MouseEvent 改为直接转发真实 onClick。键盘测试每次定位最新控件，不宣称跨更新保留焦点。
+- [x] TreeSelect/Tree 既有 Foundation 单测 108/108（9 文件，333ms），三处类型检查及本批源码/示例/文档入口 ESLint 零告警通过。playground 生产构建 4.17 秒、docs client/server 4.00/2.97 秒通过；Foundation 源码未变。日志保留 lottie-web 5.13.0:14422 的 eval、playground 4563.92 kB 主 chunk 及 Ripple 插件耗时告警，未提高预算或屏蔽告警。
+- [x] ego-browser TaskSpace 15 实测生产文档：普通子叶触发父 mixed，Space 全选/Enter 取消各通知一次；虚拟父节点一次 change:["parent"] 且面板保持打开；unRelated 子叶选中、父 false；受控暂停回写仍 false，应用外部候选后 true。生产亮暗截图已亲读，最终 events=[]，空间已 finish。切换示例首次因当前浮层挡住触发器失败，关闭后又遇到离场过渡中的旧面板产生临时重复节点；同空间检查后等待面板卸载再继续，未强制点击或另开空间。暗色首次截图仍处于入场过渡，等待 opacity=1 后重新截图核验。
+- [x] 关联回归期间旧表单截图连续三轮出现同一项失败（其余 81 项通过）：长元素截屏调整视口时，全局固定 BackTop 进入右下角，连续帧存在 6 像素抗锯齿变化。显式聚焦未单独解决，截图选项中的临时样式也未解决；最终改为该测试页面持续注入 BackTop 隐藏样式，并显式设置旧基线中的验证码焦点。Pillow 比较确认失败保存的 actual 与旧 expected 像素完全一致，previous 的变化边界为 (1165,1015)–(1200,1077)。单项重验 1/1（7.8 秒），未更新旧基线或放宽阈值；全页 axe 仍由独立用例检查，组件样式不变。
+- [x] 同一次关联回归 82/82（2.2 分钟，2 workers）通过，覆盖新 TreeSelect 专项、旧 TreeSelect、Form 绑定字段、Tree 独立勾选、Transfer 与首页 axe，无跳过、未更新旧快照。首次生产专项 11/12：打开面板后点击外部禁用按钮时，面板关闭但 aria-disabled 仍 false；带 trace 单独重复 3/3 通过，未稳定复现。核对 Popover 源码存在 100ms 入场动画后，用例改为等待真实浮层 opacity=1 再点击外部按钮，双 worker 重复 10/10（9.3 秒）通过，未修改组件或放宽禁用断言。此等待细化后，最终 playground 专项含视觉 14/14（21.7 秒）、最终 docs 生产水合交互 12/12（7.9 秒）通过，pageerror 均为空；不将入场时序推测写成已证实的组件根因。日志为 `/tmp/lotus-batch25-regression-complete.log`、`/tmp/lotus-batch25-specific-final.log`、`/tmp/lotus-batch25-production-final.log`。
+- [x] Markdown、静态 import/注册 key、公共参数类型、inventory 与 Phase 4 同步。App 相对 `/tmp/lotus-batch25-App.tsrx.before` 仅新增 import、挂载及旧 checkbox 事件转发三处；第二十三、二十四批未提交成果保留，git diff --check 通过，旧视觉快照未修改。
+- 当前边界：TreeSelect 自定义行仍重新求值，节点数据容器未重构，不保证 DOM、未受控输入或连续焦点保留；完整 expandIcon、搜索参数、整行展开接线、完整 ARIA/roving、全量对比度、原生 200% 缩放及整页 Semi 文档/API 尚未全量验收。axe 沿用 color-contrast 例外。第二十四批历史记录中的 TreeSelect onCheck 待办由本批专项解除，其余边界保留。
+
+## 第二十六批：TreeSelect 自定义行点击展开接线
+
+- 对照上游 TreeSelect 复用 TreeNode.onClick 的消费链，补齐 renderFullLabel.onClick 在 expandAction='click' 下先选择、再展开的接线，复用默认行已有处理器；false/doubleClick 的单击仍仅选择，独立 onExpand 不选择，独立 onCheck 不展开。
+- 真实文档示例与先红后绿测试覆盖普通/虚拟、原生按钮键盘点击、受控展开候选、懒加载、禁用节点、叶节点、多选及单选 clickToHide 关闭后保留展开。沿用 Foundation，不扩展状态机或事件类型，不顺带修复 doubleClick 选择防抖、完整展开控件、稳定渲染、节点数据容器和搜索参数。
+- 完成关联回归、消费方构建、生产 SSR 水合、三处类型、Lint、首次视觉基线、ego 与进度记录后验收；自定义行 DOM/焦点/未受控输入保留及完整无障碍仍不在本批结论中。
+
+## 第二十六批验收记录（2026-12-01）
+
+- [x] 已核对 Semi TreeSelect→TreeContext→TreeNode.onClick 的真实消费链：click 模式先 onSelect 再 onExpand；TreeSelect Foundation.handleNodeExpand 不因节点禁用而阻止展开。lotus 仅将自定义行 onClick 在 click 模式下改接默认行已有的 handleRowClickWithExpand，普通/虚拟共享；false/doubleClick 单击、独立 onExpand/onCheck 及 Foundation 均沿用原实现，未新增运行时依赖。
+- [x] 真实红测 `/tmp/lotus-batch26-red.log`：父行点击后子 treeitem 预期 1、实际 0。八模式文档示例静态注册；交互专项 16/16（26.5 秒），覆盖两次点击展开/收起、select→change→expand 顺序、原生 Enter/Space 合成点击、独立展开不选择、独立勾选不展开、受控暂停回写/应用候选、单次懒加载、普通叶节点不展开、禁用父节点仅展开与单选关闭后重开保留展开。首次专项 15/16，禁用父节点用例因 locator.click 的 aria-disabled 前置检查而未派发点击；改用真实 mouse 指针坐标，保留展开及无新增选择通知的断言，无 force、无构造事件。
+- [x] 两张首次面板视觉基线 2/2（9.2 秒），默认及展开状态均已亲读；未更新旧基线。TreeSelect/Tree 既有 Foundation 单测 108/108（9 文件，381ms），三处类型检查、本批组件/示例/文档入口源码 Lint 零告警通过。Foundation 源码未变，无需重建其 dist。
+- [x] playground 生产构建 8.63 秒、docs client/server 8.28/4.76 秒通过。保留 lottie-web 5.13.0:14422 的 eval、playground 4569.59 kB 主 chunk 与 Ripple 插件耗时告警；未屏蔽告警或提高预算。
+- [x] ego-browser TaskSpace 20 真实验证普通点击及 Space 收起、虚拟行、false/doubleClick 模式单击不展开、独立展开、多选独立勾选后行点击、受控候选回写、异步子叶及 clickToHide 关闭后重开。通知顺序与子节点可见状态符合示例；原生键盘每次重新聚焦，不宣称连续焦点保留。生产亮暗截图已亲读，events=[]。
+- [x] 最终同一次关联回归 100/100（2.3 分钟，2 workers）通过，覆盖新展开/既有勾选专项、旧 TreeSelect、Form 绑定字段、Tree 勾选、Transfer 及首页 axe；随后生产 docs SSR 水合专项 16/16（10.6 秒）通过，pageerror 均为空，无跳过。日志为 `/tmp/lotus-batch26-regression.log` 与 `/tmp/lotus-batch26-production.log`；未更新旧快照或放宽超时、阈值。
+- [x] Markdown、静态 import/注册 key、SPEC、inventory 与 Phase 4 同步。App 相对 `/tmp/lotus-batch26-App.tsrx.before` 仅新增 import/挂载两行，前批未提交改动保留；git diff --check 通过。TaskSpace 20 已 finish，生产预览已停止。
+- 当前边界：自定义行仍重新求值，节点数据容器未重构；DOM/未受控输入/连续焦点、完整 expandIcon、双击展开事件入口及选择防抖、加载中重复操作保护、异步空叶判定、搜索参数、完整 ARIA/roving、全量对比度、原生 200% 缩放和整页 Semi 文档/API 仍未全量验收。axe 沿用 color-contrast 例外。第二十五批历史记录中的 click 模式整行展开接线由本批解除，其余边界不变。
+
+## 第二十七批：TreeSelect 自定义行稳定渲染
+
+- 双击接线核查中发现 renderFullLabel 整体依赖选择/勾选状态，节点也以普通值跨组件传递。本批先建立稳定行边界：回调每个存活行实例调用一次，动态 level/className/data/checkStatus 以 getter 读取，普通与虚拟路径均保留节点响应式容器。
+- 真实文档示例与先红后绿测试验证 DOM 身份、未受控备注、连续键盘焦点、受控三态、同 key 数据替换后的最新对象和事件数据。key 更换、折叠移除、虚拟滚出、过滤移除、浮层卸载不承诺保留行内状态。
+- 不新增公开参数，不扩展 Foundation；双击事件入口/选择防抖、完整展开控件、搜索参数、加载保护及完整无障碍继续独立处理。完成专项/关联回归、类型/Lint、消费方构建、生产水合与 ego 验证后记录实际结果。
+
+## 第二十七批验收记录（2026-12-01）
+
+- [x] 原实现真实红测 `/tmp/lotus-batch27-red.log`：Enter 选择已更新 aria-selected，但原行 isConnected 预期 true、实际 false。增加固定 TreeSelectFullLabelContent 边界及稳定 getter，两条父调用路径均传 Tracked<FlatTreeNode>；默认行与事件读取最新 node.value，内部回调类型引用公开 TreeSelectProps，未新增参数或 Foundation 状态机。
+- [x] 四模式真实文档示例静态注册；最终交互/axe 专项 14/14（22.5 秒），验证普通/虚拟 DOM 身份、备注、连续 Enter/Space 焦点、同 key 标签及最新回调对象、class/层级更新、禁用控件同步、受控半选/候选应用、key 更换和折叠卸载边界。首次改写误改模板括号导致编译失败，已定向修正；首轮类型检查暴露示例使用不存在的 dropdownStyle，改用公开 style 后三处类型通过。
+- [x] 两轮专项各 12/14，层级测试插入新祖先后原输入 isConnected=false；仅调整两次赋值顺序仍失败。进一步核对 calcExpandedKeys→findAncestorKeys 确认它保留输入 key，并不筛掉未知 key，因此不能把未知祖先过滤当根因；该两次更新与可见 key 序列变化的具体调度/复用原因未完成定位。最终示例预先保留已展开祖先，保持可见 key 顺序，单次数据替换验证存活行层级 getter；新增祖先并改变可见序列时的 DOM 复用作为明确未保证边界保留，不修改运行时批处理或放松最终用例的身份断言。
+- [x] 两张首次视觉基线最终 2/2（9.0 秒）且已亲读。首次因基线不存在报 2 项失败并写入 actual；补上可见三态文字后仅更新本新 spec 基线，旧基线未更新。TreeSelect/Tree Foundation 单测 108/108（9 文件，217ms），最终三处类型与本批源码 Lint 零告警通过；Foundation 源码未变，无需重建 dist。
+- [x] 最终 playground 构建 3.85 秒，docs client/server 3.77/3.03 秒通过。保留 lottie-web 5.13.0:14422 eval、playground 4576.71 kB 主 chunk 与 Ripple 插件耗时告警，未调高阈值或屏蔽告警。
+- [x] ego-browser TaskSpace 24 生产页面验证普通/虚拟行保留 DOM 标记、备注及连续键盘焦点，同 key 新标签/事件对象、存活行层级、多选三态、受控暂停回写/应用候选、key 替换清除旧备注；生产亮暗截图已亲读，events=[]。原生自定义按钮/输入保留浏览器默认样式，暗色下仍为浅色控件；不把该示例视作完整主题或对比度验收。空间已 finish。
+- [x] 最终同一次关联回归 131/131（3.0 分钟，2 workers）通过，覆盖新稳定行及既有勾选/展开、旧 TreeSelect、Tree 稳定行/独立勾选、Form 绑定字段、Transfer 与首页 axe；随后三组生产 docs SSR 水合交互/axe 42/42（24.4 秒）通过，pageerror 均为空，无跳过。日志为 `/tmp/lotus-batch27-regression.log` 与 `/tmp/lotus-batch27-production.log`。未更新旧快照、调高超时或放宽阈值。
+- [x] Markdown、静态 import/注册 key、公开回调说明、inventory 与 Phase 4 同步。App 相对 `/tmp/lotus-batch27-App.tsrx.before` 仅增加本批 import/挂载并将旧行 callback 改为在 JSX 读取 props getter；前批未提交内容保留。两份旧专项只同步过期注释；最终 Markdown 边界通过既有 copy-doc-assets.mjs 同步生产资源并重启后再验水合。浏览器空间已 finish，生产预览已停止，git diff --check 通过。
+- 当前边界：本批仅保证存活行；key 更换、折叠/过滤移除、虚拟滚出及面板卸载不保留行内状态。任意重排焦点、完整 expandIcon、双击事件入口/选择防抖、加载保护、搜索参数、完整 ARIA/roving、全量对比度、原生 200% 缩放与整页 Semi 文档/API 仍未全量验收。axe 沿用 color-contrast 例外；第二十六批稳定渲染和节点容器待办由本批解除，其余边界保留。
+
+## 第二十八批：TreeSelect 双击展开与选择窗口
+
+- 对照上游 TreeSelect→TreeNode 消费链，为 renderFullLabel 增加 onDoubleClick，并与默认行统一双击处理；仅 expandAction='doubleClick' 时展开。原生双击包含两次 click，首击立即选择，后续点击延长逐行 500ms 静默窗口，不安排尾随通知。
+- 真实文档示例与先红后绿测试覆盖普通/虚拟/默认行、false/click 对照、多选、受控候选、同 key 最新对象及窗口保留、key 更换、原生键盘、独立 onCheck/onExpand 和懒加载。沿用上批稳定渲染边界，双击必须使用真实指针序列，不构造事件绕过首击状态更新。
+- 本批不扩展 Foundation 或整组件双击通知，不处理新增祖先改变可见序列时的复用、完整 expandIcon、搜索参数和加载重复保护。完成关联回归、生产水合、类型/Lint、消费方构建、视觉与 ego 后记录实际结果。
+
+## 第二十八批验收记录（2026-12-01）
+
+- [x] 对照 Semi TreeSelect→TreeNode 消费链及 TreeNode 的 leading=true/trailing=false、500ms 选择防抖，新增 renderFullLabel.onDoubleClick: (e: MouseEvent) => void；调用方绑定原生 onDblClick，默认行共用 handleDoubleClick。双击停止冒泡及同节点后续监听，仅 doubleClick 模式对可展开节点操作；每个行实例以 performance.now() 记录静默窗口，无尾随定时器。Foundation 未变，不复制 React 实现或新增整组件双击通知。
+- [x] 真实先红后绿：`/tmp/lotus-batch28-red.log` 三项均失败，自定义普通/虚拟行双击未展示子叶，默认行第二次 click 多出取消选择与 change:null；修复后首组 3/3，完整交互/axe 专项 19/19（37.5 秒）。八模式文档示例覆盖普通/虚拟/默认、false/click、多选、受控候选和懒加载；窗口延长、无尾随、逐行隔离、同 key 最新对象/窗口保留、换 key、叶/禁用、原生键盘及独立 onCheck/onExpand 均有实际断言。旧 full-label-expand 专项仅为 doubleClick 的两次独立操作推进时钟 500ms，快速连击由新专项验证，未放宽业务断言。
+- [x] 两张首次视觉基线已亲读；首次运行 default 导航超时、expanded 通过，第二次 default 在截图收尾报 screencast.showOverlays 的 Target page/context/browser closed；带 trace 单独 default 得到稳定截图并通过，随后完整比较仍有 default 首次导航超时。独立网络诊断导航 4938ms 成功、pending=[]、readyState=complete、八示例齐全，未复现或确定根因。最终保留单一开发服务，同一次关联回归 167/167（3.3 分钟，2 workers），包含本批两项视觉比较及旧稳定行/勾选/展开、TreeSelect、Tree、Form、Transfer 与首页 axe，日志 `/tmp/lotus-batch28-regression.log`；未更新旧快照、提高超时或放宽像素阈值，不把本次通过当成超时根因已解决。
+- [x] 四组真实生产 docs SSR 水合交互/axe 61/61（35.7 秒）通过，pageerror 均为空，无跳过；日志 `/tmp/lotus-batch28-production.log`。相关 TreeSelect/Tree Foundation 单测 108/108（9 文件，275ms），ripple/docs/playground 三处类型检查及本批源码 Lint 零告警通过，日志分别为 `/tmp/lotus-batch28-unit.log`、`/tmp/lotus-batch28-types.log`、`/tmp/lotus-batch28-lint.log`；Foundation 源码未变，无需重建 dist。
+- [x] 两个消费方生产构建 exit 0，日志实报 docs client/server 7分34秒/17分24秒、playground 17分25秒；异常耗时未定位，不能改写成常规数秒或断言由休眠/负载引起。保留 lottie-web 5.13.0:14422 eval、playground 4584.15 kB 主 chunk 及插件耗时告警，未抬预算或屏蔽。docs 插件统计同时出现 callback 9.7/11.0s 与 hooks 1043.8/1497.6s，原文留在 `/tmp/lotus-batch28-docs-build.log`；playground 日志为 `/tmp/lotus-batch28-playground-build.log`。
+- [x] ego-browser TaskSpace 27 生产页面实测普通/虚拟/默认行真实双击均只选择一次；自定义普通/虚拟通知为 select→change→double:parent:true→expand。false 模式执行两次选择但不展开，click 模式展开后收起；多选仅一次 change，受控暂停回写 UI 保留外部值、应用候选重开后父子均勾选，懒加载仅一次 load/loaded。同 key F2 更新保留原备注 DOM、内容及焦点，后续双击回调读取新版原始对象 latest=true；生产亮暗截图已亲读，events=[]。原生按钮/输入暗色下保留浅色默认外观，不作为完整主题/对比度验收。初次 preview 未 ready 导致连接拒绝，确认服务 ready 后在同空间恢复；自定义按钮焦点上的 Escape 不关闭、标题被浮层遮挡的操作失败后，改为聚焦现有触发器再按 Escape，未构造事件或新建空间绕过。空间已 finish，本批自启的生产预览与开发服务已停止。
+- [x] Markdown 在既有自定义渲染小节补充接线与实际边界，静态 import、注册 key、inventory、Phase 4 同步；App 相对 `/tmp/lotus-batch28-App.tsrx.before` 仅新增本批 import/挂载，全部前批及用户未提交内容保留。未升级依赖、提交或推送。
+- 当前边界：单选默认 clickToHide=true 时首击可能关闭面板，完整双击示例明确设置 false；默认触发器 Enter 绕过鼠标选择窗口，自定义原生按钮 Enter/Space 合成 click 遵循窗口；独立 onCheck 绕过且不占用或延长窗口，onExpand 不选择。第二十七批双击接线/防抖待办由本批解除；完整 expandIcon、加载中重复操作保护/异步空叶判定、搜索参数、任意重排/新增祖先改变可见序列时的行复用、完整 ARIA/roving、对比度、原生 200% 缩放和整页 Semi 文档/API 仍保留边界。axe 沿用 color-contrast 例外，不宣称整组件全部 DoD。
+
+## 第二十九批：TreeSelect 完整展开控件与加载边界
+
+- 核对上游消费链，为自定义行与默认行共用完整展开控件，覆盖默认/静态/函数图标、展开状态、加载状态和叶占位；沿用稳定行及节点容器。
+- 真实示例和先红后绿测试验证独立控件不选择、不重复切换，普通/虚拟/受控、同 key 更新、加载中重复操作、失败重试及异步空叶/显式非叶节点；不扩展 Foundation 或引入行为运行时依赖。
+- 搜索参数、任意重排与新增祖先改变可见序列的复用、完整无障碍及整页 Semi 文档/API 继续保留边界。
+
+## 第二十九批验收记录（2026-12-01）
+
+- [x] 真实红测 `/tmp/lotus-batch29-red.log` 普通/虚拟两项均失败：自定义行内没有完整 switcher，实际点击等待超时。新增 TreeSelectExpandControl，两条路径共用默认/静态/函数图标、加载态和叶占位；函数图标通过固定子组件边界及 expanded getter 保留存活按钮。公开参数沿用 TreeSelect 的 className/onClick/expanded，不复制 React cloneElement，不新增运行时依赖。
+- [x] 所有展开路径共用 loadingKeys 入口保护；加载图标点击停止冒泡，行选择仍允许。flatNodes 的叶判定结合映射后的显式 isLeaf、children、loadData 与 loadedKeys：未加载且未声明叶子允许加载，成功空结果转叶，显式 false 保留非叶控件，显式 true 不加载；失败后清除加载状态，可重试。相关 TreeSelect/Tree Foundation 单测 108/108（9 文件，246ms），Foundation 源码未变，无需重建 dist。
+- [x] 首轮交互/axe 16/18，两项点击旋转 spinner 的 bounding box 持续变化，日志明确为 element is not stable；改为点击同一控件固定外层，未 force 或构造事件。增加静态/函数加载模式后 20/22，静态文字在 20px 图标槽内折成四行而拦截相邻行点击；ego 生产 DOM 实测内容高度 72px。静态内容容器补 inline-flex/nowrap、槽内尺寸约束和裁切后，最终交互/axe 23/23（34.5 秒）；生产实测槽内 20×20、nowrap/overflow hidden。两轮失败与最终日志为 `/tmp/lotus-batch29-specific.log`、`/tmp/lotus-batch29-specific-final.log`、`/tmp/lotus-batch29-specific-verified.log`，未删除失败覆盖或提高超时。
+- [x] 十二模式真实文档示例静态注册；覆盖普通/虚拟、默认/静态/函数图标、受控候选/外部变化、同 key 备注和焦点、最新标签、映射字段、loading 图标优先级、重复操作、空数组/显式非叶/明确叶、失败重试、默认触发器方向键和函数按钮连续 Enter/Space。两张首次视觉基线建立 2/2（4.9 秒），默认与加载态已亲读；只建立本新 spec 的基线，旧快照未更新。
+- 兼容口径：Semi TreeNode.renderArrow() 提供完整控件，loading 只替换图标、Foundation 防止重复加载；lotus 本批进一步在公共展开入口阻止加载中重复展开通知，行选择仍允许。Semi 忽略 loadData 的 Promise 返回值，由调用方更新数据；lotus 沿用返回 children 数组并写入节点的既有契约。静态内容不做 React 式 clone/onClick 覆盖，使用外层控件接管点击；带事件的图标推荐函数形式。仅默认箭头自动旋转，函数通过 expanded getter 决定外观。
+- 当前边界：不新增 expandStatus、loadedKeys 受控 API、异步取消或节点替换竞态处理；加载过程中替换同 key 对象、卸载后的异步结果、任意重排/新增祖先改变可见序列的行复用仍未保证。搜索参数、默认 span 控件独立键盘入口、完整 ARIA/roving、全量对比度、原生 200% 缩放及整页 Semi 文档/API 未全量验收；axe 沿用 color-contrast 例外，不扩大历史 DoD。
+- [x] 关联回归 207/207（4.4 分钟，2 workers），包含本批两张视觉比较及既有 TreeSelect 双击/稳定行/勾选/展开、TreeSelect、Form、Transfer、Tree 与首页 axe；日志 `/tmp/lotus-batch29-regression.log`，未更新旧基线或放宽超时/像素阈值。随后仅将函数示例窄槽内换行的文字改为固定 20px 加减按钮；最终完整专项重新通过 25/25（47.0 秒，含两张视觉比较），日志 `/tmp/lotus-batch29-specific-complete.log`，不把前述 207 项说成展示调整后重跑。
+- [x] 最终构建的五组真实生产 docs SSR 水合交互/axe 84/84（50.9 秒），pageerror 均为空，无跳过；日志 `/tmp/lotus-batch29-production.log`。最终 ripple/docs/playground 三处类型检查及源码 ESLint 零告警通过，日志 `/tmp/lotus-batch29-types-verified.log`、`/tmp/lotus-batch29-lint-complete.log`。docs client/server 构建 11.32/7.40 秒，playground 构建 11.53 秒，均 exit 0；日志 `/tmp/lotus-batch29-docs-build-verified.log`、`/tmp/lotus-batch29-playground-build-verified.log`。保留 lottie-web 5.13.0:14422 eval、playground 4592.16 kB 主 chunk 与插件耗时告警，未提高预算或屏蔽。
+- [x] ego-browser TaskSpace 30 生产实测普通/虚拟独立展开、同 key 备注 DOM/内容/焦点保留及最新标签、受控候选 F8 应用/F9 外部收起、loading 防重、空结果/显式非叶及失败重试。最终产物函数按钮连续 Enter/Space 只展开/收起、不选择且保留焦点；异步完成后显示子叶，加减按钮实测 20×20。生产亮色及最终暗色截图已亲读；最终事件记录包含正常导航/网络事件，已筛查保存记录，Runtime.exceptionThrown、Network.loadingFailed、error 类型/级别标记均为 0，不将其写为 events=[]。原生按钮/输入在暗色下仍使用浅色默认外观，未据此验收完整主题/对比度。浏览器空间已 finish，本批自启开发服务和生产预览已停止。
+- [x] Markdown、静态 import/注册 key、inventory 与 Phase 4 同步。App 相对 `/tmp/lotus-batch29-App.tsrx.before` 仅新增本批 import/挂载，全部前批与用户未提交内容保留；未升级依赖、提交或推送。
+
+## 第三十批：TreeSelect 自定义行搜索状态
+
+- 核对上游 renderFullLabel 搜索参数，补齐 filtered/searchWord 的公开类型与动态 getter；普通/虚拟行传递响应式容器，区分直接命中与仅因祖先/后代关系可见。
+- 真实文档示例覆盖搜索切换/清空、仅展示匹配、映射字段、自定义匹配、多选独立勾选、同 key 数据更新及存活行备注；不改写搜索算法或扩大整组件 DoD。
+
+## 第三十批验收记录（2026-12-01）
+
+- [x] 对照 Semi TreeSelect Foundation.getTreeNodeProps→TreeNode.labelProps 的真实消费链，确认 filtered=filteredKeys.has(key)、searchWord=keyword/inputValue。直接命中与仅因祖先/后代可见分开；自定义过滤可按非标签字段命中。lotus 普通/虚拟节点分别传递 Tracked<boolean>/Tracked<string>，存活 fullLabelProps 通过 getter 暴露，沿用稳定组件边界，不重写 Foundation 搜索算法、不引入运行时依赖。
+- [x] 初次测试选择器带 ^ 未匹配测试，日志 `/tmp/lotus-batch30-red.log` 明确为 No tests found，不算红测。修正选择器后，普通/虚拟两项真实失败：期望 filtered=true，收到 undefined，日志 `/tmp/lotus-batch30-red-verified.log`。补齐接线后的六模式搜索切换、清空、同 key 最新对象、存活行备注/DOM/焦点、仅匹配、字段映射、自定义匹配和独立勾选均通过。
+- [x] 首轮交互/axe 21/22，真实非空搜索触发 aria-prohibited-attr：搜索清除 span 带 aria-label 但无合法角色，日志 `/tmp/lotus-batch30-specific.log`。改为 type=button 的原生按钮，使用已有 locale.Select.clear，重置原生外观并保留焦点提示；清除后聚焦搜索输入。新增原生 Enter 清除/参数复位/焦点断言，最终交互/axe 23/23，日志 `/tmp/lotus-batch30-specific-verified.log`；没有关闭该 axe 规则或隐藏清除控件。
+- [x] 两张新首次视觉基线 2/2（3.4 秒），默认与搜索命中图均已亲读；日志 `/tmp/lotus-batch30-baseline.log`，只建立新 spec 基线，未更新旧快照。相关 Foundation 单测 108/108（9 文件，585ms），日志 `/tmp/lotus-batch30-unit.log`；Foundation 源码未变，无需重建 dist。
+- [x] 最终 ripple/docs/playground 三处类型检查及源码 ESLint 零告警通过，日志 `/tmp/lotus-batch30-types-final.log`、`/tmp/lotus-batch30-lint-final.log`。最终 docs client/server 构建 9.59/6.26 秒、playground 9.82 秒，均 exit 0；日志 `/tmp/lotus-batch30-docs-build-final.log`、`/tmp/lotus-batch30-playground-build-final.log`。随后仅补充 Markdown 清除按钮说明，并真实运行 copy-doc-assets.mjs 同步到产物。保留 lottie-web eval、playground 4598.31 kB 主 chunk 和插件耗时告警，未抬预算或屏蔽。
+- [x] ego-browser TaskSpace 34 真实生产页实测六模式：普通行父节点不命中、目标叶命中；F2 同 key 更新保留备注 DOM/内容/焦点，F3 移除命中后 getter=false 且焦点保留；原生清除按钮 Enter 清空输入/搜索参数并归还输入焦点。虚拟、映射及 code=target 的自定义匹配均正确；only 模式父命中时子叶可见但不命中，零匹配后清空恢复四节点。多选 Space 只通知一次 change:["target"]，保留焦点和搜索词。生产亮暗截图已亲读，events=[]，空间已 finish。一次 snapshot 错将 CSS selector 作为 root，被工具明确拒绝；随后在同空间通过 DOM 观察定位控件并继续，未新建空间、force 或合成事件。
+- 当前边界：搜索参数接线不包含 remote、treeNodeFilterProp、默认标签高亮或 renderLabel 第三参。另经源码全量检索 searchPosition 与输入事件，现有 'trigger' 值只影响下拉搜索框条件与自动聚焦，触发器模板尚无搜索输入；其 API/文档所称可直接输入与实现不符，明确记录为后续接线待办，不算本批已完成。Semi 搜索中更新数据时的历史展开集合保留细节不在本批改写范围；lotus 沿用现有搜索算法。过滤移除/虚拟滚出/关闭面板仍卸载行；新增祖先改变可见序列/任意重排复用、异步取消/同 key 加载竞态/卸载后结果、默认 span 展开控件独立键盘入口、完整 ARIA/roving、对比度、原生 200% 缩放与整页 Semi 文档/API 仍未全量验收。axe 沿用 color-contrast 例外，原生示例按钮/输入在暗色下保留浅色默认外观，不扩大历史 DoD。
+- [x] 同一次最终关联回归 310/310（5.8 分钟，2 workers），覆盖本批完整专项 25 项（23 交互/axe + 两张视觉比较）、既有 TreeSelect 全部相关专项、Tree 相关交互/视觉、Form 字段绑定、Transfer 及首页 axe；日志 `/tmp/lotus-batch30-regression.log`。无跳过，未更新旧基线、提高超时或放宽像素阈值。
+- [x] 六组真实生产文档 SSR 水合交互/axe 107/107（1.1 分钟，2 workers），包含搜索、完整展开控件、双击、稳定行、独立勾选及整行展开，pageerror 均为空，无跳过；日志 `/tmp/lotus-batch30-production.log`。Markdown 在既有自定义渲染小节追加，静态 import/注册 key、inventory 与 Phase 4 已同步。App 相对 `/tmp/lotus-batch30-App.tsrx.before` 仅本批 import/挂载，用户及前批未提交内容均保留；git diff --check 通过。本批自启的生产预览和开发服务已停止，未升级依赖、提交或推送。
+
+## 第三十一批：TreeSelect 触发器搜索输入
+
+- 补齐 searchPosition='trigger' 的实际输入、过滤、焦点与键盘消费链，覆盖单选/多选、受控、禁用和默认下拉搜索回归。
+- 核对 searchRender、triggerRender、搜索清空/关闭及输入法组合边界；沿用现有搜索 Foundation，避免新增仅为渲染绑定服务的状态机。
+- [x] 完成真实示例、红绿专项、类型/Lint/消费方构建、关联回归、生产水合及浏览器验收，结果与边界如下。
+
+## 第三十一批验收记录（2026-12-02）
+
+- [x] 对照 Semi UI TreeSelect 单选 Input、多选 TagInput、searchRender/triggerRender 与 Foundation 搜索/关闭消费链，默认触发器在 filterTreeNode 且 searchPosition='trigger' 时渲染真实原生输入。搜索文本与选择值分离，单选关闭空词时以占位展示选中标签，多选保留标签并追加输入；不复制 React 实现、不新增运行时依赖，复用现有搜索 Foundation。
+- [x] 原始普通/多选红测 2/2 失败，触发器缺少 input，日志 `/tmp/lotus-batch31-red.log`。首版把原生 input 保存为 JSX 变量后插值仍无 DOM，日志 `/tmp/lotus-batch31-initial.log`；改为模板内直接渲染后 2/2 通过，日志 `/tmp/lotus-batch31-inline.log`。只确认该写法的 DOM 结果差异，没有将开发 URL 返回的源码形态内容误作编译产物，也未宣称定位完整编译器内部根因。
+- [x] 输入点击保持打开；上下键/Enter/Escape 复用现有导航，内置输入只对导航键停止冒泡，避免重复导航且保留示例 F2 回写入口；左右键与空格留给文本编辑。多选勾选清词但保留面板与焦点，单选 clickToHide=false 保留词；原生 blur 不清词，外点/Escape/选择关闭统一清理。内部清词不发 onSearch('')，用户主动清空仍通知。searchAutoFocus 在 trigger 搜索初始化时打开，并在面板打开后聚焦；定时聚焦在关闭/禁用时取消，执行前再次检查。
+- [x] 单选 searchRender 函数使用稳定组件边界，value 通过 getter 读取、onChange 沿用 Event 契约，连续输入保留 DOM 与焦点；false 隐藏单选输入，多选 trigger 沿用内置输入，与上游该分支一致。triggerRender 完全替换默认触发器，本批不增加搜索参数。受控暂停回写、虚拟化、禁用、隐藏搜索及按按钮挂载自动聚焦均有真实示例和专项。
+- [x] 首轮完整交互/axe 18/22，日志 `/tmp/lotus-batch31-specific.log`：自定义输入保留标记失败与禁用用例期间的 HMR/节点脱离同时出现，最终冻结源码后复验；禁用 locator.click 被 Playwright 拦截，改按实际矩形真实鼠标点击；隐藏搜索与自定义触发器切换时增加旧浮层卸载等待。多选 axe 发现默认 Checkbox 无名称，通过既有 addonId 关联节点标签，未关闭该规则。最终交互/axe 22/22（35.5 秒），日志 `/tmp/lotus-batch31-specific-final.log`。isComposing/keyCode=229 用例是合成 keydown 状态保护回归，不算原生操作系统输入法验收。
+- [x] 两张新首次视觉基线 2/2（4.3 秒），默认单选与多选搜索态均已亲读，日志 `/tmp/lotus-batch31-baseline.log`；未更新旧快照。相关 Foundation 单测 108/108（9 文件，430ms），日志 `/tmp/lotus-batch31-unit.log`；Foundation 源码未变，无需重建 dist。
+- [x] 最终 ripple/docs/playground 三处类型检查及源码 ESLint 零告警通过，日志 `/tmp/lotus-batch31-types-verified.log`、`/tmp/lotus-batch31-lint-final.log`。docs client/server 构建 8.62/5.60 秒、playground 8.76 秒，均 exit 0；日志 `/tmp/lotus-batch31-docs-build-final.log`、`/tmp/lotus-batch31-playground-build-final.log`。保留 lottie-web eval、playground 4606.66 kB 主 chunk（gzip 1126.65 kB）及插件耗时告警，未抬预算或屏蔽。随后仅修正文档 API 表中 searchAutoFocus/searchRender 的实际行为说明，已真实执行 copy-doc-assets.mjs 同步到产物。
+- [x] ego-browser TaskSpace 38 最终生产页真实验证单选输入/重复点击/方向键两次后选择一次/关闭清词，多选归并父标签/清词/焦点/恢复完整列表，受控值回写前后占位，自定义搜索输入 DOM/连续焦点，虚拟输入左右键/空格编辑，隐藏搜索、自定义触发器、自动聚焦及禁用实际指针点击。自定义触发器首次被固定页头遮挡，经矩形观察后真实滚动避开并点击通过，未 force 或合成点击。生产亮暗截图已亲读，events=[]，空间已 finish。
+- [x] 同一次最终关联回归 334/334（6.8 分钟，2 workers），覆盖本批完整专项 24 项（22 交互/axe + 两张视觉比较）、既有 TreeSelect 相关专项、Tree 交互/视觉、Form 字段绑定、Transfer 及首页 axe；日志 `/tmp/lotus-batch31-regression.log`。无跳过，未更新旧基线、提高超时或放宽像素阈值。
+- [x] 七组真实生产文档 SSR 水合交互/axe 129/129（1.3 分钟，2 workers），覆盖本批触发器搜索及既有搜索参数、完整展开控件、双击、稳定行、独立勾选和整行展开；pageerror 均为空，无跳过，日志 `/tmp/lotus-batch31-production.log`。Markdown 在既有搜索小节追加，静态 import/注册 key、inventory 与 Phase 4 已同步。App 相对 `/tmp/lotus-batch31-App.tsrx.before` 仅本批 import/挂载，用户及前批未提交内容均保留；git diff --check 通过。本批自启生产预览和开发服务已停止，未升级依赖、提交或推送。
+- 当前边界：lotus 多选勾选后清词立即恢复完整可见列表，不复刻 Semi 部分路径保留过滤缓存；单选重复选择可取消与 clickToHide 关闭沿用既有 lotus 行为。triggerRender 搜索参数、空 Backspace 删除标签/自由文本、triggerTagWrap 完整消费、关闭还原原始展开快照、remote/treeNodeFilterProp、默认标签高亮/renderLabel 第三参均未在本批补齐；异步取消/同 key 加载竞态/卸载后结果、任意重排/新增祖先复用、完整 ARIA/roving、对比度、原生 200% 缩放与整页 Semi 文档/API 仍未全量验收。axe 沿用 color-contrast 例外，不扩大历史 DoD。
+
+## 第三十二批：TreeSelect 标签搜索渲染
+
+- 核对 renderLabel 第三参的真实字段与默认标签搜索高亮语义，补齐普通/虚拟路径，保留自定义整行的优先级。
+- 验证搜索切换/清空、直接命中与祖先可见、字段映射、自定义过滤、同 key 数据更新、自定义标签 DOM/焦点及默认标签类型边界；不重写搜索算法。
+- [x] 完成真实文档示例、红绿专项、最终类型/Lint/消费方构建、关联回归、生产水合与浏览器验收，结果与边界如下。
+
+## 第三十二批验收记录（2026-12-02）
+
+- [x] 对照 Semi TreeSelect Foundation.getTreeNodeProps→TreeNode.renderRealLabel 真实调用，renderLabel 第三参是搜索原文字符串而非状态对象，空词为 ''；上游类型仍只有两参，以运行时调用为准。lotus 公开/内部类型与调用均补齐。默认分支仅在字符串、自身直接命中、非空词时复用已有 Highlight；大小写不敏感，字面转义、全部出现位置、相邻匹配合并，不 trim 或拆词。数字与任意 JSX 原样渲染，自定义 renderLabel/renderFullLabel 优先接管，不自动再次高亮。
+- [x] 初始两项真实红测均失败：默认高亮片段为空、自定义标签第三参收到 undefined，日志 `/tmp/lotus-batch32-red.log`。首次接线三项均失败：条件分支裸 JSX 调用未产生自定义标签、清空后普通标签消失，以及选中项未消费 treeNodeLabelProp，日志 `/tmp/lotus-batch32-initial.log`。自定义标签改用组件边界，并按原始节点对象/label/搜索原文建立显式挂载键；普通标签以真实 span 包裹后清空恢复。只记录实测 DOM 差异，不宣称已定位全部编译器内部原因。
+- [x] 修正树行与选中项字段分工：renderLabel 第一参始终取 flatten 后的映射 label，移除行层 treeNodeLabelProp 透传；默认单选值、多选标签与折叠气泡采用 keyMaps.label 优先、否则 treeNodeLabelProp 的展示字段。回调仍收到原始节点，选择值不改变，不重写搜索 Foundation。真实示例覆盖十三模式及 F2 同 key 数据替换；原生 F2 在触发器上操作，不能假设 portal 浮层键盘事件冒泡到示例 section。
+- [x] 第一轮交互/axe 19/19（23.0 秒），日志 `/tmp/lotus-batch32-specific.log`；补充单选映射优先级、多选标签与折叠气泡，以及自定义标签仅移动键盘高亮时保留 DOM/搜索焦点，最终首轮 22/22（28.3 秒），日志 `/tmp/lotus-batch32-specific-final.log`。自定义标签的字符串参数是快照，label/数据对象/搜索词变化时重建标签内容；不承诺跨搜索切换保留内部备注或焦点，存活整行交互仍使用 renderFullLabel getter 接口。
+- [x] 两张新首次视觉基线 2/2（3.4 秒），默认与搜索命中图已亲读，日志 `/tmp/lotus-batch32-baseline.log`，只建立新 spec 的基线。相关 Foundation 单测 127/127（10 文件，637ms，含 Highlight），日志 `/tmp/lotus-batch32-unit.log`；Foundation 源码未变，无需重建 dist。
+- [x] 生产真机发现首版 primary 高亮色对比度：亮色 4.9961:1、暗色 4.2433:1，暗色低于常规文字 4.5:1。停止当时尚未完成的关联回归，保留 `/tmp/lotus-batch32-regression-interrupted.log`，不将其算作完整通过；仅将高亮文字改用既有 --lotus-color-link，背景继承、字重消费现有 token，不新增/修改全局 token。增加仅针对高亮文字、启用 color-contrast 规则的亮暗专项，保留整组件既有规则例外，随后重新构建并完整复验。
+- [x] 对比度修正后完整专项 26/26（36.8 秒，含 24 交互/axe/亮暗高亮对比度与两张已有新基线比较），日志 `/tmp/lotus-batch32-specific-contrast.log`，未更新快照。最终三处类型、源码 ESLint 零告警通过，日志 `/tmp/lotus-batch32-types-verified.log`、`/tmp/lotus-batch32-lint-verified.log`；最终 docs client/server 8.51/5.21 秒、playground 8.65 秒均 exit 0，日志 `/tmp/lotus-batch32-docs-build-verified.log`、`/tmp/lotus-batch32-playground-build-verified.log`。保留 lottie-web eval、playground 主 chunk 4612.83 kB（gzip 1128.05 kB）及插件耗时告警，未抬预算或屏蔽。
+- [x] ego-browser TaskSpace 44 真实生产验证普通/虚拟/映射/trigger 高亮，特殊字符与清空，三种自定义标签的原文/最新 label/键盘移动时 DOM 与搜索焦点，code 匹配无片段、数字和富标签原样、整行接管、多选值以及普通/映射折叠标签。最终重建产物又实测默认选择输出与 treeNodeLabelProp 展示、自定义虚拟同 key 更新。最终亮暗截图均已亲读；实测默认未选中行的高亮文字 16px、700 字重，亮色 4.9961:1、暗色 6.2664:1，均达到常规文字 4.5:1；这不等于所有选中/禁用/悬停状态或整组件对比度通过。最终 events=[]，空间已 finish。
+- [x] 最终源码同一次关联回归 368/368（6.9 分钟，2 workers），包含本批完整专项 26 项、既有 TreeSelect/Tree 交互/视觉、Form 字段绑定、Transfer、Highlight 与首页 axe；日志 `/tmp/lotus-batch32-regression-final.log`。无跳过，未更新旧基线、提高超时或放宽像素阈值。先前因修正暗色对比度而停止的运行不计入此结果。
+- [x] 八组最终真实生产文档 SSR 水合交互/axe/高亮对比度 153/153（1.6 分钟，2 workers），包含标签搜索、触发器搜索、完整标签搜索状态、展开控件、双击、稳定行、独立勾选及整行展开；pageerror 均为空，无跳过，日志 `/tmp/lotus-batch32-production.log`。示例 import/静态注册 key/Markdown 引用、inventory 与 Phase 4 已同步。App 相对 `/tmp/lotus-batch32-App.tsrx.before` 仅本批 import/挂载，用户及前批未提交内容均保留；git diff --check 通过。本批自启生产预览与开发服务已停止，未升级依赖、提交或推送。
+- 当前边界：renderLabel 标签内容在参数变化时重新挂载；存活行稳定交互仍走 renderFullLabel。treeNodeFilterProp、函数过滤器原始非字符串目标值、远程搜索、搜索关闭时还原原始展开快照、triggerRender 搜索参数、空 Backspace 删除标签/自由文本、triggerTagWrap 完整消费、异步取消/同 key 加载竞态/卸载后结果、任意重排/新增祖先复用、完整 ARIA/roving、整组件对比度、原生输入法/200% 缩放与整页 Semi 文档/API 仍未全量验收。Semi 搜索中动态更新数据的过滤字段映射有上游路径不一致，不复制该不一致，不扩大历史 DoD。
+
+## 第三十三批：TreeSelect 过滤字段消费链
+
+- 新增 treeNodeFilterProp，默认 label；非 label 字段优先，否则使用 keyMaps.label。输入搜索、清空与搜索期间替换 treeData 采用同一字段解析。
+- 保留共享 Tree 与 TreeSelect 现有过滤回调字符串第二参、原始节点第三参；明确与 Semi 运行时原值第二参的差异，不复制其数据更新路径遗漏映射的问题。
+- [x] 完成真实示例、红绿交互/视觉、类型/Lint/消费方构建、相关单测与回归、生产 SSR 水合及 ego-browser 验收；不涉及 remote 或关闭恢复展开快照。
+
+## 第三十三批验收记录（2026-12-02）
+
+- [x] 核对 Semi TreeSelect 默认 treeNodeFilterProp='label'、输入字段解析以及 treeData 更新路径；输入默认字段使用 keyMaps.label，自定义字段优先，但上游更新路径没有同样映射。lotus 新增公开属性与单一 filterLabelOf，将派生搜索、输入搜索、dropdown 清除和 trigger 内部清词四处接线统一。搜索字段不改变树行标签、选中展示或选择值，保留 Foundation/共享 Tree 原有算法与过滤器字符串实参契约。
+- [x] 初次测试筛选误用标题行首锚点，返回 No tests found，不算功能红测；修正筛选后普通/映射 code 搜索两项真实失败，均找不到显示目标，日志 `/tmp/lotus-batch33-red.log`。首次接线 13/14 通过，自定义示例的身份断言读取最新响应式数组，在数据更新与实体索引重建之间报错；同时首轮类型检查发现该示例对未知 children 值直接展开的 TS2488。示例改为 makeNode 时用 WeakSet 登记原始节点，过滤器不读取最新数据数组，仍验证原始引用、不接受浅拷贝；选择回调另断言最新标签。失败日志 `/tmp/lotus-batch33-specific.log`、`/tmp/lotus-batch33-types.log`。
+- [x] 十二模式真实文档示例覆盖默认/映射/显式 label、独立 code/映射 code、虚拟、trigger、多选、函数过滤、内置/函数非字符串字段与整行 getter。最终交互/axe 15/15（28.3 秒），首次视觉基线 2/2（6.1 秒），两张图均已亲读；日志 `/tmp/lotus-batch33-specific-final.log`、`/tmp/lotus-batch33-baseline.log`。验证字面特殊字符/大小写、不 trim、清空与焦点、关闭重开、同 key 数据替换、最新选择值、filtered/searchWord，以及空词跳过自定义过滤、数字/null/缺失/对象的字符串实参。
+- [x] 相关 Foundation 单测 127/127（10 文件，432ms），日志 `/tmp/lotus-batch33-unit.log`；Foundation 源码未改，无需重建 dist。最终 ripple/docs/playground 三处类型、源码 ESLint 零告警通过，日志 `/tmp/lotus-batch33-types-final.log`、`/tmp/lotus-batch33-lint-final.log`。docs client/server 构建 9.80/6.11 秒、playground 构建 10.03 秒均 exit 0，日志 `/tmp/lotus-batch33-docs-build.log`、`/tmp/lotus-batch33-playground-build.log`。仍报告 lottie-web 5.13.0 的 lottie.js:14422:33 eval、playground 主 chunk 4617.66 kB（gzip 1129.00 kB）告警，未抬预算或屏蔽。
+- [x] ego-browser TaskSpace 48 真实生产验证所有十二模式的关键分支，包含非空词下更新后的命中节点/最新选择、默认映射与显式 label、数字和对象、不 trim、trigger 关闭清词与重开、多选可见方框点击通知一次。另先手动折叠父节点，再按 code 搜索，确认输入路径会自动展开命中祖先；清除后恢复全部节点并归还输入焦点。最初快照错误使用 CSS root、文本选择器未命中/跨触发器歧义，均查看同空间状态后改用语义 treeitem；原生 checkbox 为 1px 且 pointer-events:none，改点真实可见方框后 checked=true、change:["target"]，未 force 或合成点击。最终亮暗截图等待浮层入场结束后采集并亲读，events=[]，空间已 finish。
+- [x] 最终源码同一次关联回归 385/385（7.5 分钟，2 workers），覆盖本批完整专项 17 项（15 交互/axe + 两张视觉比较），以及既有 TreeSelect/Tree、Form 字段绑定、Transfer、Highlight 与首页 axe；日志 `/tmp/lotus-batch33-regression.log`。无跳过，未更新旧基线、提高超时或放宽阈值。
+- [x] 九组最终真实生产文档 SSR 水合交互/axe/高亮对比度 168/168（1.7 分钟，2 workers），覆盖过滤字段与既有八组 TreeSelect 专项，pageerror 均为空，无跳过；日志 `/tmp/lotus-batch33-production.log`。文档清理旧批次“尚未增加过滤字段/高亮/第三参”的过期说明，并真实执行 copy-doc-assets.mjs 同步；HTTP SSR 校验最终文案存在、实际十二个 section 均输出（初次宽泛属性计数包含展示源码的一处文本，改按实际 section 标签统计后为 12，不作为组件重复渲染）。静态 import/注册 key/Markdown 引用、inventory 与 Phase 4 已同步；既有文档标题未增删，本页与上游完整标题/API/demo 对齐仍保留边界。App 相对 `/tmp/lotus-batch33-App.tsrx.before` 仅新增本批 import/挂载，用户及前批内容均保留；git diff --check 通过。最终自启生产预览和开发服务已停止，未升级依赖、提交或推送。
+- 当前边界：函数过滤器第二参仍为 String(字段值 ?? '')，不宣称对齐 Semi 原值实参；第三参保留 lotus 原始节点引用（Semi 建实体时为浅拷贝）。remote、关闭时还原原始展开快照、triggerRender 搜索参数、空 Backspace/自由文本、triggerTagWrap、异步取消/同 key 竞态、任意重排或新增祖先复用、完整 ARIA/整组件对比度/原生输入法/200% 缩放及整页 Semi 文档/API 仍未全量验收。axe 沿用 color-contrast 例外，不扩大历史 DoD。
+
 ## 实现说明与已知限制
 
 - `.tsrx` 内值导出与类型导出分别声明：当前编译器会在混合 re-export 中残留 `type` 标记，类型检查不能替代消费方生产构建。

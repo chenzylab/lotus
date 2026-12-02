@@ -1,3 +1,14 @@
+import { TreeSelectFilterFieldDemo } from '../../docs/src/demos/input/tree-select/filter-field.tsrx';
+import { TreeSelectLabelSearchDemo } from '../../docs/src/demos/input/tree-select/label-search.tsrx';
+import { TreeSelectTriggerSearchDemo } from '../../docs/src/demos/input/tree-select/trigger-search.tsrx';
+import { TreeSelectFullLabelSearchDemo } from '../../docs/src/demos/input/tree-select/full-label-search.tsrx';
+import { TreeSelectFullLabelIconDemo } from '../../docs/src/demos/input/tree-select/full-label-icon.tsrx';
+import { TreeSelectDoubleClickDemo } from '../../docs/src/demos/input/tree-select/double-click.tsrx';
+import { TreeSelectFullLabelStableDemo } from '../../docs/src/demos/input/tree-select/full-label-stable.tsrx';
+import { TreeSelectFullLabelExpandDemo } from '../../docs/src/demos/input/tree-select/full-label-expand.tsrx';
+import { TreeSelectFullLabelCheckDemo } from '../../docs/src/demos/input/tree-select/full-label-check.tsrx';
+import { TreeFullLabelCheckDemo } from '../../docs/src/demos/navigation/tree/full-label-check.tsrx';
+import { TreeFullLabelSearchDemo } from '../../docs/src/demos/navigation/tree/full-label-search.tsrx';
 import { TreeDoubleClickDemo } from '../../docs/src/demos/navigation/tree/double-click.tsrx';
 import { TreeFullLabelIconDemo } from '../../docs/src/demos/navigation/tree/full-label-icon.tsrx';
 import { TreeFullLabelDragDemo } from '../../docs/src/demos/navigation/tree/full-label-drag.tsrx';
@@ -4904,10 +4915,10 @@ export function App() @{
             <TreeSelect
                 treeData={treeDemoData}
                 multiple
-                renderFullLabel={({ className, onClick, checkStatus, data, onCheck }) => (
-                    <div class={className} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px' }} onClick={onClick}>
-                        <input type="checkbox" checked={checkStatus.checked} onChange={() => onCheck?.(new MouseEvent('click'))} aria-label={`自定义节点 ${data.label}`} />
-                        <span>{`🌳 ${data.label}`}</span>
+                renderFullLabel={(props) => (
+                    <div class={props.className} style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '4px' }} onClick={props.onClick}>
+                        <input type="checkbox" checked={props.checkStatus.checked} onClick={props.onCheck} aria-label={`自定义节点 ${props.data.label}`} />
+                        <span>{`🌳 ${props.data.label}`}</span>
                     </div>
                 )}
                 aria-label="TreeSelect renderFullLabel 示例"
@@ -7471,6 +7482,17 @@ export function App() @{
         <TreeFullLabelDragDemo />
         <TreeFullLabelIconDemo />
         <TreeDoubleClickDemo />
+        <TreeFullLabelSearchDemo />
+        <TreeFullLabelCheckDemo />
+        <TreeSelectFullLabelCheckDemo />
+        <TreeSelectFullLabelExpandDemo />
+        <TreeSelectFullLabelStableDemo />
+        <TreeSelectDoubleClickDemo />
+        <TreeSelectFullLabelIconDemo />
+        <TreeSelectFullLabelSearchDemo />
+        <TreeSelectTriggerSearchDemo />
+        <TreeSelectLabelSearchDemo />
+        <TreeSelectFilterFieldDemo />
         @if (typeof window !== 'undefined' && new URLSearchParams(window.location.search).has('ai-plan')) {
             <AiPlanDemo />
         }
